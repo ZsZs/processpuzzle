@@ -78,18 +78,17 @@ public class EntityDefinitionLookupAdapter implements EntityDefinitionLookupPort
 
     @Override
     public boolean isShared(String orgKey, String code) {
-        return entityDefinitionRepository.findByOrgKeyAndCodeAndChannel(orgKey, code, Channel.RELEASED)
-            .map(BaseEntityDefinition::isShared)
-            .orElseGet(() -> sharedDefinition(orgKey, code).isPresent());
+        return sharingOf(orgKey, code).isPresent();
     }
 
     @Override
     public Optional<SharingView> sharingOf(String orgKey, String code) {
         Optional<BaseEntityDefinition> own = entityDefinitionRepository.findByOrgKeyAndCodeAndChannel(orgKey, code, Channel.RELEASED);
-        Optional<BaseEntityDefinition> shared = own.isPresent() ? own : sharedDefinition(orgKey, code);
-        return shared.filter(BaseEntityDefinition::isShared)
-            .map(definition -> new SharingView(definition.getSharingWrite().name(), definition.getSharingVisibility().name(),
-                definition.getSharingVisibleWhen(), definition.getSharingFrom(), followedType(definition)));
+        Optional<BaseEntityDefinition> definition = own.isPresent() ? own : sharedDefinition(orgKey, code);
+        // An embedded component has no policy of its own: it takes its parent's, so the parent's is the one reported.
+        return definition.flatMap(each -> SharedTypes.sharingOf(entityDefinitionRepository, each))
+            .map(shared -> new SharingView(shared.getSharingWrite().name(), shared.getSharingVisibility().name(),
+                shared.getSharingVisibleWhen(), shared.getSharingFrom(), followedType(shared)));
     }
 
     private static String followedType(BaseEntityDefinition definition) {
@@ -123,7 +122,7 @@ public class EntityDefinitionLookupAdapter implements EntityDefinitionLookupPort
         if (directory == null) {
             return Optional.empty();
         }
-        return SharedTypes.sharedIn(entityDefinitionRepository, directory.commonsOf(orgKey), code);
+        return SharedTypes.sharedOrComponentIn(entityDefinitionRepository, directory.commonsOf(orgKey), code);
     }
 
     private EntityDefinitionView toView(BaseEntityDefinition definition) {
