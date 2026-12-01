@@ -42,7 +42,21 @@ jobs:
           git config --global user.email "zsolt.zsuffa@gmail.com"
           git config --global user.name "Zsolt Zsuffa"
 
+      - name: Read release target
+        id: target
+        shell: bash
+        run: |
+          set -euo pipefail
+          TARGET=$(git log --format='%(trailers:key=Release-Target,valueonly)' origin/develop..HEAD | grep -m1 . | tr -d '[:space:]' || true)
+          case "$TARGET" in
+            central|github) ;;
+            *) echo "::error::No valid 'Release-Target: central|github' trailer on this release branch (got '$TARGET'). Prepare releases with tools/scripts/release-java-lib.mjs."; exit 1 ;;
+          esac
+          echo "Publishing to $TARGET"
+          echo "TARGET=$TARGET" >> "$GITHUB_OUTPUT"
+
       - name: Import GPG key
+        if: steps.target.outputs.TARGET == 'central'
         shell: bash
         run: |
           echo "${{ secrets.GPG_PRIVATE_KEY }}" | gpg --batch --import
@@ -62,15 +76,22 @@ jobs:
         shell: bash
 
       - name: Publish the parent pom to Maven Central
+        if: steps.target.outputs.TARGET == 'central'
         # -N is essential: without it the whole reactor deploys and re-publishing an
         # already-released lib version fails. -Ppublish-central binds the GPG and Central
-        # plugins and supplies gpg.passphrase from $GPG_PASSPHRASE (see settings.xml). The
-        # parent always goes to Central: biz and any outside consumer inherit it from there.
+        # plugins and supplies gpg.passphrase from $GPG_PASSPHRASE (see settings.xml).
         run: mvn --batch-mode --settings ${{ github.workspace }}/settings.xml -N deploy -Ppublish-central
         env:
           MAVEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        shell: bash
+
+      - name: Publish the parent pom to GitHub Packages
+        if: steps.target.outputs.TARGET == 'github'
+        run: mvn --batch-mode --settings ${{ github.workspace }}/settings.xml -N deploy -Ppublish-github
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
 
       - name: Create GitHub Release
