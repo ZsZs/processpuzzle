@@ -1,0 +1,179 @@
+package com.processpuzzle.baseentity.instances.usecases.inbound;
+
+import com.processpuzzle.baseentity.common.NotFoundException;
+import com.processpuzzle.baseentity.instances.domain.EntityObject;
+import com.processpuzzle.baseentity.instances.domain.EntityObjectScope;
+import com.processpuzzle.baseentity.instances.domain.RecordPlanner;
+import com.processpuzzle.baseentity.instances.usecases.outbound.EntityAttributeView;
+import com.processpuzzle.baseentity.instances.usecases.outbound.EntityDefinitionLookupPort;
+import com.processpuzzle.baseentity.instances.usecases.outbound.EntityDefinitionView;
+import com.processpuzzle.core.definition.CanonicalYaml;
+import com.processpuzzle.core.definition.Channel;
+import com.processpuzzle.core.tenancy.OrganizationGuard;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.UUID;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Exports an organization's records in the {@code default-entities/} format that {@link LoadRecordsUseCase} reads (design
+ * §12.7): an {@code entities} list of {@code entityDefinitionCode} and {@code payload}, in the canonical form, so the same
+ * records always give the same bytes.
+ *
+ * <p>A reference to another record is written by that record's natural key, as the loader reads it
+ * ({@code {$ref: {entity, key}}}), never by its id, so the file loads into another organization. A reference whose target
+ * has no natural key, or no longer exists, cannot be written that way: the attribute is left out of the record and a warning
+ * names it. Snapshot attributes, which the writer derives from the linked record, are left out too. A type held by a common
+ * is the common's, not this organization's, and is not exported.
+ */
+@Component
+@Transactional(readOnly = true)
+public class ExportRecordsUseCase {
+
+    /**
+     * @param yaml     the file
+     * @param counts   how many records of each entity type it holds, in type order
+     * @param warnings what the file leaves out, and why
+     */
+    public record Exported(byte[] yaml, Map<String, Integer> counts, List<String> warnings) {
+    }
+
+    private final OrganizationGuard guard;
+    private final EntityObjectScope scope;
+    private final EntityDefinitionLookupPort definitions;
+
+    public ExportRecordsUseCase(OrganizationGuard guard, EntityObjectScope scope, EntityDefinitionLookupPort definitions) {
+        this.guard = guard;
+        this.scope = scope;
+        this.definitions = definitions;
+    }
+
+    /**
+     * @param codes the entity types to export; empty for every type the organization has records of
+     * @throws NotFoundException for a code that is no entity type of the organization
+     */
+    public Exported export(String orgKey, Set<String> codes) {
+        guard.requireAdministration(orgKey);
+        List<EntityDefinitionView> all = definitions.findAll(orgKey, Channel.RELEASED).stream()
+                .filter(definition -> !definition.embedded())
+                .sorted(Comparator.comparing(EntityDefinitionView::code))
+                .toList();
+        for (String code : codes) {
+            if (all.stream().noneMatch(definition -> definition.code().equals(code))) {
+                throw new NotFoundException("No entity definition with code '%s'".formatted(code));
+            }
+        }
+        List<String> warnings = new ArrayList<>();
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        List<Map<String, Object>> entities = new ArrayList<>();
+        for (EntityDefinitionView definition : all) {
+            if (!codes.isEmpty() && !codes.contains(definition.code())) {
+                continue;
+            }
+            if (scope.isShared(orgKey, definition.code())) {
+                warnings.add("The type '" + definition.code() + "' is held by a common, so its records are not exported.");
+                continue;
+            }
+            List<Map<String, Object>> records = recordsOf(orgKey, definition, warnings);
+            if (!records.isEmpty()) {
+                counts.put(definition.code(), records.size());
+                records.forEach(payload -> entities.add(entry(definition.code(), payload)));
+            }
+        }
+        return new Exported(CanonicalYaml.of(Map.of("entities", entities), Set.of()), counts, warnings);
+    }
+
+    private List<Map<String, Object>> recordsOf(String orgKey, EntityDefinitionView definition, List<String> warnings) {
+        Set<String> snapshots = definitions.snapshotsOf(orgKey, definition.code()).keySet();
+        List<Map<String, Object>> payloads = new ArrayList<>();
+        for (EntityObject stored : scope.findAll(orgKey, definition.code())) {
+            Map<String, Object> payload = new TreeMap<>(stored.getPayload() == null ? Map.of() : stored.getPayload());
+            snapshots.forEach(payload::remove);
+            for (EntityAttributeView attribute : definition.attributes()) {
+                if (attribute.linkedEntityType() != null && !attribute.embeddedComponent() && payload.containsKey(attribute.code())) {
+                    withReferenceByKey(orgKey, definition.code(), attribute, payload, warnings);
+                }
+            }
+            payloads.add(payload);
+        }
+        payloads.sort(Comparator.comparing(payload -> sortKey(definition, payload)));
+        return payloads;
+    }
+
+    /** Replaces the id (or ids) the attribute holds by references to those records' natural keys, or drops the attribute. */
+    private void withReferenceByKey(String orgKey, String code, EntityAttributeView attribute, Map<String, Object> payload,
+                                    List<String> warnings) {
+        Object value = payload.get(attribute.code());
+        List<?> ids = value instanceof List<?> list ? list : Collections.singletonList(value);
+        List<Object> references = new ArrayList<>();
+        for (Object id : ids) {
+            Optional<Map<String, Object>> reference = referenceTo(orgKey, attribute.linkedEntityType(), id);
+            if (reference.isEmpty()) {
+                payload.remove(attribute.code());
+                warnings.add("The '" + attribute.code() + "' of a '" + code + "' refers to a '" + attribute.linkedEntityType()
+                        + "' that has no natural key or no longer exists, so the attribute is not exported.");
+                return;
+            }
+            references.add(reference.get());
+        }
+        payload.put(attribute.code(), value instanceof List<?> ? references : references.getFirst());
+    }
+
+    private Optional<Map<String, Object>> referenceTo(String orgKey, String linkedType, Object id) {
+        if (id == null) {
+            return Optional.empty();
+        }
+        UUID uuid;
+        try {
+            uuid = UUID.fromString(id.toString());
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
+        Optional<EntityDefinitionView> target = definitions.findByCode(orgKey, linkedType);
+        Optional<EntityObject> record = scope.find(orgKey, linkedType, uuid);
+        if (target.isEmpty() || record.isEmpty()) {
+            return Optional.empty();
+        }
+        Map<String, Object> stored = record.get().getPayload() == null ? Map.of() : record.get().getPayload();
+        for (List<String> key : target.get().identifiers()) {
+            Map<String, Object> values = new TreeMap<>();
+            for (String attribute : key) {
+                Object each = stored.get(attribute);
+                if (each != null && !each.toString().isBlank()) {
+                    values.put(attribute, each);
+                }
+            }
+            if (values.size() == key.size()) {
+                Map<String, Object> ref = new TreeMap<>();
+                ref.put("entity", linkedType);
+                ref.put("key", values);
+                return Optional.of(Map.of(RecordPlanner.REF, ref));
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static Map<String, Object> entry(String code, Map<String, Object> payload) {
+        Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("entityDefinitionCode", code);
+        entry.put("payload", payload);
+        return entry;
+    }
+
+    /** Orders a type's records by the values of its first natural key, then by their content. */
+    private static String sortKey(EntityDefinitionView definition, Map<String, Object> payload) {
+        StringBuilder key = new StringBuilder();
+        if (!definition.identifiers().isEmpty()) {
+            definition.identifiers().getFirst().forEach(attribute -> key.append(payload.get(attribute)).append('|'));
+        }
+        return key + String.valueOf(new TreeMap<>(payload));
+    }
+}

@@ -1,15 +1,10 @@
 package com.processpuzzle.baseentity.adapter.inbound;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
-import com.processpuzzle.baseentity.adapter.inbound.dto.DefaultEntitiesDocument;
 import com.processpuzzle.baseentity.instances.domain.RecordPlanner.RecordInput;
 import com.processpuzzle.baseentity.instances.usecases.inbound.LoadRecordsUseCase;
 import com.processpuzzle.core.definition.ImportedItem;
 import com.processpuzzle.core.definition.ParticipantResult;
 import com.processpuzzle.core.definition.RecordImportParticipant;
-import java.io.IOException;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
@@ -22,8 +17,6 @@ import org.springframework.stereotype.Component;
 public class EntityRecordImportParticipant implements RecordImportParticipant {
 
     private final LoadRecordsUseCase loader;
-    private final ObjectMapper yamlMapper = new ObjectMapper(new YAMLFactory())
-            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
 
     public EntityRecordImportParticipant(LoadRecordsUseCase loader) {
         this.loader = loader;
@@ -33,12 +26,9 @@ public class EntityRecordImportParticipant implements RecordImportParticipant {
     public ParticipantResult load(String orgKey, String fileName, byte[] yaml) {
         List<RecordInput> records;
         try {
-            DefaultEntitiesDocument document = yamlMapper.readValue(yaml, DefaultEntitiesDocument.class);
-            records = document.entities().stream()
-                    .map(entity -> new RecordInput(entity.getEntityDefinitionCode(), entity.getPayload()))
-                    .toList();
-        } catch (IOException e) {
-            return ParticipantResult.rejected(List.of("The file is not a list of entity records: " + e.getMessage()));
+            records = RecordsFile.parse(yaml);
+        } catch (IllegalArgumentException e) {
+            return ParticipantResult.rejected(List.of(e.getMessage()));
         }
 
         LoadRecordsUseCase.Report report = loader.load(orgKey, records, false);
