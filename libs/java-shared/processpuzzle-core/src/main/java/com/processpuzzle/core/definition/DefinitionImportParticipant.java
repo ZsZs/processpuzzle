@@ -81,4 +81,31 @@ public interface DefinitionImportParticipant {
     default DefinitionRemoval removeDrafts(String orgKey, Set<String> keys) {
         throw new UnsupportedOperationException(kind() + " cannot be upgraded definition by definition");
     }
+
+    /**
+     * Whether {@link #export} is implemented. A kind that cannot export is left out of an export, which says so.
+     */
+    default boolean supportsExport() {
+        return false;
+    }
+
+    /**
+     * The files of these definitions in the format {@link #apply} reads, so that importing them into another
+     * organization gives the same definitions back. The contract an implementation keeps:
+     * <ul>
+     *   <li><b>Released revision.</b> What was released is what was tested; a key without a released revision is not
+     *       written but named in {@link ExportResult#notReleased()}. A kind with a single revision exports that one.</li>
+     *   <li><b>One file per definition</b> (a translation: per owner and locale; an asset: per file), at
+     *       {@code <group>/<name>}, the group being the manifest's {@code contents} group of this kind, so the files can
+     *       be unzipped over a starter's directory. {@link ExportedFile#fileName} turns a key into a file name.</li>
+     *   <li><b>Canonical bytes.</b> The same stored definition always yields the same bytes ({@link CanonicalYaml}):
+     *       no ids, versions, audit fields or release state, and the lists that are sets sorted.</li>
+     *   <li><b>Read only.</b> No write, no side effect; safe inside a read-only transaction.</li>
+     * </ul>
+     *
+     * @param keys the definitions to export, as {@link #fingerprints} knows them
+     */
+    default ExportResult export(String orgKey, Set<String> keys) {
+        throw new UnsupportedOperationException(kind() + " cannot be exported");
+    }
 }

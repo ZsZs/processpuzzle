@@ -8,6 +8,7 @@ import com.processpuzzle.core.definition.DefinitionImportParticipant;
 import com.processpuzzle.core.definition.DefinitionRemoval;
 import com.processpuzzle.core.definition.DefinitionYaml;
 import com.processpuzzle.core.definition.DefinitionKinds;
+import com.processpuzzle.core.definition.ExportResult;
 import com.processpuzzle.core.definition.ImportedItem;
 import com.processpuzzle.core.definition.ParticipantResult;
 import java.io.ByteArrayInputStream;
@@ -31,15 +32,29 @@ public class EntityDefinitionImportParticipant implements DefinitionImportPartic
     private final FindEntityDefinitionsByCodesUseCase findByCodes;
     private final EntityDefinitionFingerprint fingerprint;
     private final DeleteEntityDefinitionUseCase deleteDefinition;
+    private final EntityDefinitionExporter exporter;
 
     public EntityDefinitionImportParticipant(ImportEntityDefinitions importDefinitions,
                                              FindEntityDefinitionsByCodesUseCase findByCodes,
                                              EntityDefinitionFingerprint fingerprint,
-                                             DeleteEntityDefinitionUseCase deleteDefinition) {
+                                             DeleteEntityDefinitionUseCase deleteDefinition,
+                                             EntityDefinitionExporter exporter) {
         this.importDefinitions = importDefinitions;
         this.findByCodes = findByCodes;
         this.fingerprint = fingerprint;
         this.deleteDefinition = deleteDefinition;
+        this.exporter = exporter;
+    }
+
+    @Override
+    public boolean supportsExport() {
+        return true;
+    }
+
+    /** The released definitions as {@code entities/<code>.yaml}; see {@link EntityDefinitionExporter}. */
+    @Override
+    public ExportResult export(String orgKey, Set<String> keys) {
+        return exporter.export(orgKey, keys);
     }
 
     private static final String LIST = "entityDefinitions";

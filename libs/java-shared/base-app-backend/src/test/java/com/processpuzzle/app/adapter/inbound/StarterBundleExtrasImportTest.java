@@ -177,18 +177,21 @@ class StarterBundleExtrasImportTest {
         ModuleReleaseParticipant moduleRelease = new ModuleReleaseParticipant(moduleRepository, translationRepository, moduleAssetRepository, sweeper);
         modules = new ModuleImportParticipant(new ImportModuleDefinitions(moduleRepository, tenants, validator, guard, mapper),
                 new DeleteModuleDefinition(moduleRepository, translationRepository, moduleAssetRepository, sweeper, guard),
-                moduleRepository, moduleRelease);
+                moduleRepository, moduleRelease, new ModuleDefinitionExporter(moduleRepository, mapper));
         apps = new AppImportParticipant(new ImportAppDefinitions(appRepository, tenants, validator, guard, mapper),
                 new PublishAppDefinition(appRepository, validator, appRelease, appTextRelease, sweeper, guard, mapper),
-                new DeleteAppDefinition(appRepository, appRelease, appTextRelease, sweeper, guard), appRepository);
+                new DeleteAppDefinition(appRepository, appRelease, appTextRelease, sweeper, guard), appRepository,
+                new AppDefinitionExporter(appRepository, mapper));
         assets = new AssetImportParticipant(new UploadModuleAsset(moduleRepository, moduleAssetRepository, objects, sweeper, guard),
                 new UploadAppAsset(appRepository, appAssetRepository, objects, sweeper, guard),
-                moduleAssetRepository, appAssetRepository, moduleRepository, appRepository, moduleRelease, appRelease, sweeper);
+                moduleAssetRepository, appAssetRepository, moduleRepository, appRepository, moduleRelease, appRelease, sweeper,
+                new AssetExporter(moduleAssetRepository, appAssetRepository, objects));
         ModuleTranslationLanguages translationLanguages = new ModuleTranslationLanguages(languages, tenants);
         translations = new TranslationImportParticipant(
                 new UploadModuleTranslations(moduleRepository, translationRepository, translationLanguages, guard),
                 new UploadAppTranslations(appRepository, appTranslationRepository, translationLanguages, guard),
-                translationRepository, appTranslationRepository, moduleRepository, appRepository, moduleRelease, appTextRelease);
+                translationRepository, appTranslationRepository, moduleRepository, appRepository, moduleRelease, appTextRelease,
+                new TranslationExporter(translationRepository, appTranslationRepository));
 
         appRepository.saveAndFlush(new AppDefinition(ORG, APP_ID, "My Org", null, null, AppGraph.empty()));
         modules.apply(ORG, "modules/plan.yaml", bytes(MODULES));

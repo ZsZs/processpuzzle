@@ -214,7 +214,12 @@ public class AppMapper {
 
     public com.processpuzzle.app.model.AppDefinition toModel(
             com.processpuzzle.app.domain.AppDefinition definition) {
-        AppGraph graph = definition.getDraftGraph();
+        return toModel(definition, definition.getDraftGraph());
+    }
+
+    /** As {@link #toModel(com.processpuzzle.app.domain.AppDefinition)} for the given revision's graph, such as the published one. */
+    public com.processpuzzle.app.model.AppDefinition toModel(
+            com.processpuzzle.app.domain.AppDefinition definition, AppGraph graph) {
         com.processpuzzle.app.model.AppDefinition model =
                 new com.processpuzzle.app.model.AppDefinition(definition.getId(), definition.getName());
         model.setOrgKey(definition.getOrgKey());

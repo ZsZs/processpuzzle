@@ -4,16 +4,21 @@ import com.processpuzzle.chat.definition.domain.ChatDefinition;
 import com.processpuzzle.chat.definition.domain.ChatDefinitionRepository;
 import com.processpuzzle.chat.definition.usecases.inbound.ImportChatDefinitions;
 import com.processpuzzle.chat.definition.usecases.inbound.ImportOutcome;
+import com.processpuzzle.core.definition.CanonicalYaml;
 import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.core.definition.DefinitionImportParticipant;
 import com.processpuzzle.core.definition.DefinitionRemoval;
 import com.processpuzzle.core.definition.DefinitionYaml;
 import com.processpuzzle.core.definition.DefinitionKinds;
+import com.processpuzzle.core.definition.ExportResult;
+import com.processpuzzle.core.definition.ExportedFile;
 import com.processpuzzle.core.definition.ImportedItem;
 import com.processpuzzle.core.definition.ParticipantResult;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -95,6 +100,50 @@ public class ChatDefinitionImportParticipant implements DefinitionImportParticip
     @Override
     public List<String> removeAll(String orgKey) {
         return importer.removeAll(orgKey);
+    }
+
+    @Override
+    public boolean supportsExport() {
+        return true;
+    }
+
+    /**
+     * One file per released chat definition, {@code chats/<key>.yaml}, in the {@code chat-definitions:} format. The role
+     * and state lists keep the order they are stored in, as the fingerprint does.
+     */
+    @Override
+    public ExportResult export(String orgKey, Set<String> keys) {
+        Map<String, ChatDefinition> released = new LinkedHashMap<>();
+        repository.findByOrgKeyAndChannelOrderByDefinitionKeyAsc(orgKey, Channel.RELEASED)
+                .forEach(definition -> released.put(definition.getDefinitionKey(), definition));
+
+        List<ExportedFile> files = new ArrayList<>();
+        keys.stream().sorted().filter(released::containsKey).forEach(key -> {
+            Map<String, Object> document = Map.of("chat-definitions", List.of(entryOf(released.get(key))));
+            files.add(new ExportedFile("chats/" + ExportedFile.fileName(key) + ".yaml", CanonicalYaml.of(document, Set.of())));
+        });
+        Set<String> notReleased = new LinkedHashSet<>(keys);
+        notReleased.removeAll(released.keySet());
+        return new ExportResult(files, notReleased);
+    }
+
+    /** The authored content only: what {@link ChatDefinition#fingerprint()} covers, plus the key. */
+    private static Map<String, Object> entryOf(ChatDefinition definition) {
+        Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("key", definition.getDefinitionKey());
+        entry.put("name", definition.getName());
+        entry.put("description", definition.getDescription());
+        entry.put("subjectType", definition.getSubjectType());
+        entry.put("subjectDefinition", definition.getSubjectDefinition());
+        entry.put("multiplicity", definition.getMultiplicity());
+        entry.put("lifecycle", definition.getLifecycle());
+        entry.put("writableStates", List.copyOf(definition.getWritableStates()));
+        entry.put("readRoles", List.copyOf(definition.getReadRoles()));
+        entry.put("writeRoles", List.copyOf(definition.getWriteRoles()));
+        entry.put("createRoles", List.copyOf(definition.getCreateRoles()));
+        entry.put("includeSubjectOwner", definition.isIncludeSubjectOwner());
+        entry.put("retentionDays", definition.getRetentionDays());
+        return entry;
     }
 
     @Override

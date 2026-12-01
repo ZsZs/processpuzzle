@@ -1,0 +1,40 @@
+# Boat: a boat of a club, recorded by the organization that owns it. A boat refers to the shared Boat Class and, optionally,
+# to a shared Sailor who owns it. The id is the record's generated database UUID.
+
+entityDefinitions:
+  - code: sailrc-boat
+    name: Boat
+    description: A boat of a club.
+    status: ACTIVE
+    attributes:
+      - code: sailNumber
+        name: Sail number
+        displayOrder: 1
+        valueKind: TEXT
+        formControlType: TEXT
+        isLinkToDetails: true
+        indexed: true
+      - code: boatClass
+        name: Boat class
+        displayOrder: 2
+        valueKind: REFERENCE
+        formControlType: FOREIGN_KEY
+        linkedEntityType: sailrc-boat-class
+        required: true
+      - code: name
+        name: Name
+        displayOrder: 3
+        valueKind: TEXT
+        formControlType: TEXT
+      - code: owner
+        name: Owner
+        displayOrder: 4
+        valueKind: REFERENCE
+        formControlType: FOREIGN_KEY
+        linkedEntityType: sailrc-club-sailor
+      - code: photos
+        name: Photos
+        displayOrder: 5
+        valueKind: REFERENCE
+        formControlType: ARTIFACT
+        multiplicity: '0..n'

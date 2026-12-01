@@ -36,11 +36,20 @@ public class ExportStateMachineDefinitions {
                         .orElseGet(List::of)
                 : repository.findByOrgKeyAndChannel(orgKey, Channel.DRAFT);
 
-        List<StateMachineYamlEntry> entries = definitions.stream()
-                .map(d -> new StateMachineYamlEntry(d.getEntityName(), d.getName(), d.getDescription(),
-                        d.getStateAttributeKey(), d.getInitialStateKey(), d.getStates(), d.getTransitions()))
-                .toList();
+        return yamlMapper.writeValueAsBytes(new StateMachineYamlDocument(definitions.stream().map(ExportStateMachineDefinitions::toEntry).toList()));
+    }
 
-        return yamlMapper.writeValueAsBytes(new StateMachineYamlDocument(entries));
+    /**
+     * The entries of one revision of every state machine of the organization, in the YAML shape the import reads. A
+     * bundle export reads {@link Channel#RELEASED}: what was released is what was tested. The diagram layout is not part
+     * of that shape, so it is not exported.
+     */
+    public List<StateMachineYamlEntry> entries(String orgKey, Channel channel) {
+        return repository.findByOrgKeyAndChannel(orgKey, channel).stream().map(ExportStateMachineDefinitions::toEntry).toList();
+    }
+
+    private static StateMachineYamlEntry toEntry(StateMachineDefinition d) {
+        return new StateMachineYamlEntry(d.getEntityName(), d.getName(), d.getDescription(),
+                d.getStateAttributeKey(), d.getInitialStateKey(), List.copyOf(d.getStates()), List.copyOf(d.getTransitions()));
     }
 }
