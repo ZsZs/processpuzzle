@@ -603,6 +603,26 @@ Moving from seeding to importing:
   definition is, and is kept (§12.10, 3).
 - **Customer data** export/import is backup and portability, never seeding.
 
+#### 12.7.1 Built: records export and import (phase 6a)
+
+- **Export.** `ExportRecordsUseCase` writes the `default-entities/` format in the canonical form: types in code order, a
+  type's records ordered by the values of its first natural key. `GET /organizations/{orgKey}/records/export?entities=a,b`
+  returns the file; `.../export/report` returns the counts per type and what the file leaves out. Administration rights.
+- **References by natural key.** An attribute that links to another type holds an id in the database. The file holds
+  `{$ref: {entity, key: {...}}}` with the target's first complete natural key, which is the form the loader already
+  reads, so the file loads into another organization. A target without a natural key (or one that is gone) cannot be
+  written that way: the attribute is left out and the report names it. Snapshot attributes are derived on write, so they
+  are left out. A type held by a common is the common's and is not exported.
+- **Import.** `POST /organizations/{orgKey}/records/import?mode=add|upsert&dryRun=` (multipart). `add` is the loader as a
+  starter install uses it: a record whose natural key exists is left alone. `upsert` sets the file's attributes on that
+  record, keeps the attributes the file does not name, and keeps its id, so references to it stay valid. A record whose
+  values already match is not written, so no version is bumped. Nothing is ever deleted. All or nothing: a refused record
+  rolls everything back and answers 422 with the report of every record; a dry run returns the report either way.
+- **Known limit.** "Already matches" compares the file's values with the stored payload as stored. A measure attribute
+  (quantity, money) is stored with derived numbers, so a file that holds the bare number may be reported as an update
+  each time. Not yet checked against real data.
+- **Not here.** The designer screen for records, and the per-starter record fingerprints (phase 6b).
+
 ### 12.8 API and screens (sketch)
 
 In `base-starter-backend`, which already has the reader, the participants and the provenance:
@@ -687,5 +707,6 @@ attributes or external references), since an SVG can carry script into the runni
 | 3b. Install keeps | `base-starter-backend`, `base-release-backend` | **Done** (install; an upgrade already keeps what the organization changed). A domain install no longer answers 409 for an existing key: it writes the rest, reports the key as `keep` with its owner, records no provenance for it, and refuses only when a release error appears that was not there before (`ReleasePreview.problemsNow`, before and after the writes). A kind that cannot write definition by definition (no `supportsUpgrade`) cannot keep one, so a collision there still refuses. |
 | 4. Migrations from history | `base-release-backend`, `base-starter-backend`, `processpuzzle-core` | **Done.** A `starter:` export writes `migrations/<installed>-to-<version>.yaml` from the steps the workbench's releases applied since the install or last upgrade (§12.6.1); core port `ReleasedMigrationSteps`, implemented in base-release. |
 | 5. Designer | `base-starter-frontend` | **Done.** `pp-definition-exchange` on the starters screen (§12.8.1): export report then download for the organization or an installed domain starter, import file with discard choice, dry-run report then import; `StarterService.exportReport/downloadExport/importDefinitions`. Admin rights are checked by the server. |
-| 6. Records | `base-entity-backend`, `base-starter-backend` | export with natural-key references, `upsert`; record fingerprints per starter; reference data upgraded by the rule of §12.10, 3 |
+| 6a. Records export and import | `base-entity-backend`, `api-contracts` | **Done** (§12.7.1): `GET .../records/export` (+ `/report`) and `POST .../records/import?mode=add|upsert&dryRun=`; `LoadRecordsUseCase` gains UPSERT; references by natural key. |
+| 6b. Starter records | `base-entity-backend`, `base-starter-backend` | Record fingerprints per starter; an upgrade upserts reference data only where the organization has not changed it, never deletes (§12.10, 3); records in a starter export |
 | 7. Authoring loop | `processpuzzle-biz` | a STAGE workbench organization per starter, the loop of §12.4 written down; the gate's export check (§12.10, 4) |

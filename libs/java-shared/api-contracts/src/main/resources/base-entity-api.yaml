@@ -36,6 +36,8 @@ tags:
     description: Knowledge layer — entity type metadata
   - name: Base Entities
     description: Operation layer — entity instances
+  - name: Base Entity Records
+    description: Export and import of an organization's records, referring to each other by natural key
   - name: Base Entity Units
     description: Units an organization adds to the standard catalog of quantity units
   - name: Base Entity Exchange Rates
@@ -801,6 +803,120 @@ paths:
   # ==========================================================================
   # Organization units
   # ==========================================================================
+  /organizations/{orgKey}/records/export:
+    parameters:
+      - $ref: '#/components/parameters/OrgKeyParam'
+    get:
+      operationId: exportRecords
+      tags: [ Base Entity Records ]
+      summary: Export the organization's records as a file
+      description: >-
+        The records in the default-entities format (an `entities` list of `entityDefinitionCode` and `payload`), in the
+        canonical form, so the same records always give the same bytes. A reference to another record is written by that
+        record's natural key, not its id, so the file loads into another organization; a reference whose target has no
+        natural key is left out; exportRecordsReport says which. Requires administration rights.
+      parameters:
+        - name: entities
+          in: query
+          required: false
+          description: Comma-separated entity type codes to export; all types with records when left out.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The records file; Content-Disposition names it
+          content:
+            application/x-yaml:
+              schema:
+                type: string
+                format: binary
+        '403':
+          description: The authenticated principal may not administer this organization.
+        '404':
+          description: A named entity type does not exist.
+
+  /organizations/{orgKey}/records/export/report:
+    parameters:
+      - $ref: '#/components/parameters/OrgKeyParam'
+    get:
+      operationId: exportRecordsReport
+      tags: [ Base Entity Records ]
+      summary: What an export of the records would hold and leave out
+      description: >-
+        How many records of each type exportRecords would write, and what it leaves out (a reference without a natural key,
+        a type held by a common). Requires administration rights.
+      parameters:
+        - name: entities
+          in: query
+          required: false
+          description: As for exportRecords.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordsExportReport'
+        '403':
+          description: The authenticated principal may not administer this organization.
+        '404':
+          description: A named entity type does not exist.
+
+  /organizations/{orgKey}/records/import:
+    parameters:
+      - $ref: '#/components/parameters/OrgKeyParam'
+    post:
+      operationId: importRecords
+      tags: [ Base Entity Records ]
+      summary: Import a records file into the organization
+      description: >-
+        Loads a records file (as exportRecords writes it). In mode `add` a record whose natural key a stored record has is
+        left as it is; in mode `upsert` it is updated to the file's values and keeps its id. Nothing is ever deleted. All
+        or nothing: when any record is refused nothing is kept and the answer is 422 with the report. With dryRun the same
+        load is rolled back and the report says what would happen. Requires administration rights.
+      parameters:
+        - name: mode
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [ add, upsert ]
+            default: add
+        - name: dryRun
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [ file ]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: What was loaded, or with dryRun what would be
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordsImportReport'
+        '403':
+          description: The authenticated principal may not administer this organization.
+        '422':
+          description: A record was refused; nothing was kept. The report lists every record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordsImportReport'
+
   /organizations/{orgKey}/units:
     parameters:
       - $ref: '#/components/parameters/OrgKeyParam'
@@ -1916,6 +2032,61 @@ components:
           type: integer
         totalPages:
           type: integer
+
+    RecordsExportReport:
+      type: object
+      required: [ counts, warnings ]
+      properties:
+        counts:
+          type: object
+          description: How many records of each entity type the file holds.
+          additionalProperties:
+            type: integer
+        warnings:
+          type: array
+          items:
+            type: string
+
+    RecordsImportReport:
+      type: object
+      required: [ dryRun, mode, items ]
+      properties:
+        dryRun:
+          type: boolean
+        mode:
+          type: string
+          enum: [ add, upsert ]
+        created:
+          type: integer
+        updated:
+          type: integer
+        alreadyPresent:
+          type: integer
+        rejected:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecordsImportItem'
+
+    RecordsImportItem:
+      type: object
+      required: [ index, entityDefinitionCode, action ]
+      properties:
+        index:
+          type: integer
+          description: The record's position in the file, from 0.
+        entityDefinitionCode:
+          type: string
+        action:
+          type: string
+          enum: [ created, updated, already-present, rejected ]
+        id:
+          type: string
+          description: The stored record's id, for every action but rejected.
+        detail:
+          type: string
+          description: Why it was refused, or which stored record it matches.
 
     ProblemDetail:
       type: object
