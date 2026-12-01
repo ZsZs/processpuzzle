@@ -112,3 +112,13 @@ test('packaging refuses two starters with one prefix', () => {
   const out = mkdtempSync(join(tmpdir(), 'out-'));
   assert.throws(() => packageStarters({ source, out, publishedAt: '2026-11-19T00:00:00Z' }), /already/);
 });
+
+test('an export of an organization is never published', () => {
+  const exported = HEAD.replace('manifestVersion: 3', 'manifestVersion: 2\nkind: export\nscope: organization')
+    .replace('keyPrefix: inv\n', '');
+  refused(starter({ 'manifest.yaml': exported + CONTENTS }), 'is not a starter and is never published');
+});
+
+test('a scope belongs to an export, which is not published', () => {
+  refused(starter({ 'manifest.yaml': HEAD + 'scope: organization\n' + CONTENTS }), "'scope' belongs to a manifest of kind 'export'");
+});

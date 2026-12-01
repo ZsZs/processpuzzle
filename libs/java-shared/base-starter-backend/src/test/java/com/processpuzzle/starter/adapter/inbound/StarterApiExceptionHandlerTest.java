@@ -44,4 +44,30 @@ class StarterApiExceptionHandlerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(response.getBody()).isEqualTo(new ErrorResponse("starter.registry-unavailable", "Registry offline"));
     }
+
+    @Test
+    void returnsUnprocessableForARefusedExportWithItsStableCode() {
+        var response = handler.handleExportRefused(
+                new com.processpuzzle.starter.usecase.ExportRefusedException("export.bad-scope", "Not a scope"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(response.getBody()).isEqualTo(new ErrorResponse("export.bad-scope", "Not a scope"));
+    }
+
+    @Test
+    void mapsEachReasonOfARefusedDraftImportToItsStatus() {
+        var report = com.processpuzzle.starter.usecase.DraftImportReport.rejected(false, "organization",
+                java.util.List.of(new com.processpuzzle.starter.usecase.ImportReport.Error(null, "no")), java.util.List.of());
+
+        assertThat(handler.handleDraftImportRefused(new com.processpuzzle.starter.usecase.DraftImportRefusedException(report,
+                com.processpuzzle.starter.usecase.DraftImportRefusedException.Reason.PENDING_DRAFTS)).getStatusCode())
+                .isEqualTo(HttpStatus.CONFLICT);
+        assertThat(handler.handleDraftImportRefused(new com.processpuzzle.starter.usecase.DraftImportRefusedException(report,
+                com.processpuzzle.starter.usecase.DraftImportRefusedException.Reason.TOO_LARGE)).getStatusCode())
+                .isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
+        var invalid = handler.handleDraftImportRefused(new com.processpuzzle.starter.usecase.DraftImportRefusedException(report,
+                com.processpuzzle.starter.usecase.DraftImportRefusedException.Reason.INVALID));
+        assertThat(invalid.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(invalid.getBody().getErrors()).singleElement().satisfies(error -> assertThat(error.getMessage()).isEqualTo("no"));
+    }
 }

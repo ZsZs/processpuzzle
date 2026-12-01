@@ -25,6 +25,21 @@ class ContentGroupsTest {
     }
 
     @Test
+    void everyKindOfAGroupFindsItsGroupBack() {
+        for (String group : new String[] {"entities", "states", "rules", "calculations", "widgets", "chats", "documents",
+                "workflows", "modules", "apps", "translations", "assets"}) {
+            String kind = ContentGroups.kindOf(group).orElseThrow();
+            assertThat(ContentGroups.groupOf(kind)).contains(group);
+        }
+    }
+
+    @Test
+    void aKindNoGroupCarriesHasNoGroup() {
+        assertThat(ContentGroups.groupOf(DefinitionKinds.EVENT)).isEmpty();
+        assertThat(ContentGroups.groupOf("nonsense")).isEmpty();
+    }
+
+    @Test
     void anUnknownGroupHasNoKind() {
         assertThat(ContentGroups.kindOf("themes")).isEmpty();
     }

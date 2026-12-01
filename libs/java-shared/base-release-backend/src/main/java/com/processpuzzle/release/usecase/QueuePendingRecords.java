@@ -20,4 +20,10 @@ public class QueuePendingRecords implements PendingRecordQueue {
         int next = repository.findByOrgKeyAndReleaseNumberIsNullOrderBySequenceNoAsc(orgKey).size();
         repository.save(new OrgPendingRecords(orgKey, next, fileName, yaml));
     }
+
+    @Override
+    public void enqueueFor(String orgKey, String starterId, String starterVersion, String fileName, byte[] yaml) {
+        int next = repository.findByOrgKeyAndReleaseNumberIsNullOrderBySequenceNoAsc(orgKey).size();
+        repository.save(new OrgPendingRecords(orgKey, next, fileName, yaml, starterId, starterVersion));
+    }
 }

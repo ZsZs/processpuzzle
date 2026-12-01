@@ -7,6 +7,10 @@ import com.processpuzzle.core.definition.InstanceDataProbe;
 import com.processpuzzle.core.definition.ModuleMountPort;
 import com.processpuzzle.core.definition.ParticipantResult;
 import com.processpuzzle.core.definition.PendingRecordQueue;
+import com.processpuzzle.core.definition.RecordLoad;
+import com.processpuzzle.core.definition.RecordProvenancePort;
+import com.processpuzzle.core.definition.ReleasePreview;
+import com.processpuzzle.core.definition.ReleaseProblem;
 import com.processpuzzle.core.tenancy.OrganizationGuard;
 import com.processpuzzle.starter.bundle.BundleReader;
 import com.processpuzzle.starter.bundle.BundleRejectedException;
@@ -39,8 +43,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Installs one Business Starter bundle into one organization.
  *
  * <p>A <em>domain starter</em> ({@code manifestVersion: 3}, not a common) is added to the organization: its
- * definitions are written next to what the organization and its other starters hold, nothing is removed, and it is
- * refused (409) when it would overwrite a definition that exists already or when it is installed already — upgrade
+ * definitions are written next to what the organization and its other starters hold and nothing is removed. A definition
+ * that exists already is never replaced: the organization's version is kept and reported, and the install is refused
+ * (409) only when a kept version breaks a reference of the starter, or when the starter is installed already — upgrade
  * it then. Nothing existing is touched, so no instance data can be orphaned and none is checked.
  *
  * <p>Any other bundle replaces: it is all or nothing, so every participant first removes its kind's definitions, in
@@ -66,9 +71,12 @@ public class ImportBundle {
     private final CommonRules commonRules;
     private final KeyPrefixRules keyPrefixRules;
     private final ObjectProvider<ModuleMountPort> mountPort;
+    private final ObjectProvider<ReleasePreview> preview;
+    private final ObjectProvider<RecordProvenancePort> recordProvenance;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
+    /** For a caller that cannot preview a release, such as a test or a host without base-release. */
     public ImportBundle(OrganizationGuard guard,
                         BundleReader reader,
                         ImportParticipants participants,
@@ -79,6 +87,44 @@ public class ImportBundle {
                         ObjectProvider<ModuleMountPort> mountPort,
                         PlatformTransactionManager transactionManager,
                         ObjectProvider<Clock> clock) {
+        this(guard, reader, participants, provenanceRepository, installedStarterRepository, commonRules, keyPrefixRules,
+                mountPort, transactionManager, clock, null);
+    }
+
+    public ImportBundle(OrganizationGuard guard,
+                        BundleReader reader,
+                        ImportParticipants participants,
+                        DefinitionProvenanceRepository provenanceRepository,
+                        InstalledStarterRepository installedStarterRepository,
+                        CommonRules commonRules,
+                        KeyPrefixRules keyPrefixRules,
+                        ObjectProvider<ModuleMountPort> mountPort,
+                        PlatformTransactionManager transactionManager,
+                        ObjectProvider<Clock> clock,
+                        ObjectProvider<ReleasePreview> preview) {
+        this(guard, reader, participants, provenanceRepository, installedStarterRepository, commonRules, keyPrefixRules,
+                mountPort, transactionManager, clock, preview, null);
+    }
+
+    /**
+     * @param recordProvenance what each starter wrote of the seed records; null for a host that does not track them, whose
+     *                         records are loaded without a baseline and not recorded
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    public ImportBundle(OrganizationGuard guard,
+                        BundleReader reader,
+                        ImportParticipants participants,
+                        DefinitionProvenanceRepository provenanceRepository,
+                        InstalledStarterRepository installedStarterRepository,
+                        CommonRules commonRules,
+                        KeyPrefixRules keyPrefixRules,
+                        ObjectProvider<ModuleMountPort> mountPort,
+                        PlatformTransactionManager transactionManager,
+                        ObjectProvider<Clock> clock,
+                        ObjectProvider<ReleasePreview> preview,
+                        ObjectProvider<RecordProvenancePort> recordProvenance) {
+        this.recordProvenance = recordProvenance;
+        this.preview = preview;
         this.guard = guard;
         this.reader = reader;
         this.participants = participants;
@@ -107,8 +153,17 @@ public class ImportBundle {
      * @param expected the starter id and version the bundle must declare; null to accept any
      */
     public ImportReport execute(String orgKey, InputStream input, boolean dryRun, String importedBy, Expected expected) {
+        return execute(orgKey, input, dryRun, importedBy, expected, false);
+    }
+
+    /**
+     * As {@link #execute(String, InputStream, boolean, String, Expected)}, and with {@code checkExport} the export check of the
+     * publish gate (design §12.10, 4): a dry run then reports what the export of the installed drafts would not reproduce. Only
+     * a dry run checks; for a real import the flag is ignored.
+     */
+    public ImportReport execute(String orgKey, InputStream input, boolean dryRun, String importedBy, Expected expected, boolean checkExport) {
         guard.requireDesign(orgKey);
-        return importAuthorized(orgKey, input, dryRun, importedBy, expected);
+        return importAuthorized(orgKey, input, dryRun, importedBy, expected, checkExport);
     }
 
     /**
@@ -117,6 +172,11 @@ public class ImportBundle {
      * import bytes unchecked.
      */
     ImportReport importAuthorized(String orgKey, InputStream input, boolean dryRun, String importedBy, Expected expected) {
+        return importAuthorized(orgKey, input, dryRun, importedBy, expected, false);
+    }
+
+    ImportReport importAuthorized(String orgKey, InputStream input, boolean dryRun, String importedBy, Expected expected,
+                                  boolean checkExport) {
         StarterBundle bundle;
         try {
             bundle = reader.read(input);
@@ -130,6 +190,7 @@ public class ImportBundle {
         StarterManifest manifest = bundle.manifest();
 
         List<ImportReport.Error> errors = new ArrayList<>();
+        refuseExport(manifest, errors);
         checkExpected(manifest, expected, errors);
         errors.addAll(commonRules.check(orgKey, manifest));
         Map<DefinitionImportParticipant, List<String>> plan = plan(manifest, errors);
@@ -138,7 +199,8 @@ public class ImportBundle {
             throw rejected(dryRun, manifest, errors, ImportRejectedException.Reason.INVALID);
         }
         boolean additive = isAdditive(manifest);
-        List<ImportReport.Error> conflicts = additive ? conflicts(orgKey, bundle, plan) : replacesDomainStarters(orgKey);
+        List<ImportReport.Error> conflicts = new ArrayList<>(additive ? conflicts(orgKey, bundle) : replacesDomainStarters(orgKey));
+        Map<String, Map<String, String>> kept = additive ? collisions(orgKey, bundle, plan, conflicts) : Map.of();
         if (!conflicts.isEmpty()) {
             throw rejected(dryRun, manifest, conflicts, ImportRejectedException.Reason.CONFLICT);
         }
@@ -148,7 +210,7 @@ public class ImportBundle {
         }
 
         ImportReport report = transactionTemplate.execute(status ->
-                apply(orgKey, bundle, plan, additive, dryRun, importedBy, status));
+                apply(orgKey, bundle, plan, kept, additive, dryRun, checkExport, importedBy, status));
         if (report.status() == ImportReport.Status.REJECTED) {
             throw new ImportRejectedException(report, ImportRejectedException.Reason.INVALID);
         }
@@ -162,13 +224,17 @@ public class ImportBundle {
      */
     private Optional<List<ImportReport.Error>> write(String orgKey, StarterBundle bundle,
                                                      Map<DefinitionImportParticipant, List<String>> plan,
-                                                     List<String> recordFiles,
-                                                     Map<String, Set<String>> removed, List<ImportReport.Item> items) {
+                                                     List<String> recordFiles, Map<String, Map<String, String>> kept,
+                                                     Map<String, Set<String>> removed, List<ImportReport.Item> items, String importedBy) {
         for (Map.Entry<DefinitionImportParticipant, List<String>> step : plan.entrySet()) {
             DefinitionImportParticipant participant = step.getKey();
             Set<String> removedOfKind = removed.computeIfAbsent(participant.kind(), kind -> new LinkedHashSet<>());
+            Set<String> keptOfKind = kept.getOrDefault(participant.kind(), Map.of()).keySet();
             for (String file : step.getValue()) {
-                ParticipantResult result = participant.apply(orgKey, file, bundle.file(file));
+                ParticipantResult result = keptOfKind.isEmpty()
+                        ? participant.apply(orgKey, file, bundle.file(file))
+                        : applyAround(orgKey, participant, file, bundle.file(file), keptOfKind, items);
+
                 if (result.isRejected()) {
                     return Optional.of(result.errors().stream().map(message -> new ImportReport.Error(file, message)).toList());
                 }
@@ -179,7 +245,7 @@ public class ImportBundle {
                 }
             }
         }
-        return writeRecords(orgKey, bundle, recordFiles, items);
+        return writeRecords(orgKey, bundle, recordFiles, items, importedBy);
     }
 
     /**
@@ -188,16 +254,23 @@ public class ImportBundle {
      * the files are queued for the release instead, which loads them once the drafts are released.
      */
     private Optional<List<ImportReport.Error>> writeRecords(String orgKey, StarterBundle bundle, List<String> recordFiles,
-                                                            List<ImportReport.Item> items) {
+                                                            List<ImportReport.Item> items, String importedBy) {
+        StarterManifest manifest = bundle.manifest();
         Optional<PendingRecordQueue> queue = participants.pendingRecords();
-        if (!recordFiles.isEmpty() && !items.isEmpty() && queue.isPresent()) {
-            recordFiles.forEach(file -> queue.get().enqueue(orgKey, file, bundle.file(file)));
+        if (!recordFiles.isEmpty() && wroteDefinitions(items) && queue.isPresent()) {
+            recordFiles.forEach(file -> queue.get().enqueueFor(orgKey, manifest.id(), manifest.version(), file, bundle.file(file)));
             return Optional.empty();
         }
+        RecordProvenancePort provenance = recordProvenance == null ? null : recordProvenance.getIfAvailable();
         for (String file : recordFiles) {
-            ParticipantResult result = participants.records().orElseThrow().load(orgKey, file, bundle.file(file));
+            // The first load of a starter: nothing recorded yet, so every record it finds is the organization's own.
+            RecordLoad loaded = participants.records().orElseThrow().loadFor(orgKey, file, bundle.file(file), Map.of());
+            ParticipantResult result = loaded.result();
             if (result.isRejected()) {
                 return Optional.of(result.errors().stream().map(message -> new ImportReport.Error(file, message)).toList());
+            }
+            if (provenance != null) {
+                provenance.record(orgKey, manifest.id(), manifest.version(), loaded.owned(), importedBy);
             }
             result.items().forEach(item ->
                     items.add(new ImportReport.Item(ImportReport.RECORD, item.key(), ImportReport.Action.CREATE)));
@@ -207,9 +280,7 @@ public class ImportBundle {
 
     /** A note for each record file {@link #writeRecords} queued for the release: it loaded none of them then. */
     private List<String> queuedRecords(StarterManifest manifest, List<ImportReport.Item> items) {
-        boolean wroteDefinitions = items.stream().anyMatch(item ->
-                !ImportReport.RECORD.equals(item.kind()) && item.action() != ImportReport.Action.DELETE);
-        if (participants.pendingRecords().isEmpty() || !wroteDefinitions) {
+        if (participants.pendingRecords().isEmpty() || !wroteDefinitions(items)) {
             return List.of();
         }
         return recordFiles(manifest).stream()
@@ -223,7 +294,8 @@ public class ImportBundle {
     }
 
     private ImportReport apply(String orgKey, StarterBundle bundle, Map<DefinitionImportParticipant, List<String>> plan,
-                               boolean additive, boolean dryRun, String importedBy, TransactionStatus status) {
+                               Map<String, Map<String, String>> kept, boolean additive, boolean dryRun, boolean checkExport,
+                               String importedBy, TransactionStatus status) {
         StarterManifest manifest = bundle.manifest();
         Map<String, Set<String>> removed = additive ? new LinkedHashMap<>() : removeAll(orgKey);
 
@@ -231,20 +303,31 @@ public class ImportBundle {
         // A common's data space must exist before its definitions are written: a shared entity type is accepted only in a
         // common, so the first install of a common would refuse its own types. Rolled back with the rest on a refusal or dry run.
         commonRules.commonInstalled(manifest);
-        Optional<List<ImportReport.Error>> refusal = write(orgKey, bundle, plan, recordFiles(manifest), removed, items);
+        Set<String> problemsBefore = kept.isEmpty() ? Set.of() : problemIds(orgKey);
+        Optional<List<ImportReport.Error>> refusal = write(orgKey, bundle, plan, recordFiles(manifest), kept, removed, items, importedBy);
         if (refusal.isPresent()) {
             status.setRollbackOnly();
             return ImportReport.rejected(dryRun, manifest.id(), manifest.version(), refusal.get());
         }
+        List<ImportReport.Error> broken = kept.isEmpty() ? List.of() : brokenByKept(orgKey, problemsBefore);
+        if (!broken.isEmpty()) {
+            // Thrown, not returned: the transaction rolls back with it, and the reason is a conflict, not an invalid file.
+            throw rejected(dryRun, manifest, broken, ImportRejectedException.Reason.CONFLICT);
+        }
         removed.forEach((kind, keys) -> keys.forEach(key -> items.add(new ImportReport.Item(kind, key, ImportReport.Action.DELETE))));
         List<String> warnings = new ArrayList<>(queuedRecords(manifest, items));
+        kept.forEach((kind, keys) -> keys.forEach((key, owner) -> warnings.add("The " + kind + " '" + key
+                + "' exists already; it belongs to " + owner + ", and its version is kept.")));
         if (additive) {
             warnings.addAll(mount(orgKey, manifest, items));
         }
 
         if (dryRun) {
+            // Read while the drafts the install wrote are still in the transaction, then rolled back with them.
+            List<ImportReport.Error> differences = checkExport ? ExportCheck.differences(orgKey, bundle, participants) : List.of();
             status.setRollbackOnly();
-            return new ImportReport(true, ImportReport.Status.WOULD_APPLY, manifest.id(), manifest.version(), items, List.of(), warnings);
+            return new ImportReport(true, ImportReport.Status.WOULD_APPLY, manifest.id(), manifest.version(), items, List.of(), warnings,
+                    differences);
         }
         recordProvenance(orgKey, manifest, items, additive, importedBy);
         return new ImportReport(false, ImportReport.Status.APPLIED, manifest.id(), manifest.version(), items, List.of(), warnings);
@@ -292,13 +375,63 @@ public class ImportBundle {
     }
 
     /**
-     * What stops a domain starter from being added: it is installed already, or a definition it brings exists in the
-     * organization — the customer's own, or another starter's. Keys are never rewritten, so the install is refused
-     * whole and every collision is listed, which is what a dry run is for. Translations and assets belong to a module,
-     * whose key is checked.
+     * Writes the file's definitions except those the organization holds already, whose version is kept, and reports the
+     * kept ones. A file with none of them is written whole.
      */
-    private List<ImportReport.Error> conflicts(String orgKey, StarterBundle bundle,
-                                               Map<DefinitionImportParticipant, List<String>> plan) {
+    private ParticipantResult applyAround(String orgKey, DefinitionImportParticipant participant, String file, byte[] content,
+                                          Set<String> kept, List<ImportReport.Item> items) {
+        Set<String> keys = new LinkedHashSet<>(KeyPrefixRules.keysIn(participant, file, content));
+        Set<String> keeping = new LinkedHashSet<>(keys);
+        keeping.retainAll(kept);
+        if (keeping.isEmpty()) {
+            return participant.apply(orgKey, file, content);
+        }
+        keeping.forEach(key -> items.add(new ImportReport.Item(participant.kind(), key, ImportReport.Action.KEEP)));
+        keys.removeAll(keeping);
+        return keys.isEmpty() ? new ParticipantResult(List.of(), List.of()) : participant.applyOnly(orgKey, file, content, keys);
+    }
+
+    /** The problems the next release finds on the drafts now, by what they are about; none when releases cannot be previewed. */
+    private Set<String> problemIds(String orgKey) {
+        ReleasePreview releasePreview = preview == null ? null : preview.getIfAvailable();
+        if (releasePreview == null) {
+            return Set.of();
+        }
+        Set<String> ids = new LinkedHashSet<>();
+        releasePreview.problemsNow(orgKey).stream().filter(ReleaseProblem::isError).map(ImportBundle::problemId).forEach(ids::add);
+        return ids;
+    }
+
+    /**
+     * The errors the next release would find that were not there before the install: a kept definition no longer fits a
+     * reference of the starter, such as a module showing an attribute the organization removed. This is the only refusal
+     * left for a definition that exists (design §12.10, 2).
+     */
+    private List<ImportReport.Error> brokenByKept(String orgKey, Set<String> before) {
+        ReleasePreview releasePreview = preview == null ? null : preview.getIfAvailable();
+        if (releasePreview == null) {
+            return List.of();
+        }
+        return releasePreview.problemsNow(orgKey).stream()
+                .filter(ReleaseProblem::isError)
+                .filter(problem -> !before.contains(problemId(problem)))
+                .map(problem -> new ImportReport.Error(null, "The organization's own definitions that are kept do not fit this starter: the "
+                        + problem.kind() + " '" + problem.key() + "' " + problem.message()))
+                .toList();
+    }
+
+    private static String problemId(ReleaseProblem problem) {
+        return problem.kind() + '\u0000' + problem.key() + '\u0000' + problem.errorId() + '\u0000' + problem.subject();
+    }
+
+    /** Whether any definition was written, which is what loading the seed records has to wait for. */
+    private static boolean wroteDefinitions(List<ImportReport.Item> items) {
+        return items.stream().anyMatch(item -> !ImportReport.RECORD.equals(item.kind())
+                && item.action() != ImportReport.Action.DELETE && item.action() != ImportReport.Action.KEEP);
+    }
+
+    /** What stops a domain starter from being added: it is installed already, here or as an application of its own. */
+    private List<ImportReport.Error> conflicts(String orgKey, StarterBundle bundle) {
         String starterId = bundle.manifest().id();
         Optional<InstalledStarter> installed = installedStarterRepository.findByOrgKeyAndStarterId(orgKey, starterId);
         if (installed.isPresent()) {
@@ -308,7 +441,19 @@ public class ImportBundle {
                             + "), which version " + bundle.manifest().version() + " no longer is: its modules are added to the organization's own application. "
                             + "The two cannot be exchanged by an upgrade; use a new organization for version " + bundle.manifest().version() + "."));
         }
-        List<ImportReport.Error> conflicts = new ArrayList<>();
+        return List.of();
+    }
+
+    /**
+     * The definitions the bundle brings that exist already, by kind and key, with whose they are — the customer's own, or
+     * another starter's. An install never replaces them (design §12.10, 2): they are kept, and only the rest is written.
+     * A kind that cannot write definition by definition cannot keep one, so a collision there is a refusal, added to
+     * {@code errors}. Translations and assets belong to a module, whose key is what collides, and are written as before.
+     */
+    private Map<String, Map<String, String>> collisions(String orgKey, StarterBundle bundle,
+                                                        Map<DefinitionImportParticipant, List<String>> plan,
+                                                        List<ImportReport.Error> errors) {
+        Map<String, Map<String, String>> kept = new LinkedHashMap<>();
         plan.forEach((participant, files) -> {
             if (DefinitionKinds.TRANSLATION.equals(participant.kind()) || DefinitionKinds.ASSET.equals(participant.kind())) {
                 return;
@@ -322,12 +467,16 @@ public class ImportBundle {
                     String owner = provenanceRepository.findByOrgKeyAndKindAndKey(orgKey, participant.kind(), key)
                             .map(provenance -> "the starter '" + provenance.getStarterId() + "'")
                             .orElse("the organization");
-                    conflicts.add(new ImportReport.Error(file, "The " + participant.kind() + " '" + key
-                            + "' exists already; it belongs to " + owner + "."));
+                    if (participant.supportsUpgrade()) {
+                        kept.computeIfAbsent(participant.kind(), kind -> new LinkedHashMap<>()).put(key, owner);
+                    } else {
+                        errors.add(new ImportReport.Error(file, "The " + participant.kind() + " '" + key
+                                + "' exists already; it belongs to " + owner + ", and this kind cannot keep it."));
+                    }
                 }
             }
         });
-        return conflicts;
+        return kept;
     }
 
     /** A replacing install would remove the definitions of every domain starter the organization holds. */
@@ -356,6 +505,14 @@ public class ImportBundle {
         }
         return List.of(new ImportReport.Error(null, "A starter replaces the organization's definitions, so it can only "
                 + "be installed while the organization holds no instance data; it holds " + String.join(", ", held) + "."));
+    }
+
+    /** An export is not a starter: it is imported into the draft by {@link ImportDefinitions}, never installed. */
+    private static void refuseExport(StarterManifest manifest, List<ImportReport.Error> errors) {
+        if (manifest.isExport()) {
+            errors.add(new ImportReport.Error(BundleReader.MANIFEST,
+                    "This bundle is an export of an organization, not a starter, and cannot be installed; import it into the draft instead."));
+        }
     }
 
     private void checkExpected(StarterManifest manifest, Expected expected, List<ImportReport.Error> errors) {
@@ -415,7 +572,7 @@ public class ImportBundle {
 
         Instant now = clock.instant();
         Map<String, Set<String>> keysByKind = items.stream()
-                .filter(item -> item.action() != ImportReport.Action.DELETE && !ImportReport.MOUNT.equals(item.kind())
+                .filter(item -> item.action() != ImportReport.Action.DELETE && item.action() != ImportReport.Action.KEEP && !ImportReport.MOUNT.equals(item.kind())
                         && !ImportReport.RECORD.equals(item.kind()))
                 .collect(Collectors.groupingBy(
                         ImportReport.Item::kind, LinkedHashMap::new,

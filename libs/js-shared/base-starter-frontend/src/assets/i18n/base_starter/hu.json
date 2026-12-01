@@ -22,7 +22,8 @@
     "action": {
       "create": "új",
       "update": "frissítés",
-      "delete": "törlés"
+      "delete": "törlés",
+      "keep": "megtartva"
     },
     "kind": {
       "entity": "Entitás",
@@ -94,5 +95,42 @@
       "rejected": "Nem távolítható el"
     },
     "summary": "{{removed}} eltávolítandó"
+  },
+  "exchange": {
+    "title": "Definíciók exportálása és importálása",
+    "hint": "Vigye ki a szervezetből azt, amit a tervezők építettek, egy starter fájlszerkezetében, vagy töltsön egy ilyen fájlt a vázlatba. Csak a kiadott változat exportálódik, az import pedig csak vázlatot ír: semmi sem él, amíg ki nem adja. Adminisztrátoroknak.",
+    "export": {
+      "title": "Exportálás",
+      "scope": "Mit",
+      "organization": "A teljes szervezet",
+      "version": "Verzió",
+      "show": "Tartalom mutatása",
+      "download": "Letöltés",
+      "files": "{{count}} fájl",
+      "notReleased": "Sosem kiadott, ezért nincs a fájlban:"
+    },
+    "import": {
+      "title": "Importálás a vázlatba",
+      "discard": "A hatókörében lévő ki nem adott vázlatok eldobása",
+      "preview": "Előnézet",
+      "apply": "Importálás",
+      "status": {
+        "applied": "Vázlatként importálva",
+        "would-apply": "Vázlatként importálna",
+        "rejected": "Elutasítva"
+      },
+      "summary": "{{add}} új, {{replace}} cserélendő, {{unchanged}} változatlan, {{remove}} eltávolítandó",
+      "drafts": "Az import vázlatot ír: nézze át, majd adja ki.",
+      "pending": "Ki nem adott munka a hatókörben. Adja ki, vagy dobja el:",
+      "problems": "A következő kiadás ezt találná:",
+      "steps": "{{count}} migrációs lépés fut a kiadáskor.",
+      "action": {
+        "add": "új",
+        "replace": "csere",
+        "unchanged": "változatlan",
+        "remove": "eltávolítás",
+        "keep-in-use": "megtartva (használatban)"
+      }
+    }
   }
 }

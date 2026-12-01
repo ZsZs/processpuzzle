@@ -46,7 +46,14 @@ export function entityScreenRoute({ entityName, screens, hostPath, data }: Entit
     },
   };
 
-  if (screens && entityName) route.children = entityScreenChildren(entityName, screens, hostPath);
+  if (screens && entityName) {
+    route.children = entityScreenChildren(entityName, screens, hostPath);
+    // When the host path already is the snake-case segment, the host is the route contributing it, so the host declares the
+    // entity. The breadcrumb takes a level's base URL from the address before the route that declares it: declared on the
+    // path-less child under the host, the base would already contain the entity's own segment, and every link built on it
+    // would repeat that segment (`…/sailing-club/sailing-club/<id>/details`).
+    if (lastSegmentOf(hostPath) === snakeCaseName(entityName)) route.data = { ...route.data, [ENTITY_NAME_ROUTE_DATA_KEY]: entityName };
+  }
   return route;
 }
 
@@ -75,7 +82,8 @@ function entityScreenChildren(entityName: string, screens: EntityScreens, hostPa
   const entityRoutes = baseEntityRoutes(screens.embeddedChildren, screens.extraTabs, screens.descriptor.canContextObject ? { entityName } : undefined);
   const data = { [ENTITY_NAME_ROUTE_DATA_KEY]: entityName };
 
-  if (lastSegmentOf(hostPath) === snakeCaseEntityName) return [{ path: '', data, children: entityRoutes }];
+  // The host route names the entity in this case (see entityScreenRoute), so the group does not.
+  if (lastSegmentOf(hostPath) === snakeCaseEntityName) return [{ path: '', children: entityRoutes }];
 
   return [
     // `pathMatch: 'full'`, or this would prefix-match the entity's own children and redirect in a loop.

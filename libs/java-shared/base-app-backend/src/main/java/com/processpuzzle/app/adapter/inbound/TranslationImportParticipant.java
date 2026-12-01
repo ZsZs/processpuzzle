@@ -15,6 +15,7 @@ import com.processpuzzle.core.definition.DefinitionImportParticipant;
 import com.processpuzzle.core.definition.DefinitionRemoval;
 import com.processpuzzle.core.definition.DefinitionKinds;
 import com.processpuzzle.core.definition.ImportedItem;
+import com.processpuzzle.core.definition.ExportResult;
 import com.processpuzzle.core.definition.ParticipantResult;
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
@@ -51,12 +52,36 @@ public class TranslationImportParticipant implements DefinitionImportParticipant
     private final AppDefinitionRepository apps;
     private final ModuleReleaseParticipant moduleRelease;
     private final AppTranslationReleases appRelease;
+    private final TranslationExporter exporter;
+
+    @Override
+    public boolean supportsExport() {
+        return true;
+    }
+
+    /** Every key the organization holds, in either revision, so an export can name what was never released. */
+    @Override
+    public Set<String> allKeys(String orgKey) {
+        return exporter.allKeys(orgKey);
+    }
+
+    /** The released texts, one file per owner and locale; see {@link TranslationExporter}. */
+    @Override
+    public ExportResult export(String orgKey, Set<String> keys) {
+        return export(orgKey, keys, Channel.RELEASED);
+    }
+
+    public ExportResult export(String orgKey, Set<String> keys, Channel channel) {
+        return exporter.export(orgKey, keys, channel);
+    }
 
     public TranslationImportParticipant(UploadModuleTranslations upload, UploadAppTranslations uploadApp,
                                         ModuleTranslationRepository translations,
                                         AppDefinitionTranslationRepository appTranslations,
                                         ModuleDefinitionRepository modules, AppDefinitionRepository apps,
-                                        ModuleReleaseParticipant moduleRelease, AppTranslationReleases appRelease) {
+                                        ModuleReleaseParticipant moduleRelease, AppTranslationReleases appRelease,
+                                        TranslationExporter exporter) {
+        this.exporter = exporter;
         this.upload = upload;
         this.uploadApp = uploadApp;
         this.translations = translations;

@@ -91,6 +91,18 @@ describe('entityScreenRoute', () => {
     expect(entityGroupOf(route)?.children?.map((child) => child.path)).toEqual(['', ':entityId/details', 'list']);
   });
 
+  /**
+   * The host contributes the segment, so the host declares the entity; the breadcrumb reads the base URL from the address
+   * before that route. Declared on the path-less group instead, the base would hold `order` and every link would read
+   * `…/order/order/<id>/details`.
+   */
+  it('names the entity on the host route when the host path already is the snake-case name', () => {
+    const route = entityScreenRoute({ entityName: 'Order', screens: screensOf(), hostPath: 'order' });
+
+    expect(route.data?.[ENTITY_NAME_ROUTE_DATA_KEY]).toBe('Order');
+    expect(entityGroupOf(route)?.data?.[ENTITY_NAME_ROUTE_DATA_KEY]).toBeUndefined();
+  });
+
   it('recognizes the snake-case name in the last segment of a multi-segment host path', () => {
     const route = entityScreenRoute({ entityName: 'Order', screens: screensOf(), hostPath: 'sales/order' });
 

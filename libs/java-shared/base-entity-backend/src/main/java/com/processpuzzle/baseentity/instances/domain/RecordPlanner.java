@@ -104,6 +104,11 @@ public final class RecordPlanner {
      * Whether two payloads carry the same values for every attribute of one natural key. A payload without a value for one
      * of the attributes is not constrained by that key, so it is never the same.
      */
+    public static Optional<String> keyOf(String code, List<String> attributes, Map<String, Object> payload) {
+        return NaturalKey.valuesOf(payload, attributes)
+                .map(values -> code + "\u0001" + String.join(",", attributes) + "\u0001" + String.join("\u0001", values));
+    }
+
     public static boolean sameKey(Map<String, Object> first, Map<String, Object> second, List<String> attributes) {
         Optional<List<String>> values = NaturalKey.valuesOf(first, attributes);
         return values.isPresent() && values.equals(NaturalKey.valuesOf(second, attributes));

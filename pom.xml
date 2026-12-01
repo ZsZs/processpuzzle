@@ -72,7 +72,7 @@
          tools/scripts/release-java-lib.mjs bumps it; flatten-maven-plugin
          (flattenMode=resolveCiFriendliesOnly, declared root-only) resolves the reference at
          publish time so the deployed pom carries a literal version. -->
-    <revision>1.0.6</revision>
+    <revision>1.1.0</revision>
     <java.version>25</java.version>
     <maven.compiler.source>25</maven.compiler.source>
     <maven.compiler.target>25</maven.compiler.target>
@@ -108,9 +108,9 @@
     <api-contracts.version>1.25.0</api-contracts.version>
     <base-app-backend.version>1.12.1</base-app-backend.version>
     <base-document-backend.version>1.5.1</base-document-backend.version>
-    <base-entity-backend.version>1.15.0</base-entity-backend.version>
+    <base-entity-backend.version>1.15.2</base-entity-backend.version>
     <base-rule-backend.version>1.6.0</base-rule-backend.version>
-    <base-starter-backend.version>0.6.1</base-starter-backend.version>
+    <base-starter-backend.version>0.7.0</base-starter-backend.version>
     <base-release-backend.version>0.8.0</base-release-backend.version>
     <base-event-backend.version>0.4.1</base-event-backend.version>
     <base-chat-backend.version>0.2.0</base-chat-backend.version>

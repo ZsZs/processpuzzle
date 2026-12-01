@@ -35,16 +35,24 @@ public class ExportRules {
                 ? repository.findByOrgKeyAndContextAndChannel(orgKey, context, Channel.DRAFT)
                 : repository.findByOrgKeyAndChannel(orgKey, Channel.DRAFT);
 
-        List<RuleYamlEntry> entries = rules.stream()
-                .map(r -> new RuleYamlEntry(
-                        r.getId(), r.getName(), r.getDescription(), r.getContext(),
-                        r.getExpression(), r.getSeverity().name(),
-                        r.getMessage(), r.getTranslocoId(), r.getExtendsRuleId(),
-                        r.isOverride() ? Boolean.TRUE : null,
-                        r.isEnabled() ? null : Boolean.FALSE,
-                        r.getFields().isEmpty() ? null : r.getFields()))
-                .toList();
+        return yamlMapper.writeValueAsBytes(new RuleYamlDocument(rules.stream().map(ExportRules::toEntry).toList()));
+    }
 
-        return yamlMapper.writeValueAsBytes(new RuleYamlDocument(entries));
+    /**
+     * The entries of one revision of every rule of the organization, in the YAML shape the import reads. A bundle export
+     * reads {@link Channel#RELEASED}: what was released is what was tested.
+     */
+    public List<RuleYamlEntry> entries(String orgKey, Channel channel) {
+        return repository.findByOrgKeyAndChannel(orgKey, channel).stream().map(ExportRules::toEntry).toList();
+    }
+
+    private static RuleYamlEntry toEntry(RuleDefinition r) {
+        return new RuleYamlEntry(
+                r.getId(), r.getName(), r.getDescription(), r.getContext(),
+                r.getExpression(), r.getSeverity().name(),
+                r.getMessage(), r.getTranslocoId(), r.getExtendsRuleId(),
+                r.isOverride() ? Boolean.TRUE : null,
+                r.isEnabled() ? null : Boolean.FALSE,
+                r.getFields().isEmpty() ? null : List.copyOf(r.getFields()));
     }
 }

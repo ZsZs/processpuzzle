@@ -95,12 +95,20 @@ class SharedDefinitionListingTest {
         save(OTHER_COMMON, "invoice", Channel.DRAFT, true);
         save(OTHER_COMMON, "ledger-note", Channel.RELEASED, false);
         save(GUILD, "roster", Channel.DRAFT, false);
+        saveComponent(COMMON, "asset-part", "asset");
+        saveComponent(COMMON, "internal-part", "internal");
     }
 
     private void save(String orgKey, String code, Channel channel, boolean shared) {
         repository.save(BaseEntityDefinition.builder().orgKey(orgKey).code(code).name(code).channel(channel)
             .sharingWrite(shared ? SharingWrite.COMMON_ADMIN : null)
             .sharingVisibility(shared ? SharingVisibility.PUBLIC : null).build());
+    }
+
+    /** An embedded component of a type: no sharing policy of its own, so it is shared through its parent or not at all. */
+    private void saveComponent(String orgKey, String code, String parent) {
+        repository.save(BaseEntityDefinition.builder().orgKey(orgKey).code(code).name(code).channel(Channel.RELEASED)
+            .isEmbedded(true).componentParents(List.of(parent)).build());
     }
 
     @Test
@@ -110,14 +118,24 @@ class SharedDefinitionListingTest {
         assertThat(page.getContent()).extracting(BaseEntityDefinition::getOrgKey, BaseEntityDefinition::getCode, d -> d.getChannel())
             .containsExactlyInAnyOrder(
                 org.assertj.core.groups.Tuple.tuple(MEMBER, "profile", Channel.DRAFT),
-                org.assertj.core.groups.Tuple.tuple(COMMON, "asset", Channel.RELEASED));
+                org.assertj.core.groups.Tuple.tuple(COMMON, "asset", Channel.RELEASED),
+                org.assertj.core.groups.Tuple.tuple(COMMON, "asset-part", Channel.RELEASED));
     }
 
     @Test
     void theReleasedListHasEachSharedTypeOnce() {
         var page = findAll.findAll(MEMBER, Channel.RELEASED, null, null, PageRequest.of(0, 20));
 
-        assertThat(page.getContent()).extracting(BaseEntityDefinition::getCode).containsExactlyInAnyOrder("profile", "asset");
+        assertThat(page.getContent()).extracting(BaseEntityDefinition::getCode).containsExactlyInAnyOrder("profile", "asset", "asset-part");
+    }
+
+    /** A component is listed as released with the shared parent it lives in, and a component of an unshared type is not. */
+    @Test
+    void aMemberReadsTheComponentsOfSharedTypesAndNotThoseOfOthers() {
+        assertThat(findAll.findAll(MEMBER, Channel.RELEASED, null, null, PageRequest.of(0, 20)).getContent())
+            .extracting(BaseEntityDefinition::getCode).doesNotContain("internal-part", "internal");
+        assertThat(findByCode.findByCode(MEMBER, "asset-part", Channel.RELEASED).getOrgKey()).isEqualTo(COMMON);
+        assertThatThrownBy(() -> findByCode.findByCode(MEMBER, "internal-part", Channel.RELEASED)).isInstanceOf(NotFoundException.class);
     }
 
     @Test
@@ -136,6 +154,7 @@ class SharedDefinitionListingTest {
             .containsExactlyInAnyOrder(
                 org.assertj.core.groups.Tuple.tuple(GUILD, "roster", Channel.DRAFT),
                 org.assertj.core.groups.Tuple.tuple(COMMON, "asset", Channel.RELEASED),
+                org.assertj.core.groups.Tuple.tuple(COMMON, "asset-part", Channel.RELEASED),
                 org.assertj.core.groups.Tuple.tuple(OTHER_COMMON, "invoice", Channel.RELEASED));
     }
 

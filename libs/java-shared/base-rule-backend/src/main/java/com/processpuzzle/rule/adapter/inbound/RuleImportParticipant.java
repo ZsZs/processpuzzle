@@ -4,10 +4,14 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import com.processpuzzle.core.definition.CanonicalJson;
+import com.processpuzzle.core.definition.CanonicalYaml;
+import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.core.definition.DefinitionImportParticipant;
 import com.processpuzzle.core.definition.DefinitionRemoval;
 import com.processpuzzle.core.definition.DefinitionYaml;
 import com.processpuzzle.core.definition.DefinitionKinds;
+import com.processpuzzle.core.definition.ExportResult;
+import com.processpuzzle.core.definition.ExportedFile;
 import com.processpuzzle.core.definition.ImportedItem;
 import com.processpuzzle.core.definition.ParticipantResult;
 import com.processpuzzle.rule.adapter.inbound.dto.RuleYamlDocument;
@@ -18,7 +22,9 @@ import com.processpuzzle.rule.usecase.ImportOutcome;
 import com.processpuzzle.rule.usecase.ImportRules;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -127,6 +133,56 @@ public class RuleImportParticipant implements DefinitionImportParticipant {
             }
         });
         return fingerprints;
+    }
+
+    @Override
+    public boolean supportsExport() {
+        return true;
+    }
+
+    /** Every rule id the organization holds, in either revision, so a never-released rule is named too. */
+    @Override
+    public Set<String> allKeys(String orgKey) {
+        Set<String> keys = new java.util.TreeSet<>();
+        for (Channel channel : Channel.values()) {
+            exportRules.entries(orgKey, channel).forEach(entry -> keys.add(entry.id()));
+        }
+        return keys;
+    }
+
+    /**
+     * One file per released rule, {@code rules/<id>.yaml}. A rule that extends another comes after it: a bundle applies
+     * its files in order and the import checks an {@code extends} against the rules that exist by then.
+     */
+    @Override
+    public ExportResult export(String orgKey, Set<String> keys) {
+        return export(orgKey, keys, Channel.RELEASED);
+    }
+
+    public ExportResult export(String orgKey, Set<String> keys, Channel channel) {
+        Map<String, RuleYamlEntry> released = new LinkedHashMap<>();
+        exportRules.entries(orgKey, channel).forEach(entry -> released.put(entry.id(), entry));
+
+        List<ExportedFile> files = new ArrayList<>();
+        Set<String> written = new LinkedHashSet<>();
+        keys.stream().sorted().forEach(id -> writeWithParents(id, keys, released, written, files));
+        Set<String> notReleased = new LinkedHashSet<>(keys);
+        notReleased.removeAll(released.keySet());
+        return new ExportResult(files, notReleased);
+    }
+
+    /** Writes a rule after the rules it extends, as far as those are exported as well. */
+    private static void writeWithParents(String id, Set<String> keys, Map<String, RuleYamlEntry> released,
+                                         Set<String> written, List<ExportedFile> files) {
+        RuleYamlEntry entry = released.get(id);
+        if (entry == null || !written.add(id)) {
+            return;
+        }
+        if (entry.extendsRuleId() != null && keys.contains(entry.extendsRuleId())) {
+            writeWithParents(entry.extendsRuleId(), keys, released, written, files);
+        }
+        byte[] yaml = CanonicalYaml.of(new RuleYamlDocument(List.of(entry)), Set.of());
+        files.add(new ExportedFile("rules/" + ExportedFile.fileName(id) + ".yaml", yaml));
     }
 
     private Map<String, RuleYamlEntry> currentRules(String orgKey) {

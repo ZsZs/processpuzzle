@@ -52,7 +52,7 @@ class EntityDefinitionImportParticipantTest {
 
     @BeforeEach
     void setUp() {
-        participant = new EntityDefinitionImportParticipant(importDefinitions, findByCodes, new EntityDefinitionFingerprint(new EntityDefinitionMapper()), deleteDefinition);
+        participant = new EntityDefinitionImportParticipant(importDefinitions, findByCodes, new EntityDefinitionFingerprint(new EntityDefinitionMapper()), deleteDefinition, new EntityDefinitionExporter(findByCodes, new EntityDefinitionMapper()));
     }
 
     @Test
@@ -121,7 +121,7 @@ class EntityDefinitionImportParticipantTest {
     void malformedYamlThroughTheRealImportIsRejectedNotThrown() {
         ImportEntityDefinitions realImport = new ImportEntityDefinitions(null, null, new EntityDefinitionMapper(), null, null);
         EntityDefinitionImportParticipant real =
-                new EntityDefinitionImportParticipant(realImport, findByCodes, new EntityDefinitionFingerprint(new EntityDefinitionMapper()), deleteDefinition);
+                new EntityDefinitionImportParticipant(realImport, findByCodes, new EntityDefinitionFingerprint(new EntityDefinitionMapper()), deleteDefinition, new EntityDefinitionExporter(findByCodes, new EntityDefinitionMapper()));
 
         ParticipantResult result = real.apply(ORG, FILE, bytes("entityDefinitions: [ unclosed"));
 

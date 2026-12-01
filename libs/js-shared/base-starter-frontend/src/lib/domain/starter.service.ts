@@ -1,8 +1,19 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { RUNTIME_CONFIGURATION, serviceRootOf } from '@processpuzzle/util';
-import { catchError, Observable, of, throwError } from 'rxjs';
-import { CatalogStarter, ImportReport, InstalledStarter, isImportReport, isUpgradeReport, StarterSelection, UpgradeReport } from './starter';
+import { catchError, map, Observable, of, throwError } from 'rxjs';
+import {
+  CatalogStarter,
+  DraftImportReport,
+  ExportReport,
+  ImportReport,
+  InstalledStarter,
+  isDraftImportReport,
+  isImportReport,
+  isUpgradeReport,
+  StarterSelection,
+  UpgradeReport,
+} from './starter';
 
 /**
  * The tenant-free root the catalog lives under: the organization-scoped root with its
@@ -10,6 +21,16 @@ import { CatalogStarter, ImportReport, InstalledStarter, isImportReport, isUpgra
  */
 export function catalogRootOf(organizationRoot: string): string {
   return organizationRoot.replace(/\/organizations\/[^/]+\/?$/, '');
+}
+
+function exportParams(scope: string, version?: string): Record<string, string> {
+  return version ? { scope, version } : { scope };
+}
+
+/** The file name a `Content-Disposition: attachment; filename="x.zip"` header carries, or a generic one. */
+export function fileNameOf(header: string | null): string {
+  const match = header ? /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(header) : null;
+  return match ? decodeURIComponent(match[1]) : 'export.zip';
 }
 
 /**
@@ -65,6 +86,32 @@ export class StarterService {
     return this.http
       .delete<ImportReport>(`${this.root}/starters/${encodeURIComponent(starterId)}`, { params: { dryRun: String(dryRun) } })
       .pipe(catchError((error: unknown) => (error instanceof HttpErrorResponse && isImportReport(error.error) ? of(error.error) : throwError(() => error))));
+  }
+
+
+  /** What an export of `scope` (`organization` or `starter:<id>`) would hold and leave out, without the file. */
+  exportReport(scope: string, version?: string): Observable<ExportReport> {
+    return this.http.get<ExportReport>(`${this.root}/export/report`, { params: exportParams(scope, version) });
+  }
+
+  /** The export file itself, with the name the server suggests. */
+  downloadExport(scope: string, version?: string): Observable<{ readonly blob: Blob; readonly fileName: string }> {
+    return this.http
+      .get(`${this.root}/export`, { params: exportParams(scope, version), responseType: 'blob', observe: 'response' })
+      .pipe(map((response) => ({ blob: response.body as Blob, fileName: fileNameOf(response.headers.get('Content-Disposition')) })));
+  }
+
+  /**
+   * Imports an export file into the draft, as a dry run or for real. Nothing goes live. A refused import is not an error
+   * here: unreleased work in the scope (409), a file over a limit (413) or an invalid one (422) answers the same report,
+   * status `rejected`, and that report is what this emits.
+   */
+  importDefinitions(file: File, dryRun: boolean, discardDrafts: boolean): Observable<DraftImportReport> {
+    const form = new FormData();
+    form.append('bundle', file, file.name);
+    return this.http
+      .post<DraftImportReport>(`${this.root}/import`, form, { params: { dryRun: String(dryRun), discardDrafts: String(discardDrafts) } })
+      .pipe(catchError((error: unknown) => (error instanceof HttpErrorResponse && isDraftImportReport(error.error) ? of(error.error) : throwError(() => error))));
   }
 
   listInstalled(): Observable<InstalledStarter[]> {

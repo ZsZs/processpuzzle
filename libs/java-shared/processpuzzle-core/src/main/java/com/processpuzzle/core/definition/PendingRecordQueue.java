@@ -19,4 +19,12 @@ public interface PendingRecordQueue {
      * @param yaml     the file's content
      */
     void enqueue(String orgKey, String fileName, byte[] yaml);
+
+    /**
+     * As {@link #enqueue}, for a file a starter brings: when it is loaded, the starter's recorded records are its baseline
+     * ({@link RecordImportParticipant#loadFor}). The default queues it without a starter, which loads with nothing recorded.
+     */
+    default void enqueueFor(String orgKey, String starterId, String starterVersion, String fileName, byte[] yaml) {
+        enqueue(orgKey, fileName, yaml);
+    }
 }

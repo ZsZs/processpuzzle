@@ -10,6 +10,8 @@ import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.core.definition.DefinitionImportParticipant;
 import com.processpuzzle.core.definition.DefinitionRemoval;
 import com.processpuzzle.core.definition.DefinitionKinds;
+import com.processpuzzle.core.definition.ExportResult;
+import com.processpuzzle.core.definition.ExportedFile;
 import com.processpuzzle.core.definition.ImportedItem;
 import com.processpuzzle.core.definition.ParticipantResult;
 import java.nio.charset.StandardCharsets;
@@ -28,6 +30,9 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class CalculationImportParticipant implements DefinitionImportParticipant {
+
+    private static final String CRLF = new String(new char[] {13, 10});
+    private static final String LF = String.valueOf((char) 10);
 
     private final ImportCalculationDefinitions importer;
     private final FindCalculationDefinition find;
@@ -119,6 +124,49 @@ public class CalculationImportParticipant implements DefinitionImportParticipant
             }
         });
         return fingerprints;
+    }
+
+    @Override
+    public boolean supportsExport() {
+        return true;
+    }
+
+    /** Every calculation id the organization holds, in either revision, so a never-released one is named too. */
+    @Override
+    public Set<String> allKeys(String orgKey) {
+        Set<String> keys = new java.util.TreeSet<>();
+        for (Channel channel : Channel.values()) {
+            find.findAll(orgKey, channel).forEach(definition -> keys.add(definition.getId()));
+        }
+        return keys;
+    }
+
+    /**
+     * One file per released calculation, {@code calculations/<id>.yaml}, holding its source text. The source is what the
+     * author wrote, comments and layout included, and the fingerprint is that text, so it is written as it is rather
+     * than re-serialized, which would drop the comments and change the fingerprint. Only what an import normalizes anyway
+     * is normalized: LF line endings, no blank lines around it, one trailing newline.
+     */
+    @Override
+    public ExportResult export(String orgKey, Set<String> keys) {
+        return export(orgKey, keys, Channel.RELEASED);
+    }
+
+    public ExportResult export(String orgKey, Set<String> keys, Channel channel) {
+        Map<String, CalculationDefinition> released = find.findAll(orgKey, channel).stream()
+                .collect(Collectors.toMap(CalculationDefinition::getId, definition -> definition, (a, b) -> a, LinkedHashMap::new));
+
+        List<ExportedFile> files = keys.stream().sorted().filter(released::containsKey)
+                .map(id -> new ExportedFile("calculations/" + ExportedFile.fileName(id) + ".yaml",
+                        normalized(released.get(id).getSource()).getBytes(StandardCharsets.UTF_8)))
+                .toList();
+        Set<String> notReleased = new LinkedHashSet<>(keys);
+        notReleased.removeAll(released.keySet());
+        return new ExportResult(files, notReleased);
+    }
+
+    private static String normalized(String source) {
+        return source.replace(CRLF, LF).strip() + LF;
     }
 
     private Map<String, CalculationDefinition> drafts(String orgKey) {

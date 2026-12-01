@@ -1,6 +1,8 @@
 package com.processpuzzle.starter.registry;
 
 import java.util.Comparator;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Orders {@code major.minor.patch} numerically, so {@code 1.10.0} is newer than {@code 1.9.0}; a
@@ -10,6 +12,8 @@ import java.util.Comparator;
 public final class StarterVersions {
 
     public static final Comparator<String> ASCENDING = StarterVersions::compare;
+
+    private static final Pattern PLAIN_VERSION = Pattern.compile("(\\d+)\\.(\\d+)\\.(\\d+)");
 
     private StarterVersions() {
     }
@@ -37,6 +41,20 @@ public final class StarterVersions {
             return -1;
         }
         return leftPre.compareTo(rightPre);
+    }
+
+    /**
+     * The version after {@code version} in its patch number: {@code 0.1.3} gives {@code 0.1.4}. A pre-release or a
+     * version that is not {@code major.minor.patch} has no obvious successor.
+     *
+     * @throws IllegalArgumentException for such a version
+     */
+    public static String nextPatch(String version) {
+        Matcher matcher = PLAIN_VERSION.matcher(version == null ? "" : version);
+        if (!matcher.matches()) {
+            throw new IllegalArgumentException("'" + version + "' is not a version of the form major.minor.patch.");
+        }
+        return matcher.group(1) + "." + matcher.group(2) + "." + (Long.parseLong(matcher.group(3)) + 1);
     }
 
     private static long part(String[] parts, int index) {

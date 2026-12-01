@@ -189,6 +189,23 @@ class ImportBundleTest {
     }
 
     @Test
+    void anExportOfAnOrganizationIsNotAStarterAndIsRefusedWithNothingWritten() {
+        Map<String, String> files = new java.util.LinkedHashMap<>();
+        files.put("manifest.yaml", "manifestVersion: 2\nkind: export\nscope: organization\nid: export-acme\nname: Export\n"
+                + "version: 0.0.0\ndefinitionSchemaVersion: 1\ncontents:\n  entities:\n    - entities/item.yaml\n");
+        files.put("entities/item.yaml", "item\n");
+
+        assertThatThrownBy(() -> importBundle.execute("acme", zip(files), false, null))
+                .isInstanceOfSatisfying(ImportRejectedException.class, e -> {
+                    assertThat(e.getReason()).isEqualTo(ImportRejectedException.Reason.INVALID);
+                    assertThat(e.getReport().errors()).extracting(ImportReport.Error::message)
+                            .contains("This bundle is an export of an organization, not a starter, and cannot be installed; import it into the draft instead.");
+                });
+        assertThat(provenanceRepository.count()).isZero();
+        assertThat(installedStarterRepository.count()).isZero();
+    }
+
+    @Test
     void rejectsAKindNoParticipantImports() {
         String manifest = TestBundles.MANIFEST + "  workflows:\n    - workflows/flow.yaml\n";
         Map<String, String> files = TestBundles.inventory();
@@ -565,34 +582,103 @@ class ImportBundleTest {
     }
 
     @Test
-    void aDomainStarterThatWouldOverwriteTheCustomersDefinitionIsRefusedAndNothingIsWritten() {
-        entities.store.put("acme", new java.util.LinkedHashMap<>(Map.of("inv-item", "{\"key\":\"inv-item\"}")));
+    void aDomainStarterKeepsTheCustomersDefinitionAndWritesTheRest() {
+        entities.store.put("acme", new java.util.LinkedHashMap<>(Map.of("inv-item", "{\"mine\":true}")));
 
-        assertRejected(() -> importBundle.execute("acme", domainStarter("inventory", "inv", "inv-item\ninv-location\n", "inv-positive\n"),
-                false, null), ImportRejectedException.Reason.CONFLICT, "The entity 'inv-item' exists already; it belongs to the organization.");
-        assertThat(calls).isEmpty();
-        assertThat(installedStarterRepository.findByOrgKeyAndStarterId("acme", "inventory")).isEmpty();
+        ImportReport report = importBundle.execute("acme", domainStarter("inventory", "inv", "inv-item\ninv-location\n", "inv-positive\n"),
+                false, null);
+
+        assertThat(report.status()).isEqualTo(ImportReport.Status.APPLIED);
+        assertThat(report.items()).extracting(ImportReport.Item::kind, ImportReport.Item::key, ImportReport.Item::action)
+                .contains(org.assertj.core.groups.Tuple.tuple("entity", "inv-item", ImportReport.Action.KEEP),
+                        org.assertj.core.groups.Tuple.tuple("entity", "inv-location", ImportReport.Action.CREATE));
+        assertThat(report.warnings()).anyMatch(text -> text.contains("The entity 'inv-item' exists already; it belongs to the organization"));
+        assertThat(entities.store.get("acme")).containsEntry("inv-item", "{\"mine\":true}").containsKey("inv-location");
+        assertThat(calls).contains("entity:only:inv-location");
+        // a kept definition is not the starter's: no provenance, so an upgrade treats it as the organization's own
+        assertThat(provenanceRepository.findByOrgKeyAndStarterId("acme", "inventory"))
+                .extracting(DefinitionProvenance::getKey).containsExactlyInAnyOrder("inv-location", "inv-positive");
     }
 
     @Test
-    void aCollisionWithAnotherStartersDefinitionNamesThatStarter() {
+    void aCollisionWithAnotherStartersDefinitionKeepsItAndNamesThatStarter() {
         importBundle.execute("acme", domainStarter("inventory", "inv", "inv-item\n", "inv-positive\n"), false, null);
         calls.clear();
 
         // Same prefix on purpose: the packager forbids it, the importer must not rely on that.
-        assertRejected(() -> importBundle.execute("acme", domainStarter("billing", "inv", "inv-item\n", "inv-total\n"), false, null),
-                ImportRejectedException.Reason.CONFLICT, "belongs to the starter 'inventory'");
-        assertThat(calls).isEmpty();
+        ImportReport report = importBundle.execute("acme", domainStarter("billing", "inv", "inv-item\n", "inv-total\n"), false, null);
+
+        assertThat(report.warnings()).anyMatch(text -> text.contains("belongs to the starter 'inventory'"));
+        assertThat(provenanceRepository.findByOrgKeyAndKindAndKey("acme", "entity", "inv-item").orElseThrow().getStarterId())
+                .isEqualTo("inventory");
     }
 
     @Test
-    void everyCollisionIsListedSoThatADryRunShowsThemAll() {
+    void everyKeptDefinitionIsListedSoThatADryRunShowsThemAll() {
         entities.store.put("acme", new java.util.LinkedHashMap<>(Map.of("inv-item", "{}", "inv-location", "{}")));
         rules.store.put("acme", new java.util.LinkedHashMap<>(Map.of("inv-positive", "{}")));
 
-        assertThatThrownBy(() -> importBundle.execute("acme", domainStarter("inventory", "inv", "inv-item\ninv-location\n", "inv-positive\n"),
-                true, null)).isInstanceOfSatisfying(ImportRejectedException.class, e ->
-                assertThat(e.getReport().errors()).extracting(ImportReport.Error::message).hasSize(3));
+        ImportReport report = importBundle.execute("acme", domainStarter("inventory", "inv", "inv-item\ninv-location\n", "inv-positive\n"),
+                true, null);
+
+        assertThat(report.status()).isEqualTo(ImportReport.Status.WOULD_APPLY);
+        assertThat(report.items()).filteredOn(item -> item.action() == ImportReport.Action.KEEP).hasSize(3);
+        assertThat(report.created()).isZero();
+    }
+
+    @Test
+    void aKeptDefinitionThatBreaksAReferenceOfTheStarterRefusesTheInstall() {
+        entities.store.put("acme", new java.util.LinkedHashMap<>(Map.of("inv-item", "{}")));
+        com.processpuzzle.core.definition.ReleasePreview preview = mock(com.processpuzzle.core.definition.ReleasePreview.class);
+        com.processpuzzle.core.definition.ReleaseProblem old =
+                com.processpuzzle.core.definition.ReleaseProblem.error("rule", "mine", "a.b", "was broken before");
+        com.processpuzzle.core.definition.ReleaseProblem added = com.processpuzzle.core.definition.ReleaseProblem.error(
+                "module", "inv-main", "x.y", "shows an attribute 'size' that 'inv-item' lacks");
+        org.mockito.Mockito.when(preview.problemsNow("acme")).thenReturn(List.of(old), List.of(old, added));
+        ImportBundle withPreview = importBundleWithPreview(preview);
+
+        assertRejected(() -> withPreview.execute("acme", domainStarter("inventory", "inv", "inv-item\ninv-location\n", "inv-positive\n"),
+                false, null), ImportRejectedException.Reason.CONFLICT, "module 'inv-main' shows an attribute 'size'");
+        assertThat(installedStarterRepository.findByOrgKeyAndStarterId("acme", "inventory")).isEmpty();
+    }
+
+    @Test
+    void aProblemThatWasThereBeforeTheInstallIsNotTheStartersToAnswerFor() {
+        entities.store.put("acme", new java.util.LinkedHashMap<>(Map.of("inv-item", "{}")));
+        com.processpuzzle.core.definition.ReleasePreview preview = mock(com.processpuzzle.core.definition.ReleasePreview.class);
+        com.processpuzzle.core.definition.ReleaseProblem old =
+                com.processpuzzle.core.definition.ReleaseProblem.error("rule", "mine", "a.b", "was broken before");
+        org.mockito.Mockito.when(preview.problemsNow("acme")).thenReturn(List.of(old));
+
+        ImportReport report = importBundleWithPreview(preview)
+                .execute("acme", domainStarter("inventory", "inv", "inv-item\n", "inv-positive\n"), false, null);
+
+        assertThat(report.status()).isEqualTo(ImportReport.Status.APPLIED);
+    }
+
+    @Test
+    void aKindThatCannotWriteDefinitionByDefinitionCannotKeepOneAndSoRefuses() {
+        rules.upgradeable = false;
+        rules.store.put("acme", new java.util.LinkedHashMap<>(Map.of("inv-positive", "{}")));
+
+        assertThatThrownBy(() -> importBundle.execute("acme", domainStarter("inventory", "inv", "inv-item\n", "inv-positive\n"), false, null))
+                .isInstanceOfSatisfying(ImportRejectedException.class, e -> {
+                    assertThat(e.getReason()).isEqualTo(ImportRejectedException.Reason.CONFLICT);
+                    assertThat(e.getReport().errors()).extracting(ImportReport.Error::message)
+                            .anyMatch(text -> text.contains("cannot keep it"));
+                });
+    }
+
+    private ImportBundle importBundleWithPreview(com.processpuzzle.core.definition.ReleasePreview preview) {
+        StaticListableBeanFactory factory = new StaticListableBeanFactory();
+        factory.addBean("entities", entities);
+        factory.addBean("rules", rules);
+        factory.addBean("modules", modules);
+        ImportParticipants participants = new ImportParticipants(factory.getBeanProvider(DefinitionImportParticipant.class),
+                factory.getBeanProvider(InstanceDataProbe.class));
+        return new ImportBundle(new OrganizationGuard(provider(policy)), new BundleReader(new StarterProperties()), participants,
+                provenanceRepository, installedStarterRepository, commonRules(), new KeyPrefixRules(participants),
+                provider(mountPort), transactionManager, provider(null), provider(preview));
     }
 
     @Test

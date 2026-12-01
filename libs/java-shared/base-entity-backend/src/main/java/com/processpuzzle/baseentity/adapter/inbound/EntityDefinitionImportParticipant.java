@@ -8,6 +8,7 @@ import com.processpuzzle.core.definition.DefinitionImportParticipant;
 import com.processpuzzle.core.definition.DefinitionRemoval;
 import com.processpuzzle.core.definition.DefinitionYaml;
 import com.processpuzzle.core.definition.DefinitionKinds;
+import com.processpuzzle.core.definition.ExportResult;
 import com.processpuzzle.core.definition.ImportedItem;
 import com.processpuzzle.core.definition.ParticipantResult;
 import java.io.ByteArrayInputStream;
@@ -31,15 +32,39 @@ public class EntityDefinitionImportParticipant implements DefinitionImportPartic
     private final FindEntityDefinitionsByCodesUseCase findByCodes;
     private final EntityDefinitionFingerprint fingerprint;
     private final DeleteEntityDefinitionUseCase deleteDefinition;
+    private final EntityDefinitionExporter exporter;
 
     public EntityDefinitionImportParticipant(ImportEntityDefinitions importDefinitions,
                                              FindEntityDefinitionsByCodesUseCase findByCodes,
                                              EntityDefinitionFingerprint fingerprint,
-                                             DeleteEntityDefinitionUseCase deleteDefinition) {
+                                             DeleteEntityDefinitionUseCase deleteDefinition,
+                                             EntityDefinitionExporter exporter) {
         this.importDefinitions = importDefinitions;
         this.findByCodes = findByCodes;
         this.fingerprint = fingerprint;
         this.deleteDefinition = deleteDefinition;
+        this.exporter = exporter;
+    }
+
+    @Override
+    public boolean supportsExport() {
+        return true;
+    }
+
+    /** Every code the organization holds, a draft-only one too; a shared type of a common is not the organization's own. */
+    @Override
+    public Set<String> allKeys(String orgKey) {
+        return findByCodes.allCodes(orgKey);
+    }
+
+    /** The released definitions as {@code entities/<code>.yaml}; see {@link EntityDefinitionExporter}. */
+    @Override
+    public ExportResult export(String orgKey, Set<String> keys) {
+        return export(orgKey, keys, Channel.RELEASED);
+    }
+
+    public ExportResult export(String orgKey, Set<String> keys, Channel channel) {
+        return exporter.export(orgKey, keys, channel);
     }
 
     private static final String LIST = "entityDefinitions";

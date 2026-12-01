@@ -1,5 +1,6 @@
 package com.processpuzzle.app.adapter.inbound;
 
+import com.processpuzzle.core.definition.Channel;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
@@ -20,6 +21,7 @@ import com.processpuzzle.core.definition.DefinitionRemoval;
 import com.processpuzzle.core.definition.DefinitionYaml;
 import com.processpuzzle.core.definition.DefinitionKinds;
 import com.processpuzzle.core.definition.ImportedItem;
+import com.processpuzzle.core.definition.ExportResult;
 import com.processpuzzle.core.definition.ParticipantResult;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -60,12 +62,37 @@ public class AppImportParticipant implements DefinitionImportParticipant {
     private final ObjectMapper yamlMapper = new ObjectMapper(new YAMLFactory())
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
 
+    private final AppDefinitionExporter exporter;
+
     public AppImportParticipant(ImportAppDefinitions importApps, PublishAppDefinition publishApp,
-                                DeleteAppDefinition deleteApp, AppDefinitionRepository repository) {
+                                DeleteAppDefinition deleteApp, AppDefinitionRepository repository,
+                                AppDefinitionExporter exporter) {
         this.importApps = importApps;
         this.publishApp = publishApp;
         this.deleteApp = deleteApp;
         this.repository = repository;
+        this.exporter = exporter;
+    }
+
+    @Override
+    public boolean supportsExport() {
+        return true;
+    }
+
+    /** Every key the organization holds, in either revision, so an export can name what was never released. */
+    @Override
+    public Set<String> allKeys(String orgKey) {
+        return exporter.allKeys(orgKey);
+    }
+
+    /** The published revision of each app, one file each; see {@link AppDefinitionExporter}. */
+    @Override
+    public ExportResult export(String orgKey, Set<String> keys) {
+        return export(orgKey, keys, Channel.RELEASED);
+    }
+
+    public ExportResult export(String orgKey, Set<String> keys, Channel channel) {
+        return exporter.export(orgKey, keys, channel);
     }
 
     @Override

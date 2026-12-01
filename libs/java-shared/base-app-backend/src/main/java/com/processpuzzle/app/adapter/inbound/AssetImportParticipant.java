@@ -16,6 +16,7 @@ import com.processpuzzle.core.definition.DefinitionImportParticipant;
 import com.processpuzzle.core.definition.DefinitionRemoval;
 import com.processpuzzle.core.definition.DefinitionKinds;
 import com.processpuzzle.core.definition.ImportedItem;
+import com.processpuzzle.core.definition.ExportResult;
 import com.processpuzzle.core.definition.ParticipantResult;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -52,12 +53,35 @@ public class AssetImportParticipant implements DefinitionImportParticipant {
     private final ModuleReleaseParticipant moduleRelease;
     private final AppAssetReleases appRelease;
     private final ModuleAssetSweeper sweeper;
+    private final AssetExporter exporter;
+
+    @Override
+    public boolean supportsExport() {
+        return true;
+    }
+
+    /** Every key the organization holds, in either revision, so an export can name what was never released. */
+    @Override
+    public Set<String> allKeys(String orgKey) {
+        return exporter.allKeys(orgKey);
+    }
+
+    /** The released files, byte for byte; see {@link AssetExporter}. */
+    @Override
+    public ExportResult export(String orgKey, Set<String> keys) {
+        return export(orgKey, keys, Channel.RELEASED);
+    }
+
+    public ExportResult export(String orgKey, Set<String> keys, Channel channel) {
+        return exporter.export(orgKey, keys, channel);
+    }
 
     public AssetImportParticipant(UploadModuleAsset uploadModuleAsset, UploadAppAsset uploadAppAsset,
                                   ModuleAssetRepository moduleAssets, AppAssetRepository appAssets,
                                   ModuleDefinitionRepository modules, AppDefinitionRepository apps,
                                   ModuleReleaseParticipant moduleRelease, AppAssetReleases appRelease,
-                                  ModuleAssetSweeper sweeper) {
+                                  ModuleAssetSweeper sweeper, AssetExporter exporter) {
+        this.exporter = exporter;
         this.uploadModuleAsset = uploadModuleAsset;
         this.uploadAppAsset = uploadAppAsset;
         this.moduleAssets = moduleAssets;
