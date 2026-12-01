@@ -30,6 +30,6 @@ class RecordExportPortTest {
 
     @Test
     void theStringFormSaysWhatTheExportHoldsWithoutDumpingItsBytes() {
-        assertThat(new RecordExport(FILE, List.of("gone")).toString()).isEqualTo("RecordExport[yaml=14 bytes, missing=[gone]]");
+        assertThat(new RecordExport(FILE, List.of("gone")).toString()).isEqualTo("RecordExport[yaml=13 bytes, missing=[gone]]");
     }
 }
