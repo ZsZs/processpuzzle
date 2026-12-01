@@ -78,8 +78,8 @@ class RecordsImporterTest {
 
     @Test
     void aFileThatIsNotARecordsFileIsABadRequest() {
-        assertThatThrownBy(() -> importer.execute(ORG, "not: [valid".getBytes(StandardCharsets.UTF_8), Mode.ADD, false))
-                .isInstanceOf(IllegalArgumentException.class);
+        byte[] broken = "not: [valid".getBytes(StandardCharsets.UTF_8);
+        assertThatThrownBy(() -> importer.execute(ORG, broken, Mode.ADD, false)).isInstanceOf(IllegalArgumentException.class);
         verify(loader, never()).load(any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
     }
 

@@ -120,7 +120,8 @@ class ExportRecordsUseCaseTest {
 
     @Test
     void anUnknownTypeIsNotFound() {
-        assertThatThrownBy(() -> exporter.export(ORG, Set.of("nonsense"))).isInstanceOf(NotFoundException.class);
+        Set<String> unknown = Set.of("nonsense");
+        assertThatThrownBy(() -> exporter.export(ORG, unknown)).isInstanceOf(NotFoundException.class);
     }
 
     @Test

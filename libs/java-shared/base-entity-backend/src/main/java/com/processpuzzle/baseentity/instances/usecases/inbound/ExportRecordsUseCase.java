@@ -11,11 +11,13 @@ import com.processpuzzle.core.definition.CanonicalYaml;
 import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.core.tenancy.OrganizationGuard;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
@@ -44,6 +46,23 @@ public class ExportRecordsUseCase {
      * @param warnings what the file leaves out, and why
      */
     public record Exported(byte[] yaml, Map<String, Integer> counts, List<String> warnings) {
+
+        /** Compares the file's content, not the array's identity: a record over an array needs this to compare by value. */
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Exported that && Arrays.equals(yaml, that.yaml)
+                    && counts.equals(that.counts) && warnings.equals(that.warnings);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(Arrays.hashCode(yaml), counts, warnings);
+        }
+
+        @Override
+        public String toString() {
+            return "Exported[yaml=" + yaml.length + " bytes, counts=" + counts + ", warnings=" + warnings + "]";
+        }
     }
 
     private final OrganizationGuard guard;
@@ -74,18 +93,15 @@ public class ExportRecordsUseCase {
         List<String> warnings = new ArrayList<>();
         Map<String, Integer> counts = new LinkedHashMap<>();
         List<Map<String, Object>> entities = new ArrayList<>();
-        for (EntityDefinitionView definition : all) {
-            if (!codes.isEmpty() && !codes.contains(definition.code())) {
-                continue;
-            }
+        for (EntityDefinitionView definition : all.stream().filter(definition -> codes.isEmpty() || codes.contains(definition.code())).toList()) {
             if (scope.isShared(orgKey, definition.code())) {
                 warnings.add("The type '" + definition.code() + "' is held by a common, so its records are not exported.");
-                continue;
-            }
-            List<Map<String, Object>> records = recordsOf(orgKey, definition, warnings);
-            if (!records.isEmpty()) {
-                counts.put(definition.code(), records.size());
-                records.forEach(payload -> entities.add(entry(definition.code(), payload)));
+            } else {
+                List<Map<String, Object>> records = recordsOf(orgKey, definition, warnings);
+                if (!records.isEmpty()) {
+                    counts.put(definition.code(), records.size());
+                    records.forEach(payload -> entities.add(entry(definition.code(), payload)));
+                }
             }
         }
         return new Exported(CanonicalYaml.of(Map.of("entities", entities), Set.of()), counts, warnings);
@@ -138,11 +154,11 @@ public class ExportRecordsUseCase {
             return Optional.empty();
         }
         Optional<EntityDefinitionView> target = definitions.findByCode(orgKey, linkedType);
-        Optional<EntityObject> record = scope.find(orgKey, linkedType, uuid);
-        if (target.isEmpty() || record.isEmpty()) {
+        Optional<EntityObject> linked = scope.find(orgKey, linkedType, uuid);
+        if (target.isEmpty() || linked.isEmpty()) {
             return Optional.empty();
         }
-        Map<String, Object> stored = record.get().getPayload() == null ? Map.of() : record.get().getPayload();
+        Map<String, Object> stored = linked.get().getPayload() == null ? Map.of() : linked.get().getPayload();
         for (List<String> key : target.get().identifiers()) {
             Map<String, Object> values = new TreeMap<>();
             for (String attribute : key) {

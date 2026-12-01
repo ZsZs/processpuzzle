@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -18,6 +20,7 @@ import com.processpuzzle.baseentity.instances.usecases.outbound.EntityDefinition
 import com.processpuzzle.baseentity.instances.usecases.outbound.EntityDefinitionView;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,8 +50,8 @@ class LoadRecordsUseCaseTest {
     void setUp() {
         when(transactionManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
         useCase = new LoadRecordsUseCase(scope, definitions, create, transactionManager);
-        lenient().when(definitions.findByCode(ORG, "boat-class")).thenReturn(java.util.Optional.of(boatClass()));
-        lenient().when(definitions.findByCode(ORG, "boat")).thenReturn(java.util.Optional.of(definition("boat", List.of(List.of("sailNumber")))));
+        lenient().when(definitions.findByCode(ORG, "boat-class")).thenReturn(Optional.of(boatClass()));
+        lenient().when(definitions.findByCode(ORG, "boat")).thenReturn(Optional.of(definition("boat", List.of(List.of("sailNumber")))));
     }
 
     @Test
@@ -124,7 +127,7 @@ class LoadRecordsUseCaseTest {
     @Test
     void upsert_updates_the_stored_record_it_matches_and_keeps_its_id_and_the_attributes_the_file_does_not_name() {
         UUID id = UUID.randomUUID();
-        UpdateEntityInstanceUseCase update = org.mockito.Mockito.mock(UpdateEntityInstanceUseCase.class);
+        UpdateEntityInstanceUseCase update = mock(UpdateEntityInstanceUseCase.class);
         EntityObject stored = EntityObject.builder().id(id).entityDefinitionCode("boat-class").version(3L)
                 .payload(Map.of("name", "470", "crew", 2, "notes", "mine")).build();
         when(scope.findAll(ORG, "boat-class")).thenReturn(List.of(stored));
@@ -141,7 +144,7 @@ class LoadRecordsUseCaseTest {
 
     @Test
     void upsert_leaves_a_record_alone_when_the_file_changes_nothing_so_no_version_is_bumped() {
-        UpdateEntityInstanceUseCase update = org.mockito.Mockito.mock(UpdateEntityInstanceUseCase.class);
+        UpdateEntityInstanceUseCase update = mock(UpdateEntityInstanceUseCase.class);
         when(scope.findAll(ORG, "boat-class")).thenReturn(List.of(
                 EntityObject.builder().id(UUID.randomUUID()).entityDefinitionCode("boat-class").payload(Map.of("name", "470", "crew", 2)).build()));
 
@@ -154,7 +157,7 @@ class LoadRecordsUseCaseTest {
 
     @Test
     void upsert_creates_a_record_that_matches_nothing() {
-        UpdateEntityInstanceUseCase update = org.mockito.Mockito.mock(UpdateEntityInstanceUseCase.class);
+        UpdateEntityInstanceUseCase update = mock(UpdateEntityInstanceUseCase.class);
         when(scope.findAll(ORG, "boat-class")).thenReturn(List.of());
         when(create.create(eq(ORG), eq("boat-class"), any())).thenReturn(stored(UUID.randomUUID(), "boat-class", Map.of("name", "Finn")));
 
@@ -166,7 +169,7 @@ class LoadRecordsUseCaseTest {
 
     @Test
     void add_mode_never_updates_even_when_the_values_differ() {
-        UpdateEntityInstanceUseCase update = org.mockito.Mockito.mock(UpdateEntityInstanceUseCase.class);
+        UpdateEntityInstanceUseCase update = mock(UpdateEntityInstanceUseCase.class);
         when(scope.findAll(ORG, "boat-class")).thenReturn(List.of(
                 EntityObject.builder().id(UUID.randomUUID()).entityDefinitionCode("boat-class").payload(Map.of("name", "470", "crew", 2)).build()));
 
