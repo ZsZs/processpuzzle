@@ -51,11 +51,15 @@ public class TranslationExporter {
 
     @Transactional(readOnly = true)
     public ExportResult export(String orgKey, Set<String> keys) {
+        return export(orgKey, keys, Channel.RELEASED);
+    }
+
+    public ExportResult export(String orgKey, Set<String> keys, Channel channel) {
         Map<String, Map<String, String>> released = new TreeMap<>();
-        for (ModuleTranslation translation : moduleTranslations.findByOrgKeyAndChannel(orgKey, Channel.RELEASED)) {
+        for (ModuleTranslation translation : moduleTranslations.findByOrgKeyAndChannel(orgKey, channel)) {
             released.put(key(BundleOwnedPath.MODULES, translation.getModuleKey(), translation.getLocale()), translation.getMessages());
         }
-        for (AppDefinitionTranslation translation : appTranslations.findByOrgKeyAndChannel(orgKey, Channel.RELEASED)) {
+        for (AppDefinitionTranslation translation : appTranslations.findByOrgKeyAndChannel(orgKey, channel)) {
             released.put(key(BundleOwnedPath.APPS, translation.getAppId(), translation.getLocale()), translation.getMessages());
         }
         Set<String> notReleased = new LinkedHashSet<>(keys);

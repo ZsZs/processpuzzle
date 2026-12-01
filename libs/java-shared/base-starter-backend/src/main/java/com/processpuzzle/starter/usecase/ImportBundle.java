@@ -153,8 +153,17 @@ public class ImportBundle {
      * @param expected the starter id and version the bundle must declare; null to accept any
      */
     public ImportReport execute(String orgKey, InputStream input, boolean dryRun, String importedBy, Expected expected) {
+        return execute(orgKey, input, dryRun, importedBy, expected, false);
+    }
+
+    /**
+     * As {@link #execute(String, InputStream, boolean, String, Expected)}, and with {@code checkExport} the export check of the
+     * publish gate (design §12.10, 4): a dry run then reports what the export of the installed drafts would not reproduce. Only
+     * a dry run checks; for a real import the flag is ignored.
+     */
+    public ImportReport execute(String orgKey, InputStream input, boolean dryRun, String importedBy, Expected expected, boolean checkExport) {
         guard.requireDesign(orgKey);
-        return importAuthorized(orgKey, input, dryRun, importedBy, expected);
+        return importAuthorized(orgKey, input, dryRun, importedBy, expected, checkExport);
     }
 
     /**
@@ -163,6 +172,11 @@ public class ImportBundle {
      * import bytes unchecked.
      */
     ImportReport importAuthorized(String orgKey, InputStream input, boolean dryRun, String importedBy, Expected expected) {
+        return importAuthorized(orgKey, input, dryRun, importedBy, expected, false);
+    }
+
+    ImportReport importAuthorized(String orgKey, InputStream input, boolean dryRun, String importedBy, Expected expected,
+                                  boolean checkExport) {
         StarterBundle bundle;
         try {
             bundle = reader.read(input);
@@ -196,7 +210,7 @@ public class ImportBundle {
         }
 
         ImportReport report = transactionTemplate.execute(status ->
-                apply(orgKey, bundle, plan, kept, additive, dryRun, importedBy, status));
+                apply(orgKey, bundle, plan, kept, additive, dryRun, checkExport, importedBy, status));
         if (report.status() == ImportReport.Status.REJECTED) {
             throw new ImportRejectedException(report, ImportRejectedException.Reason.INVALID);
         }
@@ -280,7 +294,8 @@ public class ImportBundle {
     }
 
     private ImportReport apply(String orgKey, StarterBundle bundle, Map<DefinitionImportParticipant, List<String>> plan,
-                               Map<String, Map<String, String>> kept, boolean additive, boolean dryRun, String importedBy, TransactionStatus status) {
+                               Map<String, Map<String, String>> kept, boolean additive, boolean dryRun, boolean checkExport,
+                               String importedBy, TransactionStatus status) {
         StarterManifest manifest = bundle.manifest();
         Map<String, Set<String>> removed = additive ? new LinkedHashMap<>() : removeAll(orgKey);
 
@@ -308,8 +323,11 @@ public class ImportBundle {
         }
 
         if (dryRun) {
+            // Read while the drafts the install wrote are still in the transaction, then rolled back with them.
+            List<ImportReport.Error> differences = checkExport ? ExportCheck.differences(orgKey, bundle, participants) : List.of();
             status.setRollbackOnly();
-            return new ImportReport(true, ImportReport.Status.WOULD_APPLY, manifest.id(), manifest.version(), items, List.of(), warnings);
+            return new ImportReport(true, ImportReport.Status.WOULD_APPLY, manifest.id(), manifest.version(), items, List.of(), warnings,
+                    differences);
         }
         recordProvenance(orgKey, manifest, items, additive, importedBy);
         return new ImportReport(false, ImportReport.Status.APPLIED, manifest.id(), manifest.version(), items, List.of(), warnings);

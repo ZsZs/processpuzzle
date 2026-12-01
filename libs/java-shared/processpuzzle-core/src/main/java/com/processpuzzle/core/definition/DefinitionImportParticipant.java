@@ -93,8 +93,10 @@ public interface DefinitionImportParticipant {
      * The files of these definitions in the format {@link #apply} reads, so that importing them into another
      * organization gives the same definitions back. The contract an implementation keeps:
      * <ul>
-     *   <li><b>Released revision.</b> What was released is what was tested; a key without a released revision is not
-     *       written but named in {@link ExportResult#notReleased()}. A kind with a single revision exports that one.</li>
+     *   <li><b>One revision per channel.</b> Released, what was released is what was tested: a key without a released
+     *       revision is not written but named in {@link ExportResult#notReleased()}. Draft, the revision the designers are
+     *       working on, which the publish gate exports right after an install wrote it, so that the export can be compared
+     *       with the bundle; a key without a draft is named the same way. A kind with a single revision exports that one.</li>
      *   <li><b>One file per definition</b> (a translation: per owner and locale; an asset: per file), at
      *       {@code <group>/<name>}, the group being the manifest's {@code contents} group of this kind, so the files can
      *       be unzipped over a starter's directory. {@link ExportedFile#fileName} turns a key into a file name.</li>
@@ -106,6 +108,15 @@ public interface DefinitionImportParticipant {
      * @param keys the definitions to export, as {@link #fingerprints} knows them
      */
     default ExportResult export(String orgKey, Set<String> keys) {
+        return export(orgKey, keys, Channel.RELEASED);
+    }
+
+    /**
+     * As {@link #export(String, Set)}, of the revision in {@code channel}: {@link Channel#RELEASED} is what the organization
+     * runs; {@link Channel#DRAFT} is the revision an install or an upgrade just wrote, read inside its transaction before a
+     * dry run rolls it back.
+     */
+    default ExportResult export(String orgKey, Set<String> keys, Channel channel) {
         throw new UnsupportedOperationException(kind() + " cannot be exported");
     }
 

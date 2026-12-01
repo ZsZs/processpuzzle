@@ -46,7 +46,11 @@ public class EntityDefinitionExporter {
 
     /** The files of the released definitions among {@code codes}; the others are named, not written. */
     public ExportResult export(String orgKey, Set<String> codes) {
-        List<BaseEntityDefinition> released = parentsFirst(findByCodes.find(orgKey, codes, Channel.RELEASED));
+        return export(orgKey, codes, Channel.RELEASED);
+    }
+
+    public ExportResult export(String orgKey, Set<String> codes, Channel channel) {
+        List<BaseEntityDefinition> released = parentsFirst(findByCodes.find(orgKey, codes, channel));
         Set<String> notReleased = new LinkedHashSet<>(codes);
         released.forEach(definition -> notReleased.remove(definition.getCode()));
         List<ExportedFile> files = released.stream().map(this::file).toList();

@@ -156,8 +156,12 @@ public class RuleImportParticipant implements DefinitionImportParticipant {
      */
     @Override
     public ExportResult export(String orgKey, Set<String> keys) {
+        return export(orgKey, keys, Channel.RELEASED);
+    }
+
+    public ExportResult export(String orgKey, Set<String> keys, Channel channel) {
         Map<String, RuleYamlEntry> released = new LinkedHashMap<>();
-        exportRules.entries(orgKey, Channel.RELEASED).forEach(entry -> released.put(entry.id(), entry));
+        exportRules.entries(orgKey, channel).forEach(entry -> released.put(entry.id(), entry));
 
         List<ExportedFile> files = new ArrayList<>();
         Set<String> written = new LinkedHashSet<>();

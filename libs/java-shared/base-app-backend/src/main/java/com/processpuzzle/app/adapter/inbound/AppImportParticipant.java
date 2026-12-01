@@ -1,5 +1,6 @@
 package com.processpuzzle.app.adapter.inbound;
 
+import com.processpuzzle.core.definition.Channel;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
@@ -87,7 +88,11 @@ public class AppImportParticipant implements DefinitionImportParticipant {
     /** The published revision of each app, one file each; see {@link AppDefinitionExporter}. */
     @Override
     public ExportResult export(String orgKey, Set<String> keys) {
-        return exporter.export(orgKey, keys);
+        return export(orgKey, keys, Channel.RELEASED);
+    }
+
+    public ExportResult export(String orgKey, Set<String> keys, Channel channel) {
+        return exporter.export(orgKey, keys, channel);
     }
 
     @Override

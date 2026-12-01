@@ -153,8 +153,12 @@ public class StateMachineImportParticipant implements DefinitionImportParticipan
      */
     @Override
     public ExportResult export(String orgKey, Set<String> keys) {
+        return export(orgKey, keys, Channel.RELEASED);
+    }
+
+    public ExportResult export(String orgKey, Set<String> keys, Channel channel) {
         Map<String, StateMachineYamlEntry> released = new LinkedHashMap<>();
-        exportDefinitions.entries(orgKey, Channel.RELEASED).forEach(entry -> released.put(entry.entityName(), entry));
+        exportDefinitions.entries(orgKey, channel).forEach(entry -> released.put(entry.entityName(), entry));
 
         List<ExportedFile> files = new ArrayList<>();
         keys.stream().sorted().filter(released::containsKey).forEach(entityName -> {

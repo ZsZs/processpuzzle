@@ -69,7 +69,11 @@ public class AssetImportParticipant implements DefinitionImportParticipant {
     /** The released files, byte for byte; see {@link AssetExporter}. */
     @Override
     public ExportResult export(String orgKey, Set<String> keys) {
-        return exporter.export(orgKey, keys);
+        return export(orgKey, keys, Channel.RELEASED);
+    }
+
+    public ExportResult export(String orgKey, Set<String> keys, Channel channel) {
+        return exporter.export(orgKey, keys, channel);
     }
 
     public AssetImportParticipant(UploadModuleAsset uploadModuleAsset, UploadAppAsset uploadAppAsset,

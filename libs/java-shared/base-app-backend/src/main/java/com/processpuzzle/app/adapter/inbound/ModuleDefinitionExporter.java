@@ -41,7 +41,11 @@ public class ModuleDefinitionExporter {
     /** One file per released module among {@code keys}; the keys with no released row are reported, not written. */
     @Transactional(readOnly = true)
     public ExportResult export(String orgKey, Set<String> keys) {
-        List<ModuleDefinition> released = repository.findByOrgKeyAndChannel(orgKey, Channel.RELEASED).stream()
+        return export(orgKey, keys, Channel.RELEASED);
+    }
+
+    public ExportResult export(String orgKey, Set<String> keys, Channel channel) {
+        List<ModuleDefinition> released = repository.findByOrgKeyAndChannel(orgKey, channel).stream()
                 .filter(module -> keys.contains(module.getKey()))
                 .sorted(Comparator.comparing(ModuleDefinition::getKey))
                 .toList();

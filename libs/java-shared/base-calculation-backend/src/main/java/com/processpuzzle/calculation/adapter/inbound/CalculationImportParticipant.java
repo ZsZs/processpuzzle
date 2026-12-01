@@ -149,7 +149,11 @@ public class CalculationImportParticipant implements DefinitionImportParticipant
      */
     @Override
     public ExportResult export(String orgKey, Set<String> keys) {
-        Map<String, CalculationDefinition> released = find.findAll(orgKey, Channel.RELEASED).stream()
+        return export(orgKey, keys, Channel.RELEASED);
+    }
+
+    public ExportResult export(String orgKey, Set<String> keys, Channel channel) {
+        Map<String, CalculationDefinition> released = find.findAll(orgKey, channel).stream()
                 .collect(Collectors.toMap(CalculationDefinition::getId, definition -> definition, (a, b) -> a, LinkedHashMap::new));
 
         List<ExportedFile> files = keys.stream().sorted().filter(released::containsKey)

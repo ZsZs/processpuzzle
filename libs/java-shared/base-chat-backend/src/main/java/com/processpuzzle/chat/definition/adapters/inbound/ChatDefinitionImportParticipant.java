@@ -124,8 +124,12 @@ public class ChatDefinitionImportParticipant implements DefinitionImportParticip
      */
     @Override
     public ExportResult export(String orgKey, Set<String> keys) {
+        return export(orgKey, keys, Channel.RELEASED);
+    }
+
+    public ExportResult export(String orgKey, Set<String> keys, Channel channel) {
         Map<String, ChatDefinition> released = new LinkedHashMap<>();
-        repository.findByOrgKeyAndChannelOrderByDefinitionKeyAsc(orgKey, Channel.RELEASED)
+        repository.findByOrgKeyAndChannelOrderByDefinitionKeyAsc(orgKey, channel)
                 .forEach(definition -> released.put(definition.getDefinitionKey(), definition));
 
         List<ExportedFile> files = new ArrayList<>();

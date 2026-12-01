@@ -93,13 +93,13 @@ class StarterEndpointTest {
         when(upload.getInputStream()).thenReturn(input);
         boolean expectedDryRun = Boolean.TRUE.equals(dryRun);
         ImportReport report = report(expectedDryRun);
-        when(importer.execute("acme", input, expectedDryRun, null)).thenReturn(report);
+        when(importer.execute("acme", input, expectedDryRun, null, null, false)).thenReturn(report);
 
-        var response = endpoint.importBundle("acme", upload, dryRun);
+        var response = endpoint.importBundle("acme", upload, dryRun, null);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isEqualTo(mapper.toModel(report));
-        verify(importer).execute("acme", input, expectedDryRun, null);
+        verify(importer).execute("acme", input, expectedDryRun, null, null, false);
         verify(input).close();
     }
 
@@ -109,7 +109,7 @@ class StarterEndpointTest {
         IOException failure = new IOException("Upload unavailable");
         when(upload.getInputStream()).thenThrow(failure);
 
-        assertThatThrownBy(() -> endpoint.importBundle("acme", upload, false))
+        assertThatThrownBy(() -> endpoint.importBundle("acme", upload, false, null))
                 .isInstanceOf(UncheckedIOException.class).hasCause(failure)
                 .hasMessageContaining("Unable to read the uploaded bundle");
         verifyNoInteractions(importer);
@@ -121,9 +121,9 @@ class StarterEndpointTest {
         InputStream input = mock(InputStream.class);
         when(upload.getInputStream()).thenReturn(input);
         IllegalStateException failure = new IllegalStateException("Import failed");
-        when(importer.execute("acme", input, false, null)).thenThrow(failure);
+        when(importer.execute("acme", input, false, null, null, false)).thenThrow(failure);
 
-        assertThatThrownBy(() -> endpoint.importBundle("acme", upload, false)).isSameAs(failure);
+        assertThatThrownBy(() -> endpoint.importBundle("acme", upload, false, null)).isSameAs(failure);
         verify(input).close();
     }
 
@@ -272,5 +272,22 @@ class StarterEndpointTest {
         });
         assertThat(body.getMigrationSteps()).isEqualTo(1);
         assertThat(body.getWarnings()).containsExactly("note");
+    }
+
+    @Test
+    void theExportCheckIsPassedToTheDryRunAndItsDifferencesAreAnswered() throws IOException {
+        MultipartFile upload = mock(MultipartFile.class);
+        InputStream input = mock(InputStream.class);
+        when(upload.getInputStream()).thenReturn(input);
+        ImportReport report = new ImportReport(true, ImportReport.Status.WOULD_APPLY, "inv", "0.1.4", List.of(), List.of(), List.of(),
+                List.of(new ImportReport.Error("entities/item.yaml", "The entity 'item' is 3 in the file but 2 when exported.")));
+        when(importer.execute("acme", input, true, null, null, true)).thenReturn(report);
+
+        var response = endpoint.importBundle("acme", upload, true, true);
+
+        assertThat(response.getBody().getExportDifferences()).singleElement().satisfies(difference -> {
+            assertThat(difference.getFile()).isEqualTo("entities/item.yaml");
+            assertThat(difference.getMessage()).contains("when exported");
+        });
     }
 }

@@ -46,10 +46,14 @@ public class AssetExporter {
 
     @Transactional(readOnly = true)
     public ExportResult export(String orgKey, Set<String> keys) {
+        return export(orgKey, keys, Channel.RELEASED);
+    }
+
+    public ExportResult export(String orgKey, Set<String> keys, Channel channel) {
         Set<String> notReleased = new LinkedHashSet<>(keys);
         List<ExportedFile> files = new ArrayList<>();
         ModuleAssetStore objects = null;
-        for (ModuleAsset asset : moduleAssets.findByOrgKeyAndChannel(orgKey, Channel.RELEASED)) {
+        for (ModuleAsset asset : moduleAssets.findByOrgKeyAndChannel(orgKey, channel)) {
             String key = BundleOwnedPath.MODULES + "/" + asset.getModuleKey() + "/" + asset.getPath();
             if (notReleased.remove(key)) {
                 objects = objects == null ? objects() : objects;
@@ -57,7 +61,7 @@ public class AssetExporter {
                         .orElseThrow(() -> new ModuleAssetNotFoundException(orgKey, asset.getModuleKey(), asset.getPath()))));
             }
         }
-        for (AppAsset asset : appAssets.findByOrgKeyAndChannel(orgKey, Channel.RELEASED)) {
+        for (AppAsset asset : appAssets.findByOrgKeyAndChannel(orgKey, channel)) {
             String key = BundleOwnedPath.APPS + "/" + asset.getAppId() + "/" + asset.getPath();
             if (notReleased.remove(key)) {
                 objects = objects == null ? objects() : objects;
