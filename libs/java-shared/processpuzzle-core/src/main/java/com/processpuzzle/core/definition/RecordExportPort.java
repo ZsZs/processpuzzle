@@ -1,6 +1,8 @@
 package com.processpuzzle.core.definition;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -18,5 +20,21 @@ public interface RecordExportPort {
 
     /** @param missing the keys with no record in the organization any more */
     record RecordExport(byte[] yaml, List<String> missing) {
+
+        /** Compares the file's content, not the array's identity: a record over an array needs this to compare by value. */
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof RecordExport that && Arrays.equals(yaml, that.yaml) && missing.equals(that.missing);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(Arrays.hashCode(yaml), missing);
+        }
+
+        @Override
+        public String toString() {
+            return "RecordExport[yaml=" + yaml.length + " bytes, missing=" + missing + "]";
+        }
     }
 }
