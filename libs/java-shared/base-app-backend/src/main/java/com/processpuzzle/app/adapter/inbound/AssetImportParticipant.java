@@ -16,6 +16,7 @@ import com.processpuzzle.core.definition.DefinitionImportParticipant;
 import com.processpuzzle.core.definition.DefinitionRemoval;
 import com.processpuzzle.core.definition.DefinitionKinds;
 import com.processpuzzle.core.definition.ImportedItem;
+import com.processpuzzle.core.definition.ExportResult;
 import com.processpuzzle.core.definition.ParticipantResult;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -52,12 +53,25 @@ public class AssetImportParticipant implements DefinitionImportParticipant {
     private final ModuleReleaseParticipant moduleRelease;
     private final AppAssetReleases appRelease;
     private final ModuleAssetSweeper sweeper;
+    private final AssetExporter exporter;
+
+    @Override
+    public boolean supportsExport() {
+        return true;
+    }
+
+    /** The released files, byte for byte; see {@link AssetExporter}. */
+    @Override
+    public ExportResult export(String orgKey, Set<String> keys) {
+        return exporter.export(orgKey, keys);
+    }
 
     public AssetImportParticipant(UploadModuleAsset uploadModuleAsset, UploadAppAsset uploadAppAsset,
                                   ModuleAssetRepository moduleAssets, AppAssetRepository appAssets,
                                   ModuleDefinitionRepository modules, AppDefinitionRepository apps,
                                   ModuleReleaseParticipant moduleRelease, AppAssetReleases appRelease,
-                                  ModuleAssetSweeper sweeper) {
+                                  ModuleAssetSweeper sweeper, AssetExporter exporter) {
+        this.exporter = exporter;
         this.uploadModuleAsset = uploadModuleAsset;
         this.uploadAppAsset = uploadAppAsset;
         this.moduleAssets = moduleAssets;

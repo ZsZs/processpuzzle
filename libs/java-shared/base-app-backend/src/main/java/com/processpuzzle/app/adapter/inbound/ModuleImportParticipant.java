@@ -16,6 +16,7 @@ import com.processpuzzle.core.definition.DefinitionRemoval;
 import com.processpuzzle.core.definition.DefinitionYaml;
 import com.processpuzzle.core.definition.DefinitionKinds;
 import com.processpuzzle.core.definition.ImportedItem;
+import com.processpuzzle.core.definition.ExportResult;
 import com.processpuzzle.core.definition.ParticipantResult;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -46,12 +47,27 @@ public class ModuleImportParticipant implements DefinitionImportParticipant {
     private final ObjectMapper yamlMapper = new ObjectMapper(new YAMLFactory())
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
 
+    private final ModuleDefinitionExporter exporter;
+
     public ModuleImportParticipant(ImportModuleDefinitions importModules, DeleteModuleDefinition deleteModule,
-                                   ModuleDefinitionRepository repository, ModuleReleaseParticipant release) {
+                                   ModuleDefinitionRepository repository, ModuleReleaseParticipant release,
+                                   ModuleDefinitionExporter exporter) {
         this.importModules = importModules;
         this.deleteModule = deleteModule;
         this.repository = repository;
         this.release = release;
+        this.exporter = exporter;
+    }
+
+    @Override
+    public boolean supportsExport() {
+        return true;
+    }
+
+    /** The released modules, one file each; see {@link ModuleDefinitionExporter}. */
+    @Override
+    public ExportResult export(String orgKey, Set<String> keys) {
+        return exporter.export(orgKey, keys);
     }
 
     @Override

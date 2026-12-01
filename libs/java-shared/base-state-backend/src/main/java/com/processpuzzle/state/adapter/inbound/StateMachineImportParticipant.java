@@ -4,11 +4,17 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import com.processpuzzle.core.definition.CanonicalJson;
+import com.processpuzzle.core.definition.CanonicalYaml;
+import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.core.definition.DefinitionImportParticipant;
 import com.processpuzzle.core.definition.DefinitionRemoval;
 import com.processpuzzle.core.definition.DefinitionYaml;
+import com.processpuzzle.state.adapter.inbound.dto.StateMachineYamlDocument;
+import com.processpuzzle.state.adapter.inbound.dto.StateMachineYamlEntry;
 import com.processpuzzle.state.usecase.DeleteStateMachineDefinition;
 import com.processpuzzle.core.definition.DefinitionKinds;
+import com.processpuzzle.core.definition.ExportResult;
+import com.processpuzzle.core.definition.ExportedFile;
 import com.processpuzzle.core.definition.ImportedItem;
 import com.processpuzzle.core.definition.ParticipantResult;
 import com.processpuzzle.state.usecase.ExportStateMachineDefinitions;
@@ -16,7 +22,9 @@ import com.processpuzzle.state.usecase.ImportOutcome;
 import com.processpuzzle.state.usecase.ImportStateMachineDefinitions;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -122,6 +130,30 @@ public class StateMachineImportParticipant implements DefinitionImportParticipan
             }
         });
         return fingerprints;
+    }
+
+    @Override
+    public boolean supportsExport() {
+        return true;
+    }
+
+    /**
+     * One file per released machine, {@code states/<entity name>.yaml}. The machine's diagram layout is not part of the
+     * seed format, so it stays behind.
+     */
+    @Override
+    public ExportResult export(String orgKey, Set<String> keys) {
+        Map<String, StateMachineYamlEntry> released = new LinkedHashMap<>();
+        exportDefinitions.entries(orgKey, Channel.RELEASED).forEach(entry -> released.put(entry.entityName(), entry));
+
+        List<ExportedFile> files = new ArrayList<>();
+        keys.stream().sorted().filter(released::containsKey).forEach(entityName -> {
+            byte[] yaml = CanonicalYaml.of(new StateMachineYamlDocument(List.of(released.get(entityName))), Set.of());
+            files.add(new ExportedFile("states/" + ExportedFile.fileName(entityName) + ".yaml", yaml));
+        });
+        Set<String> notReleased = new LinkedHashSet<>(keys);
+        notReleased.removeAll(released.keySet());
+        return new ExportResult(files, notReleased);
     }
 
     private Map<String, JsonNode> currentMachines(String orgKey) {

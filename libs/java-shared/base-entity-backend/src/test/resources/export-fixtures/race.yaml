@@ -1,0 +1,238 @@
+# Race: a sailing race, shared by every SailRC organization and written by the club that organises it. A club
+# creates and edits its own races; every member sees them. Laps are embedded in the race.
+#
+# A registration is a shared entity of its own, written by the club that enters a boat, so a club can register for a race
+# another club organises. It holds the boat and the skipper as plain values (their ids, and the fields a snapshot would
+# copy), because a shared type cannot refer to a private one (see docs/race-platform-design.md).
+#
+# Not yet: the period as one control (fromDate and toDate are two date-time fields for now), the country as a list (text
+# for now), and the rule that a registration is accepted only while its race is planned.
+
+entityDefinitions:
+  - code: sailrc-race
+    name: Race
+    description: A sailing race, organised by a club and shared by all Sail Race Control organizations.
+    status: ACTIVE
+    sharing:
+      write: OWNER_ORG
+      visibility: PUBLIC
+    attributes:
+      - code: title
+        name: Title
+        displayOrder: 1
+        valueKind: TEXT
+        formControlType: TEXT
+        required: true
+        isLinkToDetails: true
+        indexed: true
+      - code: fromDate
+        name: From
+        displayOrder: 2
+        valueKind: DATE_TIME
+        formControlType: DATE
+        required: true
+        indexed: true
+      - code: toDate
+        name: To
+        displayOrder: 3
+        valueKind: DATE_TIME
+        formControlType: DATE
+        required: true
+      - code: country
+        name: Country
+        displayOrder: 4
+        valueKind: TEXT
+        formControlType: TEXT
+      - code: sailingPlace
+        name: Sailing place
+        displayOrder: 5
+        valueKind: TEXT
+        formControlType: TEXT
+      - code: organizerClub
+        name: Organizer
+        displayOrder: 6
+        valueKind: REFERENCE
+        formControlType: FOREIGN_KEY
+        linkedEntityType: sailrc-sailing-club
+        required: true
+      - code: state
+        name: State
+        displayOrder: 7
+        valueKind: ENUM
+        formControlType: DROPDOWN
+        enumValues:
+          - PLANNED
+          - COMPLETED
+          - CANCELED
+        required: true
+      - code: laps
+        name: Laps
+        displayOrder: 8
+        valueKind: REFERENCE
+        formControlType: EMBEDDED_COMPONENTS
+        linkedEntityType: sailrc-race-lap
+        multiplicity: '0..n'
+
+  - code: sailrc-race-registration
+    name: Registration
+    description: A boat entered in a race by a club, with its skipper and crew. Shared, written by the entering club.
+    status: ACTIVE
+    sharing:
+      write: OWNER_ORG
+      visibility: PUBLIC
+    attributes:
+      - code: race
+        name: Race
+        displayOrder: 1
+        valueKind: REFERENCE
+        formControlType: FOREIGN_KEY
+        linkedEntityType: sailrc-race
+        required: true
+        indexed: true
+      - code: boatId
+        name: Boat
+        displayOrder: 2
+        valueKind: TEXT
+        formControlType: TEXT
+        required: true
+      - code: boatSailNumber
+        name: Sail number
+        displayOrder: 3
+        valueKind: TEXT
+        formControlType: TEXT
+        required: true
+      - code: boatName
+        name: Boat name
+        displayOrder: 4
+        valueKind: TEXT
+        formControlType: TEXT
+      - code: boatClass
+        name: Boat class
+        displayOrder: 5
+        valueKind: TEXT
+        formControlType: TEXT
+      - code: skipperId
+        name: Skipper
+        displayOrder: 6
+        valueKind: TEXT
+        formControlType: TEXT
+        required: true
+      - code: skipperName
+        name: Skipper name
+        displayOrder: 7
+        valueKind: TEXT
+        formControlType: TEXT
+        required: true
+      - code: crewNames
+        name: Crew
+        displayOrder: 8
+        valueKind: TEXT
+        formControlType: TEXT
+        multiplicity: '0..n'
+
+  - code: sailrc-race-lap
+    name: Lap
+    description: "One lap of a race, in order: its course, its times and its marks."
+    status: ACTIVE
+    isEmbedded: true
+    componentParents:
+      - sailrc-race
+    attributes:
+      - code: index
+        name: Index
+        displayOrder: 1
+        valueKind: NUMBER
+        formControlType: NUMBER
+        required: true
+      - code: courseShape
+        name: Course shape
+        displayOrder: 2
+        valueKind: ENUM
+        formControlType: DROPDOWN
+        enumValues:
+          - WINDWARD_LEEWARD
+          - TRIANGLE
+          - TRAPEZOID
+          - COASTAL
+      - code: state
+        name: State
+        displayOrder: 3
+        valueKind: ENUM
+        formControlType: DROPDOWN
+        enumValues:
+          - PLANNED
+          - INITIALIZED
+          - COUNTDOWN
+          - STARTED
+          - RUNNING
+          - FINISHED
+          - CANCELED
+      - code: startTime
+        name: Start time
+        displayOrder: 4
+        valueKind: DATE_TIME
+        formControlType: DATE
+      - code: finishTime
+        name: Finish time
+        displayOrder: 5
+        valueKind: DATE_TIME
+        formControlType: DATE
+      - code: participants
+        name: Participants
+        displayOrder: 7
+        valueKind: REFERENCE
+        formControlType: FOREIGN_KEY
+        linkedEntityType: sailrc-race-registration
+        multiplicity: '0..n'
+      - code: fieldMarks
+        name: Field marks
+        displayOrder: 6
+        valueKind: REFERENCE
+        formControlType: EMBEDDED_COMPONENTS
+        linkedEntityType: sailrc-race-field-mark
+        multiplicity: '0..n'
+
+  - code: sailrc-race-field-mark
+    name: Field mark
+    description: A mark of a lap's course, with its kind and its position.
+    status: ACTIVE
+    isEmbedded: true
+    componentParents:
+      - sailrc-race-lap
+    attributes:
+      - code: kind
+        name: Kind
+        displayOrder: 1
+        valueKind: REFERENCE
+        formControlType: FOREIGN_KEY
+        linkedEntityType: sailrc-race-field-mark-kind
+        required: true
+      - code: geoposition
+        name: Position
+        displayOrder: 2
+        valueKind: REFERENCE
+        formControlType: GEO_LOCATION
+
+  - code: sailrc-race-field-mark-kind
+    name: Field mark kind
+    description: A kind of course mark, such as a windward or a leeward mark. Shared by every SailRC organization.
+    status: ACTIVE
+    sharing:
+      write: COMMON_ADMIN
+      visibility: PUBLIC
+    identifiers:
+      - [name]
+    attributes:
+      - code: name
+        name: Name
+        displayOrder: 1
+        valueKind: TEXT
+        formControlType: TEXT
+        required: true
+        isLinkToDetails: true
+        indexed: true
+      - code: description
+        name: Description
+        displayOrder: 2
+        valueKind: TEXT
+        formControlType: TEXTAREA

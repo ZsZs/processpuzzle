@@ -128,10 +128,11 @@ class StarterImportParticipantsTest {
         ModuleReleaseParticipant release = new ModuleReleaseParticipant(moduleRepository, translationRepository, assetRepository, sweeper);
         modules = new ModuleImportParticipant(new ImportModuleDefinitions(moduleRepository, tenants, validator, guard, mapper),
                 new DeleteModuleDefinition(moduleRepository, translationRepository, assetRepository, sweeper, guard),
-                moduleRepository, release);
+                moduleRepository, release, new ModuleDefinitionExporter(moduleRepository, mapper));
         apps = new AppImportParticipant(new ImportAppDefinitions(appRepository, tenants, validator, guard, mapper),
                 new PublishAppDefinition(appRepository, validator, appAssets, appTexts, sweeper, guard, mapper),
-                new DeleteAppDefinition(appRepository, appAssets, appTexts, sweeper, guard), appRepository);
+                new DeleteAppDefinition(appRepository, appAssets, appTexts, sweeper, guard), appRepository,
+                new AppDefinitionExporter(appRepository, mapper));
     }
 
     @Test

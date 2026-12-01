@@ -1,0 +1,73 @@
+# Sailing Area: a sailing area (Segelrevier) of Germany, shared by every SailRC organization. Its records are stored in
+# the common; ProcessPuzzle staff write them, every member reads them. The id is the record's generated database UUID.
+
+entityDefinitions:
+  - code: sailrc-sailing-area
+    name: Sailing Area
+    description: A sailing area (Segelrevier), shared by all Sail Race Control organizations.
+    status: ACTIVE
+    sharing:
+      write: COMMON_ADMIN
+      visibility: PUBLIC
+    identifiers:
+      - [name]
+    layout:
+      - [name, category, state]
+      - [area, maxDepth]
+      - [geoposition]
+      - [character]
+      - [suitability]
+    attributes:
+      - code: name
+        name: Name
+        displayOrder: 1
+        valueKind: TEXT
+        formControlType: TEXT
+        required: true
+        isLinkToDetails: true
+        indexed: true
+      - code: category
+        name: Category
+        displayOrder: 2
+        valueKind: TEXT
+        formControlType: TEXT
+        indexed: true
+      - code: state
+        name: State / Region
+        displayOrder: 3
+        valueKind: TEXT
+        formControlType: TEXT
+        indexed: true
+      - code: area
+        name: Area
+        displayOrder: 4
+        valueKind: REFERENCE
+        formControlType: QUANTITY
+        quantityKind: AREA
+        allowedUnits: [km2, ha]
+        defaultUnit: km2
+        scale: 1
+      - code: maxDepth
+        name: Maximum depth
+        displayOrder: 5
+        valueKind: REFERENCE
+        formControlType: QUANTITY
+        quantityKind: LENGTH
+        allowedUnits: [m, ft]
+        defaultUnit: m
+        scale: 1
+      - code: geoposition
+        name: Geolocation
+        displayOrder: 6
+        valueKind: REFERENCE
+        formControlType: GEO_LOCATION
+      - code: character
+        name: Character
+        displayOrder: 7
+        valueKind: TEXT
+        formControlType: TEXTAREA
+      - code: suitability
+        name: Suitable for
+        displayOrder: 8
+        valueKind: TEXT
+        formControlType: TEXTAREA

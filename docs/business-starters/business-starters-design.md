@@ -376,7 +376,8 @@ Phases 1–3 make domain starters usable; 4–7 follow independently.
 
 ## 12. Export and import (decision 12, 2026-11-30)
 
-Status: design, nothing built. Where this section and §7 or 11b disagree, this section wins once it is built.
+Status 2026-12-01: phase 1 (the export of each kind) is built, the rest is design. Where this section and §7 or 11b
+disagree, this section wins once it is built.
 
 ### 12.1 Why
 
@@ -394,7 +395,10 @@ lives only in their organization's database, with no copy they can keep.
 2. **An export has the starter's own layout** (`manifest.yaml`, `entities/`, `states/`, `rules/`, `modules/`,
    `translations/`, `assets/`, `migrations/`, ...), zipped. Unzipped over `business-starters/<id>/` it is the next
    version of that starter, ready for a pull request.
-3. **An export holds everything**, every kind a starter can hold. Nothing is left out because it is hard.
+3. **An export holds everything**, every kind a starter can hold. Nothing is left out because it is hard. An export
+   can only hold what the importer reads, so it covers the kinds that have an import participant: entities, state
+   machines, rules, calculations, chats, modules, apps, translations and assets. Widgets, documents and workflows
+   have no participant yet, so a starter cannot hold them either; each gets its import and its export together.
 4. **An export holds the released revision**, the one that was tested. `ExportAppDefinition` exports the draft
    today and changes accordingly.
 5. **Collisions are no longer refused** (supersedes 11b). An install, an upgrade and an import treat a definition
@@ -422,10 +426,18 @@ Two scopes:
   number raised. The pull request can still change it.
 - **Migrations.** A `starter:` export writes `migrations/<installed>-to-<target>.yaml` from the workbench's release
   history (§12.6).
-- **Stable output.** The same definitions always give the same bytes: fields in schema order, lists sorted wherever
-  their order means nothing, LF line endings, one trailing newline, no server-assigned fields (orgKey, status,
-  version, ids, timestamps). Without this, every export is a noisy diff in Git. This follows the fingerprint's rule,
-  which does not depend on attribute order either (#1547).
+- **Stable output.** The same definitions always give the same bytes (`CanonicalYaml`): keys sorted alphabetically at
+  every depth, nulls and server-assigned fields (orgKey, status, version, ids, timestamps, release state) left out,
+  LF line endings, one trailing newline, long lines not folded. Lists keep their order, except where the order means
+  nothing: an entity's attributes are sorted by code (their `displayOrder` says where each is shown), as the
+  fingerprint sorts them (#1547). Rule fields and chat roles and states keep their stored order, because sorting
+  them would change the fingerprint of what is imported. A calculation is exported as its stored source text, only
+  with LF line endings and one trailing newline, because the text is the definition and holds comments. The order of
+  the files matters where a definition names another: a rule is listed after the rule it extends, and an entity after
+  its component parents, so the manifest's `contents` list must keep the order the export gives.
+- **Not byte-equal to a hand-written file.** The export writes the mapper's defaults too (`roles: []`,
+  `placement: STANDALONE`, a module's `translocoScope`) and sorts keys. It is the same definition, not the same text,
+  so comparing an export with a bundle (§12.10, 4) compares parsed content.
 - **Round trip.** Importing an export into an empty organization and exporting again gives the same bytes. A
   `starter:` export of a fresh install of version *n* gives back version *n*'s files, apart from formatting a
   hand-written file did differently.
@@ -554,13 +566,14 @@ attributes or external references), since an SVG can carry script into the runni
    matched, so it is only ever added.
 4. **Export check in CI.** Decided 2026-12-01: yes. The gate exports the starter inside its dry-run install, before
    the rollback, and compares the files with the bundle's. A difference fails the gate. This catches the importer and
-   the exporter drifting apart.
+   the exporter drifting apart. The comparison is of parsed content, not bytes (§12.3): defaults the export writes
+   out, and keys it sorts, are not differences.
 
 ### 12.11 Plan
 
 | Phase | Where | Content |
 |---|---|---|
-| 1. Export SPI | every feature with an import participant | `export(orgKey, keys)`, released revision, canonical form; round-trip test per kind |
+| 1. Export SPI | every feature with an import participant | **Done.** `export(orgKey, keys)` on `DefinitionImportParticipant` for the nine kinds, released revision, canonical form (`CanonicalYaml`, `ExportedFile`, `ExportResult`); a round-trip test per kind. State machine diagram layouts are not exported (not part of the seed format). Assets are exported byte for byte, unsanitized: sanitizing is the importer's job (§12.9), not yet built. |
 | 2. Bundle export | `base-starter-backend` | the two scopes, manifest, commons left out, zip, endpoint |
 | 3. Import into the draft | `base-starter-backend`, SPI | §12.5, dry-run report; install and upgrade keep instead of refusing (decision 5) |
 | 4. Migrations from history | `base-release-backend`, `base-starter-backend` | §12.6 |
