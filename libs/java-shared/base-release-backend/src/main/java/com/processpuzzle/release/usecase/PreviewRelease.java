@@ -27,6 +27,11 @@ public class PreviewRelease implements ReleasePreview {
     }
 
     @Override
+    public List<ReleaseProblem> problemsNow(String orgKey) {
+        return planner.plan(orgKey).problems();
+    }
+
+    @Override
     public int pendingSteps(String orgKey) {
         return stepRepository.findByOrgKeyAndReleaseNumberIsNullOrderBySequenceNoAsc(orgKey).size();
     }

@@ -31,7 +31,7 @@ info:
 
     The organization-scoped paths are scoped by {orgKey} exactly as the other feature APIs; see
     shared-api.yaml OrgKeyParam.
-  version: 0.4.0
+  version: 0.5.0
 
 servers:
   - url: 'http://localhost:8080/api/v1'
@@ -521,8 +521,8 @@ components:
           type: string
           description: >-
             create - new; update - existed before and the starter brings it again; delete - existed
-            before and the starter does not bring it.
-          enum: [ create, update, delete ]
+            before and the starter does not bring it; keep - exists already and the organization's version is kept.
+          enum: [ create, update, delete, keep ]
 
     ImportError:
       type: object
