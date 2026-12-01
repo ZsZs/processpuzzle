@@ -42,4 +42,12 @@ class PreviewReleaseTest {
 
         assertThat(preview.problemsAfter("acme")).containsExactly(problem);
     }
+
+    @Test
+    void theProblemsNowAreThoseOfThePlanWithoutRunningAnyStep() {
+        ReleaseProblem problem = ReleaseProblem.error("module", "boat", "x.y", "shows a lost attribute");
+        when(planner.plan("acme")).thenReturn(new PendingRelease(List.of(), List.of(problem)));
+
+        assertThat(preview.problemsNow("acme")).containsExactly(problem);
+    }
 }

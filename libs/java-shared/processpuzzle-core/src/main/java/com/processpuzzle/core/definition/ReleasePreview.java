@@ -12,6 +12,9 @@ public interface ReleasePreview {
     /** Every definition whose draft differs from its released row. Read only. */
     List<PendingChange> pendingChanges(String orgKey);
 
+    /** The problems the next release would have on the drafts as they are now, queued steps not run. Read only. */
+    List<ReleaseProblem> problemsNow(String orgKey);
+
     /** How many migration steps are queued for the next release. Read only. */
     int pendingSteps(String orgKey);
 

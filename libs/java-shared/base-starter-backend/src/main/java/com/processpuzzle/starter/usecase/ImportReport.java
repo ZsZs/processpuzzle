@@ -27,7 +27,9 @@ public record ImportReport(boolean dryRun, Status status, String starterId, Stri
      * is a delete and a create underneath.
      */
     public enum Action {
-        CREATE, UPDATE, DELETE
+        CREATE, UPDATE, DELETE,
+        /** Exists already, and the organization's version is kept: a domain starter never replaces a definition. */
+        KEEP
     }
 
     public record Item(String kind, String key, Action action) {

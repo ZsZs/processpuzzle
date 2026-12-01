@@ -46,6 +46,7 @@ public class StarterMapper {
                     case CREATE -> ImportReportItem.ActionEnum.CREATE;
                     case UPDATE -> ImportReportItem.ActionEnum.UPDATE;
                     case DELETE -> ImportReportItem.ActionEnum.DELETE;
+                    case KEEP -> ImportReportItem.ActionEnum.KEEP;
                 })));
         report.errors().forEach(error -> model.addErrorsItem(new ImportError().file(error.file()).message(error.message())));
         report.warnings().forEach(model::addWarningsItem);
