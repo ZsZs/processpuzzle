@@ -10,6 +10,7 @@ import com.processpuzzle.starter.model.UpgradeRequest;
 import com.processpuzzle.starter.usecase.UpgradeReport;
 import com.processpuzzle.starter.usecase.UpgradeStarter;
 import com.processpuzzle.starter.usecase.BrowseCatalog;
+import com.processpuzzle.starter.usecase.ExportBundle;
 import com.processpuzzle.starter.usecase.ImportBundle;
 import com.processpuzzle.starter.usecase.InstallStarter;
 import com.processpuzzle.starter.usecase.ListInstalledStarters;
@@ -21,6 +22,11 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.security.Principal;
 import java.util.List;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -36,12 +42,15 @@ public class StarterEndpoint implements BaseStarterApi {
     private final ListInstalledStarters listInstalledStarters;
     private final UpgradeStarter upgradeStarter;
     private final UninstallStarter uninstallStarter;
+    private final ExportBundle exportBundle;
     private final StarterMapper mapper;
     private final HttpServletRequest request;
 
     public StarterEndpoint(BrowseCatalog browseCatalog, InstallStarter installStarter, ImportBundle importBundle,
                            ListInstalledStarters listInstalledStarters, UpgradeStarter upgradeStarter,
-                           UninstallStarter uninstallStarter, StarterMapper mapper, HttpServletRequest request) {
+                           UninstallStarter uninstallStarter, ExportBundle exportBundle, StarterMapper mapper,
+                           HttpServletRequest request) {
+        this.exportBundle = exportBundle;
         this.upgradeStarter = upgradeStarter;
         this.uninstallStarter = uninstallStarter;
         this.browseCatalog = browseCatalog;
@@ -97,6 +106,20 @@ public class StarterEndpoint implements BaseStarterApi {
     @Override
     public ResponseEntity<List<InstalledStarter>> listInstalledStarters(String orgKey) {
         return ResponseEntity.ok(listInstalledStarters.execute(orgKey).stream().map(mapper::toModel).toList());
+    }
+
+    @Override
+    public ResponseEntity<com.processpuzzle.starter.model.ExportReport> getExportReport(String orgKey, String scope, String version) {
+        return ResponseEntity.ok(mapper.toModel(exportBundle.execute(orgKey, scope, version).report()));
+    }
+
+    @Override
+    public ResponseEntity<Resource> exportDefinitions(String orgKey, String scope, String version) {
+        ExportBundle.Result result = exportBundle.execute(orgKey, scope, version);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(result.fileName()).build().toString())
+                .contentType(MediaType.parseMediaType("application/zip"))
+                .body(new ByteArrayResource(result.zip()));
     }
 
     private String principalName() {

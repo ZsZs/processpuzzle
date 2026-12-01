@@ -130,6 +130,7 @@ public class ImportBundle {
         StarterManifest manifest = bundle.manifest();
 
         List<ImportReport.Error> errors = new ArrayList<>();
+        refuseExport(manifest, errors);
         checkExpected(manifest, expected, errors);
         errors.addAll(commonRules.check(orgKey, manifest));
         Map<DefinitionImportParticipant, List<String>> plan = plan(manifest, errors);
@@ -356,6 +357,14 @@ public class ImportBundle {
         }
         return List.of(new ImportReport.Error(null, "A starter replaces the organization's definitions, so it can only "
                 + "be installed while the organization holds no instance data; it holds " + String.join(", ", held) + "."));
+    }
+
+    /** An export is not a starter: until importing one is built (design §12.5), it is refused here. */
+    private static void refuseExport(StarterManifest manifest, List<ImportReport.Error> errors) {
+        if (manifest.isExport()) {
+            errors.add(new ImportReport.Error(BundleReader.MANIFEST,
+                    "This bundle is an export of an organization, not a starter, and cannot be installed."));
+        }
     }
 
     private void checkExpected(StarterManifest manifest, Expected expected, List<ImportReport.Error> errors) {

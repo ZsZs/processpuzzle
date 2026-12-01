@@ -153,6 +153,28 @@ class RuleExportRoundTripTest {
     }
 
     @Test
+    void allKeysListsEveryRuleOnceWhateverItsRevisions() {
+        releaseAll(rule("both", "true", List.of()), rule("released-only", "true", List.of()));
+        transaction.executeWithoutResult(status -> {
+            repository.delete(repository.findByOrgKeyAndIdAndChannel(SOURCE, "released-only", Channel.DRAFT).orElseThrow());
+            repository.save(rule("draft-only", "true", List.of()));
+            repository.save(new RuleDefinition(TARGET, "other-orgs", "other-orgs", "A description", "Order", "true", Severity.ERROR,
+                    "violated", null, null, false, true, List.of()));
+        });
+
+        assertThat(participant.allKeys(SOURCE)).containsExactly("both", "draft-only", "released-only");
+        assertThat(participant.allKeys(TARGET)).containsExactly("other-orgs");
+        assertThat(participant.allKeys("nobody")).isEmpty();
+    }
+
+    @Test
+    void allKeysIncludesWhatTheFingerprintsKnow() {
+        releaseAll(rule("base", "true", List.of()));
+
+        assertThat(participant.allKeys(SOURCE)).containsAll(participant.fingerprints(SOURCE, Set.of("base")).keySet());
+    }
+
+    @Test
     void announcesThatItExports() {
         assertThat(participant.supportsExport()).isTrue();
     }

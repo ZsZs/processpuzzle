@@ -59,6 +59,12 @@ public class TranslationImportParticipant implements DefinitionImportParticipant
         return true;
     }
 
+    /** Every key the organization holds, in either revision, so an export can name what was never released. */
+    @Override
+    public Set<String> allKeys(String orgKey) {
+        return exporter.allKeys(orgKey);
+    }
+
     /** The released texts, one file per owner and locale; see {@link TranslationExporter}. */
     @Override
     public ExportResult export(String orgKey, Set<String> keys) {

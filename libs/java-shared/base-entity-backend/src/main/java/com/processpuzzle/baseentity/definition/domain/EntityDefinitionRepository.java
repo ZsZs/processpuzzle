@@ -24,6 +24,13 @@ public interface EntityDefinitionRepository
     List<BaseEntityDefinition> findAllByOrgKey(String orgKey);
 
     /**
+     * The codes of every definition of a tenant, whichever of its two rows exists, without loading the definitions —
+     * an export lists what an organization holds before it decides what to write.
+     */
+    @Query("select distinct d.code from BaseEntityDefinition d where d.orgKey = :orgKey")
+    List<String> findCodesByOrgKey(@Param("orgKey") String orgKey);
+
+    /**
      * Which attributes of which of a tenant's definitions use {@code controlType}, as codes alone —
      * erasing a tenant needs its ARTIFACT attributes to find the files its objects refer to, and
      * nothing else of the definitions.

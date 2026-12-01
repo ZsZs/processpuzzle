@@ -78,6 +78,12 @@ public class AppImportParticipant implements DefinitionImportParticipant {
         return true;
     }
 
+    /** Every key the organization holds, in either revision, so an export can name what was never released. */
+    @Override
+    public Set<String> allKeys(String orgKey) {
+        return exporter.allKeys(orgKey);
+    }
+
     /** The published revision of each app, one file each; see {@link AppDefinitionExporter}. */
     @Override
     public ExportResult export(String orgKey, Set<String> keys) {

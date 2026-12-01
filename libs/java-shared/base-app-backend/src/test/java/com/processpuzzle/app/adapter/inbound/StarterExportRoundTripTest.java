@@ -503,6 +503,77 @@ class StarterExportRoundTripTest {
                 .isInstanceOf(ModuleAssetStoreUnavailableException.class);
     }
 
+    // --- the keys an export can be scoped by ----------------------------------------------------
+
+    @Test
+    void allKeysListsEveryModuleOnceWhateverItsRevisions() {
+        moduleRepository.saveAndFlush(new ModuleDefinition(SOURCE, "draft-only", "Draft only"));
+        moduleRepository.saveAndFlush(ModuleDefinition.releasedCopyOf(new ModuleDefinition(SOURCE, "released-only", "Released only")));
+        moduleRepository.saveAndFlush(new ModuleDefinition(TARGET, "other-orgs", "Another organization's"));
+        flushAndClear();
+
+        assertThat(modules.allKeys(SOURCE)).containsExactly("draft-only", "plan-race", "released-only");
+        assertThat(modules.allKeys(TARGET)).containsExactly("other-orgs");
+        assertThat(modules.allKeys("nobody")).isEmpty();
+    }
+
+    @Test
+    void allKeysListsEveryAppPublishedOrNot() {
+        appRepository.saveAndFlush(new AppDefinition(SOURCE, "second", "Second", null, null, AppGraph.empty()));
+        flushAndClear();
+
+        assertThat(apps.allKeys(SOURCE)).containsExactly(APP_ID, "second");
+        assertThat(apps.allKeys(TARGET)).containsExactly(APP_ID);
+        assertThat(apps.allKeys("nobody")).isEmpty();
+        assertThat(apps.export(SOURCE, Set.of("second")).notReleased()).containsExactly("second");
+    }
+
+    @Test
+    void allKeysListsEveryTranslationOnceInTheFormTheFingerprintsUse() {
+        for (String locale : List.of("de", "fr", "hu")) {
+            translations.apply(SOURCE, "translations/modules/plan-race/" + locale + ".json", bytes("{\"module.name\": \"x\"}"));
+        }
+        translations.apply(SOURCE, "translations/apps/app/de.json", bytes("{\"hello\": \"Hallo\"}"));
+        translations.apply(TARGET, "translations/apps/app/de.json", bytes("{\"hello\": \"Hallo\"}"));
+        flushAndClear();
+        translationRepository.delete(translationRepository
+                .findByOrgKeyAndModuleKeyAndChannelAndLocale(SOURCE, "plan-race", Channel.DRAFT, "fr").orElseThrow());
+        translationRepository.delete(translationRepository
+                .findByOrgKeyAndModuleKeyAndChannelAndLocale(SOURCE, "plan-race", Channel.RELEASED, "hu").orElseThrow());
+        flushAndClear();
+
+        assertThat(translations.allKeys(SOURCE))
+                .containsExactly("apps/app/de", "modules/plan-race/de", "modules/plan-race/fr", "modules/plan-race/hu");
+        assertThat(translations.allKeys(TARGET)).containsExactly("apps/app/de");
+        assertThat(translations.allKeys("nobody")).isEmpty();
+        assertThat(translations.allKeys(SOURCE)).containsAll(translations
+                .fingerprints(SOURCE, Set.of("modules/plan-race/de", "modules/plan-race/hu", "apps/app/de")).keySet());
+        assertThat(translations.fingerprints(SOURCE, Set.of("modules/plan-race/de", "modules/plan-race/hu", "apps/app/de"))).hasSize(3);
+    }
+
+    @Test
+    void allKeysListsEveryAssetOnceInTheFormTheFingerprintsUse() {
+        assets.apply(SOURCE, "assets/modules/plan-race/docs/both.md", bytes("# Both"));
+        assets.apply(SOURCE, "assets/modules/plan-race/docs/released-only.md", bytes("# Released"));
+        assets.apply(SOURCE, "assets/modules/plan-race/docs/draft-only.md", bytes("# Draft"));
+        assets.apply(SOURCE, "assets/apps/app/cards/plan-race.svg", bytes(SVG));
+        assets.apply(TARGET, "assets/apps/app/cards/other.svg", bytes(SVG));
+        flushAndClear();
+        moduleAssetRepository.delete(moduleAssetRepository
+                .findByOrgKeyAndModuleKeyAndChannelAndPath(SOURCE, "plan-race", Channel.DRAFT, "docs/released-only.md").orElseThrow());
+        moduleAssetRepository.delete(moduleAssetRepository
+                .findByOrgKeyAndModuleKeyAndChannelAndPath(SOURCE, "plan-race", Channel.RELEASED, "docs/draft-only.md").orElseThrow());
+        flushAndClear();
+        Set<String> drafts = Set.of("modules/plan-race/docs/both.md", "modules/plan-race/docs/draft-only.md", "apps/app/cards/plan-race.svg");
+
+        assertThat(assets.allKeys(SOURCE)).containsExactly("apps/app/cards/plan-race.svg", "modules/plan-race/docs/both.md",
+                "modules/plan-race/docs/draft-only.md", "modules/plan-race/docs/released-only.md");
+        assertThat(assets.allKeys(TARGET)).containsExactly("apps/app/cards/other.svg");
+        assertThat(assets.allKeys("nobody")).isEmpty();
+        assertThat(assets.fingerprints(SOURCE, drafts)).hasSize(3);
+        assertThat(assets.allKeys(SOURCE)).containsAll(assets.fingerprints(SOURCE, drafts).keySet());
+    }
+
     private void flushAndClear() {
         entityManager.flush();
         entityManager.clear();

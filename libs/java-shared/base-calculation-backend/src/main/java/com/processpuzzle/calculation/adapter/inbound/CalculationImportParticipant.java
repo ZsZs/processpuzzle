@@ -131,6 +131,16 @@ public class CalculationImportParticipant implements DefinitionImportParticipant
         return true;
     }
 
+    /** Every calculation id the organization holds, in either revision, so a never-released one is named too. */
+    @Override
+    public Set<String> allKeys(String orgKey) {
+        Set<String> keys = new java.util.TreeSet<>();
+        for (Channel channel : Channel.values()) {
+            find.findAll(orgKey, channel).forEach(definition -> keys.add(definition.getId()));
+        }
+        return keys;
+    }
+
     /**
      * One file per released calculation, {@code calculations/<id>.yaml}, holding its source text. The source is what the
      * author wrote, comments and layout included, and the fingerprint is that text, so it is written as it is rather

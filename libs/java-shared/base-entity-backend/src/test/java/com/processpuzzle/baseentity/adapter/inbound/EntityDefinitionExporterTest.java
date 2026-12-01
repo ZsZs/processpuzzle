@@ -201,17 +201,63 @@ class EntityDefinitionExporterTest {
     }
 
     @Test
-    void theFilesComeInCodeOrder() throws IOException {
+    void aComponentComesAfterTheDefinitionsItMayBeNestedUnder() throws IOException {
         List<BaseEntityDefinition> original = definitionsOf("default-entities/processpuzzle-testbed-entities.yaml");
+        original.addAll(definitionsOf("export-fixtures/race.yaml"));
+        releasedAre(original);
+
+        List<String> order = codesInOrder(exporter.export(ORG, codes(original)));
+
+        List<BaseEntityDefinition> components = original.stream().filter(definition -> !definition.getComponentParents().isEmpty()).toList();
+        assertThat(components).as("the fixtures have components").isNotEmpty();
+        for (BaseEntityDefinition component : components) {
+            for (String parent : component.getComponentParents()) {
+                if (order.contains(parent)) {
+                    assertThat(order.indexOf(parent)).as(parent + " before " + component.getCode()).isLessThan(order.indexOf(component.getCode()));
+                }
+            }
+        }
+    }
+
+    @Test
+    void theOrderDoesNotDependOnTheOrderTheDatabaseReturnsThem() throws IOException {
+        List<BaseEntityDefinition> original = definitionsOf("default-entities/processpuzzle-testbed-entities.yaml");
+        releasedAre(original);
+        ExportResult forward = exporter.export(ORG, codes(original));
         releasedAre(original.reversed());
 
-        ExportResult result = exporter.export(ORG, codes(original));
+        ExportResult backward = exporter.export(ORG, codes(original));
 
-        // By code, not by path: "order" comes before "order-line", but "order-line.yaml" sorts before "order.yaml".
-        List<String> codesInOrder = result.files().stream()
+        assertThat(backward.files()).isEqualTo(forward.files());
+        assertThat(codesInOrder(forward)).hasSizeGreaterThan(1);
+    }
+
+    @Test
+    void definitionsThatNameEachOtherAsParentsStillExportOnce() {
+        BaseEntityDefinition first = definitionNamingParent("first-type", "second-type");
+        BaseEntityDefinition second = definitionNamingParent("second-type", "first-type");
+        releasedAre(List.of(first, second));
+
+        assertThat(codesInOrder(exporter.export(ORG, Set.of("first-type", "second-type")))).containsExactlyInAnyOrder("first-type", "second-type");
+    }
+
+    @Test
+    void aParentOutsideTheExportDoesNotHoldTheComponentBack() {
+        releasedAre(List.of(definitionNamingParent("only-component", "shared-parent")));
+
+        assertThat(codesInOrder(exporter.export(ORG, Set.of("only-component")))).containsExactly("only-component");
+    }
+
+    private static BaseEntityDefinition definitionNamingParent(String code, String parent) {
+        BaseEntityDefinition definition = BaseEntityDefinition.builder().code(code).name(code).build();
+        definition.setComponentParents(new java.util.ArrayList<>(List.of(parent)));
+        return definition;
+    }
+
+    private static List<String> codesInOrder(ExportResult result) {
+        return result.files().stream()
             .map(file -> file.path().substring("entities/".length(), file.path().length() - ".yaml".length()))
             .toList();
-        assertThat(codesInOrder).isSorted().hasSizeGreaterThan(1);
     }
 
     private void releasedAre(List<BaseEntityDefinition> definitions) {

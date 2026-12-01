@@ -107,6 +107,17 @@ public class ChatDefinitionImportParticipant implements DefinitionImportParticip
         return true;
     }
 
+    /** Every definition key the organization holds, in either revision, so a never-released chat is named too. */
+    @Override
+    public Set<String> allKeys(String orgKey) {
+        Set<String> keys = new java.util.TreeSet<>();
+        for (Channel channel : Channel.values()) {
+            repository.findByOrgKeyAndChannelOrderByDefinitionKeyAsc(orgKey, channel)
+                    .forEach(definition -> keys.add(definition.getDefinitionKey()));
+        }
+        return keys;
+    }
+
     /**
      * One file per released chat definition, {@code chats/<key>.yaml}, in the {@code chat-definitions:} format. The role
      * and state lists keep the order they are stored in, as the fingerprint does.

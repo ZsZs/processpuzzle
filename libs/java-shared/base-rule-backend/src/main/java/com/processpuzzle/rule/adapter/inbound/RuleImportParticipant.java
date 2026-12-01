@@ -140,6 +140,16 @@ public class RuleImportParticipant implements DefinitionImportParticipant {
         return true;
     }
 
+    /** Every rule id the organization holds, in either revision, so a never-released rule is named too. */
+    @Override
+    public Set<String> allKeys(String orgKey) {
+        Set<String> keys = new java.util.TreeSet<>();
+        for (Channel channel : Channel.values()) {
+            exportRules.entries(orgKey, channel).forEach(entry -> keys.add(entry.id()));
+        }
+        return keys;
+    }
+
     /**
      * One file per released rule, {@code rules/<id>.yaml}. A rule that extends another comes after it: a bundle applies
      * its files in order and the import checks an {@code extends} against the rules that exist by then.

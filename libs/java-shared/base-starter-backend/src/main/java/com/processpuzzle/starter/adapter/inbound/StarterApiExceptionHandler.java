@@ -4,6 +4,7 @@ import com.processpuzzle.core.exception.ApiAdviceOrder;
 import com.processpuzzle.shared.model.ErrorResponse;
 import com.processpuzzle.starter.model.ImportReport;
 import com.processpuzzle.starter.registry.RegistryUnavailableException;
+import com.processpuzzle.starter.usecase.ExportRefusedException;
 import com.processpuzzle.starter.usecase.ImportRejectedException;
 import com.processpuzzle.starter.usecase.StarterNotFoundException;
 import org.springframework.core.annotation.Order;
@@ -42,6 +43,11 @@ public class StarterApiExceptionHandler {
     @ExceptionHandler(StarterNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(StarterNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse("starter.not-found", ex.getMessage()));
+    }
+
+    @ExceptionHandler(ExportRefusedException.class)
+    public ResponseEntity<ErrorResponse> handleExportRefused(ExportRefusedException ex) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(new ErrorResponse(ex.getCode(), ex.getMessage()));
     }
 
     @ExceptionHandler(RegistryUnavailableException.class)

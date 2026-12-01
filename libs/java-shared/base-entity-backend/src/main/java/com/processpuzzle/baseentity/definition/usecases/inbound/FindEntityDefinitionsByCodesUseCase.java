@@ -22,4 +22,10 @@ public class FindEntityDefinitionsByCodesUseCase {
             .filter(definition -> codes.contains(definition.getCode()))
             .toList();
     }
+
+    /** The codes of every definition the organization holds itself, whichever revision exists; no definition is loaded. */
+    @Transactional(readOnly = true)
+    public Set<String> allCodes(String orgKey) {
+        return new java.util.TreeSet<>(repository.findCodesByOrgKey(orgKey));
+    }
 }

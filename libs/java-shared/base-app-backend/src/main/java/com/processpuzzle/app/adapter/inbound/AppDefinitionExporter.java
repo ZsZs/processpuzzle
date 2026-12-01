@@ -53,6 +53,13 @@ public class AppDefinitionExporter {
         return new ExportResult(files, notReleased);
     }
 
+    /** The id of every app the organization holds, published or not: an app is one row with a draft and a published graph. */
+    @Transactional(readOnly = true)
+    public Set<String> allKeys(String orgKey) {
+        return repository.findByOrgKey(orgKey).stream().map(AppDefinition::getId)
+                .collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new));
+    }
+
     private AppDefinitionInput entry(AppDefinition app) {
         com.processpuzzle.app.model.AppDefinition model = mapper.toModel(app, app.getPublishedGraph());
         AppDefinitionInput entry = new AppDefinitionInput(model.getId(), model.getName());

@@ -286,6 +286,36 @@ class BundleReaderTest {
     private static final String V2_HEAD = "manifestVersion: 2\nname: Inventory\nversion: 1.0.0\ndefinitionSchemaVersion: 1\n";
     private static final String V2_CONTENTS = "contents:\n  entities:\n    - entities/item.yaml\n";
 
+    private static final String EXPORT_HEAD = "manifestVersion: 2\nkind: export\nscope: organization\nid: export-acme\nname: Export\n"
+            + "version: 0.0.0\ndefinitionSchemaVersion: 1\n";
+
+    @Test
+    void readsAnExportOfAnOrganization() {
+        StarterBundle bundle = read(v2(EXPORT_HEAD + V2_CONTENTS));
+
+        assertThat(bundle.manifest().isExport()).isTrue();
+        assertThat(bundle.manifest().scope()).isEqualTo("organization");
+        assertThat(bundle.manifest().isCommon()).isFalse();
+    }
+
+    @Test
+    void anExportNamesItsScopeAndIsNotAStarter() {
+        assertInvalid(() -> read(v2(EXPORT_HEAD.replace("scope: organization\n", "") + V2_CONTENTS)), "'scope': 'organization'");
+        assertInvalid(() -> read(v2(EXPORT_HEAD.replace("organization", "everything") + V2_CONTENTS)), "'scope': 'organization'");
+        assertInvalid(() -> read(v2(EXPORT_HEAD.replace("manifestVersion: 2", "manifestVersion: 3") + V2_CONTENTS)), "manifestVersion 2");
+        assertInvalid(() -> read(v2(EXPORT_HEAD + "common:\n  id: export-acme-common\n  minVersion: 1.0.0\n" + V2_CONTENTS)), "no 'common' block");
+    }
+
+    @Test
+    void aScopeBelongsToAnExportOnly() {
+        assertInvalid(() -> read(v2(V2_HEAD + "id: inventory\nscope: organization\n" + V2_CONTENTS)), "'scope' belongs to a manifest of kind 'export'");
+    }
+
+    @Test
+    void anUnknownKindStillNamesWhatIsAccepted() {
+        assertInvalid(() -> read(v2(V2_HEAD + "id: inventory\nkind: theme\n" + V2_CONTENTS)), "'starter', 'common' or 'export'");
+    }
+
     @Test
     void readsACommonBundle() {
         StarterBundle bundle = read(v2(V2_HEAD + "kind: common\nid: inventory-common\n" + V2_CONTENTS + "migrations: []\n"));

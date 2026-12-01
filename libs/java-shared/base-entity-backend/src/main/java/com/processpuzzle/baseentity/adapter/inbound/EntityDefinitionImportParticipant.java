@@ -51,6 +51,12 @@ public class EntityDefinitionImportParticipant implements DefinitionImportPartic
         return true;
     }
 
+    /** Every code the organization holds, a draft-only one too; a shared type of a common is not the organization's own. */
+    @Override
+    public Set<String> allKeys(String orgKey) {
+        return findByCodes.allCodes(orgKey);
+    }
+
     /** The released definitions as {@code entities/<code>.yaml}; see {@link EntityDefinitionExporter}. */
     @Override
     public ExportResult export(String orgKey, Set<String> keys) {

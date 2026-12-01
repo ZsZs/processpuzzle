@@ -55,6 +55,16 @@ public class ModuleDefinitionExporter {
         return new ExportResult(files, notReleased);
     }
 
+    /** The key of every module the organization holds, whichever revision, so a never-released module is named too. */
+    @Transactional(readOnly = true)
+    public Set<String> allKeys(String orgKey) {
+        Set<String> keys = new java.util.TreeSet<>();
+        for (Channel channel : Channel.values()) {
+            repository.findByOrgKeyAndChannel(orgKey, channel).forEach(module -> keys.add(module.getKey()));
+        }
+        return keys;
+    }
+
     private ModuleDefinitionInput entry(ModuleDefinition module) {
         com.processpuzzle.app.model.ModuleDefinition model = mapper.toModel(module);
         ModuleDefinitionInput entry = new ModuleDefinitionInput(model.getKey(), model.getName());

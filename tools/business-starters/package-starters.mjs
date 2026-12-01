@@ -39,7 +39,7 @@ const COMMON_SUFFIX = '-common';
 // What a manifestVersion 2 manifest may say at its top level; BundleReader refuses anything else the same way.
 const V2_FIELDS = [
   'manifestVersion', 'kind', 'id', 'name', 'version', 'description', 'category', 'tags', 'author', 'license', 'icon',
-  'definitionSchemaVersion', 'platform', 'locales', 'common', 'contents', 'migration', 'migrations', 'integrity',
+  'definitionSchemaVersion', 'platform', 'locales', 'scope', 'common', 'contents', 'migration', 'migrations', 'integrity',
 ];
 // Version 3 adds the domain-starter fields; BundleReader accepts the same.
 const V3_FIELDS = [...V2_FIELDS, 'keyPrefix', 'mounts'];
@@ -144,6 +144,13 @@ function checkCommons(manifest, folder, where) {
   checkFieldsNeedVersion(manifest, version, where);
   if (version < 2) return;
   checkKnownFields(manifest, version >= 3 ? V3_FIELDS : V2_FIELDS, where);
+  // An export is what a designer downloads (design §12): a backup or the raw material of a starter, never a starter.
+  if (manifest.kind === 'export') {
+    throw new StarterError(`${where}: an export of an organization is not a starter and is never published`);
+  }
+  if (manifest.scope !== undefined) {
+    throw new StarterError(`${where}: 'scope' belongs to a manifest of kind 'export', which is not published`);
+  }
   if (manifest.kind !== undefined && !['starter', 'common'].includes(manifest.kind)) {
     throw new StarterError(`${where}: unknown kind '${manifest.kind}'`);
   }
