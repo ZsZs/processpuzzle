@@ -44,4 +44,13 @@ class StarterApiExceptionHandlerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(response.getBody()).isEqualTo(new ErrorResponse("starter.registry-unavailable", "Registry offline"));
     }
+
+    @Test
+    void returnsUnprocessableForARefusedExportWithItsStableCode() {
+        var response = handler.handleExportRefused(
+                new com.processpuzzle.starter.usecase.ExportRefusedException("export.bad-scope", "Not a scope"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(response.getBody()).isEqualTo(new ErrorResponse("export.bad-scope", "Not a scope"));
+    }
 }

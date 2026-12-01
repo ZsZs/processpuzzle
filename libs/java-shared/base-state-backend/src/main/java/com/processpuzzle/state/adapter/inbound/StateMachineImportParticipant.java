@@ -137,6 +137,16 @@ public class StateMachineImportParticipant implements DefinitionImportParticipan
         return true;
     }
 
+    /** Every entity name the organization holds a machine for, in either revision, so a never-released one is named too. */
+    @Override
+    public Set<String> allKeys(String orgKey) {
+        Set<String> keys = new java.util.TreeSet<>();
+        for (Channel channel : Channel.values()) {
+            exportDefinitions.entries(orgKey, channel).forEach(entry -> keys.add(entry.entityName()));
+        }
+        return keys;
+    }
+
     /**
      * One file per released machine, {@code states/<entity name>.yaml}. The machine's diagram layout is not part of the
      * seed format, so it stays behind.

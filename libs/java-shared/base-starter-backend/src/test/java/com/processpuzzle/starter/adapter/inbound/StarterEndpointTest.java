@@ -39,7 +39,8 @@ class StarterEndpointTest {
     private final StarterMapper mapper = new StarterMapper();
     private final com.processpuzzle.starter.usecase.UpgradeStarter upgrader = mock(com.processpuzzle.starter.usecase.UpgradeStarter.class);
     private final com.processpuzzle.starter.usecase.UninstallStarter uninstaller = mock(com.processpuzzle.starter.usecase.UninstallStarter.class);
-    private final StarterEndpoint endpoint = new StarterEndpoint(catalog, installer, importer, installed, upgrader, uninstaller, mapper, request);
+    private final com.processpuzzle.starter.usecase.ExportBundle exporter = mock(com.processpuzzle.starter.usecase.ExportBundle.class);
+    private final StarterEndpoint endpoint = new StarterEndpoint(catalog, installer, importer, installed, upgrader, uninstaller, exporter, mapper, request);
 
     @Test
     void listsAndFindsCatalogStarters() {
@@ -197,5 +198,45 @@ class StarterEndpointTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody().getDryRun()).isEqualTo(Boolean.TRUE.equals(dryRun));
         assertThat(response.getBody().getItems()).singleElement().satisfies(item -> assertThat(item.getKey()).isEqualTo("inv-item"));
+    }
+
+    private static com.processpuzzle.starter.usecase.ExportBundle.Result exportResult() {
+        com.processpuzzle.starter.usecase.ExportReport report = new com.processpuzzle.starter.usecase.ExportReport(
+                "starter:inv", "inv", "0.1.4",
+                List.of(new com.processpuzzle.starter.usecase.ExportReport.FileEntry("entities/inv-item.yaml", "entity")),
+                List.of(new com.processpuzzle.starter.usecase.ExportReport.LeftOut("rule", "inv-new")),
+                List.of("icon.svg"), List.of("heads up"));
+        return new com.processpuzzle.starter.usecase.ExportBundle.Result(new byte[] {1, 2, 3}, "inv-0.1.4.zip", report);
+    }
+
+    @Test
+    void theExportReportIsTheUseCasesReportInTheApiShape() {
+        when(exporter.execute("acme", "starter:inv", "0.1.4")).thenReturn(exportResult());
+
+        var response = endpoint.getExportReport("acme", "starter:inv", "0.1.4");
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().getScope()).isEqualTo("starter:inv");
+        assertThat(response.getBody().getVersion()).isEqualTo("0.1.4");
+        assertThat(response.getBody().getFiles()).singleElement().satisfies(file -> {
+            assertThat(file.getPath()).isEqualTo("entities/inv-item.yaml");
+            assertThat(file.getKind()).isEqualTo("entity");
+        });
+        assertThat(response.getBody().getNotReleased()).singleElement().satisfies(left -> assertThat(left.getKey()).isEqualTo("inv-new"));
+        assertThat(response.getBody().getCarried()).containsExactly("icon.svg");
+        assertThat(response.getBody().getWarnings()).containsExactly("heads up");
+    }
+
+    @Test
+    void theExportIsAZipDownloadNamedAfterTheStarterAndVersion() throws IOException {
+        when(exporter.execute("acme", "starter:inv", null)).thenReturn(exportResult());
+
+        var response = endpoint.exportDefinitions("acme", "starter:inv", null);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getHeaders().getContentType()).hasToString("application/zip");
+        assertThat(response.getHeaders().getContentDisposition().getFilename()).isEqualTo("inv-0.1.4.zip");
+        assertThat(response.getHeaders().getContentDisposition().isAttachment()).isTrue();
+        assertThat(response.getBody().getInputStream().readAllBytes()).containsExactly(1, 2, 3);
     }
 }

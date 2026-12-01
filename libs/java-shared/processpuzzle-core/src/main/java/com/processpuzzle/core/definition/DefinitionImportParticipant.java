@@ -108,4 +108,14 @@ public interface DefinitionImportParticipant {
     default ExportResult export(String orgKey, Set<String> keys) {
         throw new UnsupportedOperationException(kind() + " cannot be exported");
     }
+
+    /**
+     * The keys of every definition of this kind the organization holds, in the form {@link #fingerprints} and
+     * {@link #export} know them, whichever revision holds them: a definition that exists only as a draft is listed
+     * too, so that an export can say it was left out because it was never released. What the organization reads from a
+     * common is not its own and is not listed. Read only. Implemented by every participant that {@link #supportsExport}.
+     */
+    default Set<String> allKeys(String orgKey) {
+        throw new UnsupportedOperationException(kind() + " cannot list its keys");
+    }
 }

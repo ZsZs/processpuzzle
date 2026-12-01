@@ -376,8 +376,8 @@ Phases 1–3 make domain starters usable; 4–7 follow independently.
 
 ## 12. Export and import (decision 12, 2026-11-30)
 
-Status 2026-12-01: phase 1 (the export of each kind) is built, the rest is design. Where this section and §7 or 11b
-disagree, this section wins once it is built.
+Status 2026-12-01: phases 1 (the export of each kind) and 2 (the bundle export) are built, the rest is design. Where
+this section and §7 or 11b disagree, this section wins once it is built.
 
 ### 12.1 Why
 
@@ -441,6 +441,42 @@ Two scopes:
 - **Round trip.** Importing an export into an empty organization and exporting again gives the same bytes. A
   `starter:` export of a fresh install of version *n* gives back version *n*'s files, apart from formatting a
   hand-written file did differently.
+
+#### 12.3.1 How the bundle is put together (phase 2)
+
+`ExportBundle` asks every participant, in import order, for the files of the keys the scope selects, then writes the
+manifest and the zip. The zip is deterministic (`BundleWriter`: manifest first, files in path order, one fixed time), so
+the same definitions give the same bytes.
+
+- **Which keys.** `organization`: every key the participants list (`allKeys`, any revision, so a definition that exists
+  only as a draft can be named). `starter:<id>`: the keys of the starter's provenance and the keys under its
+  `keyPrefix`, limited to what the organization still holds, so a deleted definition is not reported as "never
+  released". A domain starter carries no application, so the `app` kind is left out of this scope.
+- **Translations and assets follow their owner.** One is exported only when the module or app that owns it was
+  exported, because the importer refuses an owner the bundle does not define.
+- **A starter's manifest starts from the installed version's**, fetched from the registry and checked against its
+  sha256 like an install does. Everything a person wrote there carries over (description, category, tags, locales,
+  author, license, `mounts`, `common`, the icon); the export recomputes the version (the one asked for, by default the
+  installed one with its patch number raised), the file lists, and drops `integrity`. Mounts and launcher texts come
+  from the manifest, not from what the customer's application holds. If the installed version is no longer in the
+  catalog (yanked, or the registry is empty after a reset) the export is refused (404, 503); nothing is guessed.
+- **What is carried.** A group of the installed manifest that no participant here can export, and the files that are
+  not definitions (the icon, the earlier `migrations/` files), are copied from the installed bundle unchanged, so an
+  export never silently drops them. Seed records are carried until the records export exists (phase 6), and the
+  migration for the new version is added by phase 4. A group whose participant *can* export is the export's even when
+  nothing is left in it: copying the installed files would bring back what the designers deleted. The report names
+  every carried file.
+- **An organization's manifest** is `manifestVersion: 2`, `kind: export`, `scope: organization`, id `export-<org>`,
+  version `0.0.0` (no date, so it stays deterministic). `BundleReader` accepts it; an install refuses it, and the
+  packager refuses to publish it. The groups of a manifest are listed alphabetically; the importer orders them by kind,
+  so only the order of the files inside a group matters (an entity after its component parents, a rule after the rule
+  it extends).
+- **Checked like an import.** The finished zip is read back through `BundleReader` and `KeyPrefixRules`; an export that
+  would not import (a key outside the prefix, a file over a limit) is refused with the reason, not handed out.
+- **Refusals** (422 with a code, 404, 503): a scope that does not exist, a starter that was installed the replacing way
+  (it carries an application; export the organization), a version that has to be named because the installed one has
+  no obvious successor, an export that would not import, a starter that is not installed (404), a registry that cannot
+  be read (503). Only an organization administrator may export.
 
 ### 12.4 The authoring loop
 
@@ -521,13 +557,17 @@ Moving from seeding to importing:
 
 In `base-starter-backend`, which already has the reader, the participants and the provenance:
 
-- `GET /organizations/{orgKey}/export?scope=organization|starter:{id}&version=` returns `application/zip` and a report
-  of what was left out.
+- **Built (phase 2).** `GET /organizations/{orgKey}/export?scope=organization|starter:{id}&version=` returns
+  `application/zip`, and `GET /organizations/{orgKey}/export/report?...` the report of what the file would hold and
+  leave out (files in manifest order, the definitions never released, the carried files, warnings). They are two
+  requests because the report can be long and does not fit in a response header; both build the same export. The
+  designer shows the report first and downloads on confirmation.
 - `POST /organizations/{orgKey}/import?dryRun=&discardDrafts=` (multipart zip) returns the import report.
 - `GET /organizations/{orgKey}/records/export?entities=` and
   `POST /organizations/{orgKey}/records/import?mode=add|upsert&dryRun=`.
-- SPI: each `DefinitionImportParticipant` gains `export(orgKey, keys)`, which returns its files in canonical form.
-  App, state machine and workflow exports exist already and move behind it.
+- SPI: each `DefinitionImportParticipant` gains `export(orgKey, keys)`, which returns its files in canonical form, and
+  `allKeys(orgKey)`, which lists the keys it holds in any revision (built). App, state machine and workflow exports
+  exist already and move behind it.
 
 Designer: export and import on the installed-starters screen and for the whole organization. The import shows the dry
 run report first and imports on confirmation. Org admins only.
@@ -574,7 +614,7 @@ attributes or external references), since an SVG can carry script into the runni
 | Phase | Where | Content |
 |---|---|---|
 | 1. Export SPI | every feature with an import participant | **Done.** `export(orgKey, keys)` on `DefinitionImportParticipant` for the nine kinds, released revision, canonical form (`CanonicalYaml`, `ExportedFile`, `ExportResult`); a round-trip test per kind. State machine diagram layouts are not exported (not part of the seed format). Assets are exported byte for byte, unsanitized: sanitizing is the importer's job (§12.9), not yet built. |
-| 2. Bundle export | `base-starter-backend` | the two scopes, manifest, commons left out, zip, endpoint |
+| 2. Bundle export | `base-starter-backend` | **Done.** `ExportBundle` (§12.3.1): the two scopes, a starter's manifest from the installed one, carried files, a deterministic zip checked by `BundleReader`, the report; `GET .../export` and `GET .../export/report`; `allKeys` on the participants; `kind: export` in `BundleReader` (refused by install and packager); entities exported parents first. Commons need nothing: their definitions live in the common's own organization, so they are not in a tenant's export. |
 | 3. Import into the draft | `base-starter-backend`, SPI | §12.5, dry-run report; install and upgrade keep instead of refusing (decision 5) |
 | 4. Migrations from history | `base-release-backend`, `base-starter-backend` | §12.6 |
 | 5. Designer | frontends | export and import screens, the report |

@@ -129,6 +129,27 @@ class CalculationExportRoundTripTest {
     }
 
     @Test
+    void allKeysListsEveryCalculationOnceWhateverItsRevisions() {
+        importAndRelease(Calculations.source("order-total"));
+        importAndRelease(Calculations.source("sail-series-ranking"));
+        rows.remove(key(SOURCE, "sail-series-ranking", Channel.DRAFT));
+        participant.apply(SOURCE, "calculations/x.yaml", renamed("another").getBytes(StandardCharsets.UTF_8));
+        participant.apply(TARGET, "calculations/x.yaml", renamed("other-orgs").getBytes(StandardCharsets.UTF_8));
+
+        assertThat(rows).containsKeys(key(SOURCE, "sail-series-ranking", Channel.RELEASED), key(SOURCE, "order-total", Channel.DRAFT));
+        assertThat(participant.allKeys(SOURCE)).containsExactly("another", "order-total", "sail-series-ranking");
+        assertThat(participant.allKeys(TARGET)).containsExactly("other-orgs");
+        assertThat(participant.allKeys("nobody")).isEmpty();
+    }
+
+    @Test
+    void allKeysIncludesWhatTheFingerprintsKnow() {
+        importAndRelease(Calculations.source("order-total"));
+
+        assertThat(participant.allKeys(SOURCE)).containsAll(participant.fingerprints(SOURCE, Set.of("order-total")).keySet());
+    }
+
+    @Test
     void announcesThatItExports() {
         assertThat(participant.supportsExport()).isTrue();
     }
@@ -137,6 +158,11 @@ class CalculationExportRoundTripTest {
         ParticipantResult result = participant.apply(SOURCE, "calculations/x.yaml", source.getBytes(StandardCharsets.UTF_8));
         assertThat(result.isRejected()).as(result.errors().toString()).isFalse();
         releaser.release(SOURCE);
+    }
+
+    /** The order total under another id: the module's fixtures hold two calculations only. */
+    private static String renamed(String id) {
+        return Calculations.source("order-total").replace("calculation: order-total", "calculation: " + id);
     }
 
     private static String key(String orgKey, String id, Channel channel) {

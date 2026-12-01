@@ -171,6 +171,29 @@ class StateMachineExportRoundTripTest {
     }
 
     @Test
+    void allKeysListsEveryMachineOnceWhateverItsRevisions() {
+        saveAndRelease(machine("released-and-draft", "NEW", "SHIPPED"));
+        saveAndRelease(machine("released-only", "NEW", "SHIPPED"));
+        transaction.executeWithoutResult(status -> repository.delete(
+                repository.findByOrgKeyAndEntityNameAndChannel(SOURCE, "released-only", Channel.DRAFT).orElseThrow()));
+        transaction.executeWithoutResult(status -> repository.save(machine("draft-only", "OPEN", "PAID")));
+        transaction.executeWithoutResult(status -> repository.save(
+                StateMachineDefinition.builder().orgKey(TARGET).entityName("other-orgs").name("Other").stateAttributeKey("status")
+                        .initialStateKey("A").states(List.of(state("A"))).transitions(List.of()).build()));
+
+        assertThat(participant.allKeys(SOURCE)).containsExactly("draft-only", "released-and-draft", "released-only");
+        assertThat(participant.allKeys(TARGET)).containsExactly("other-orgs");
+        assertThat(participant.allKeys("nobody")).isEmpty();
+    }
+
+    @Test
+    void allKeysIncludesWhatTheFingerprintsKnow() {
+        saveAndRelease(machine("order", "NEW", "SHIPPED"));
+
+        assertThat(participant.allKeys(SOURCE)).containsAll(participant.fingerprints(SOURCE, Set.of("order")).keySet());
+    }
+
+    @Test
     void announcesThatItExports() {
         assertThat(participant.supportsExport()).isTrue();
     }

@@ -60,6 +60,20 @@ public class StarterMapper {
                 .domainStarter(view.domainStarter());
     }
 
+    public com.processpuzzle.starter.model.ExportReport toModel(com.processpuzzle.starter.usecase.ExportReport report) {
+        com.processpuzzle.starter.model.ExportReport model = new com.processpuzzle.starter.model.ExportReport()
+                .scope(report.scope())
+                .id(report.id())
+                .version(report.version())
+                .carried(report.carried())
+                .warnings(report.warnings());
+        report.files().forEach(file -> model.addFilesItem(
+                new com.processpuzzle.starter.model.ExportFile().path(file.path()).kind(file.kind())));
+        report.notReleased().forEach(left -> model.addNotReleasedItem(
+                new com.processpuzzle.starter.model.ExportLeftOut().kind(DefinitionKind.fromValue(left.kind())).key(left.key())));
+        return model;
+    }
+
     public com.processpuzzle.starter.model.UpgradeReport toModel(com.processpuzzle.starter.usecase.UpgradeReport report) {
         com.processpuzzle.starter.model.UpgradeReport model = new com.processpuzzle.starter.model.UpgradeReport()
                 .dryRun(report.dryRun())

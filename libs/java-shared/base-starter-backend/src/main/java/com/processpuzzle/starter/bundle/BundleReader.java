@@ -41,7 +41,7 @@ public class BundleReader {
 
     /** What a {@code manifestVersion: 2} manifest may say at its top level; anything else is a misspelling. */
     private static final Set<String> V2_FIELDS = Set.of("manifestVersion", "kind", "id", "name", "version", "description",
-            "category", "tags", "author", "license", "icon", "definitionSchemaVersion", "platform", "locales", "common",
+            "category", "tags", "author", "license", "icon", "definitionSchemaVersion", "platform", "locales", "scope", "common",
             "contents", "migration", "migrations", "integrity");
     /** Version 3 adds the domain-starter fields (business-starters design, decision 11). */
     private static final Set<String> V3_FIELDS = union(V2_FIELDS, Set.of("keyPrefix", "mounts"));
@@ -223,13 +223,35 @@ public class BundleReader {
             }
             return;
         }
-        if (manifest.kind() != null && !"starter".equals(manifest.kind()) && !manifest.isCommon()) {
-            throw BundleRejectedException.invalid(MANIFEST, "Unknown kind '" + manifest.kind() + "'; use 'starter' or 'common'.");
+        if (manifest.kind() != null && !"starter".equals(manifest.kind()) && !manifest.isCommon() && !manifest.isExport()) {
+            throw BundleRejectedException.invalid(MANIFEST,
+                    "Unknown kind '" + manifest.kind() + "'; use 'starter', 'common' or 'export'.");
         }
-        if (manifest.isCommon()) {
+        if (manifest.scope() != null && !manifest.isExport()) {
+            throw BundleRejectedException.invalid(MANIFEST, "'scope' belongs to a manifest of kind 'export'.");
+        }
+        if (manifest.isExport()) {
+            validateExport(manifest);
+        } else if (manifest.isCommon()) {
             validateCommon(manifest);
         } else if (manifest.common() != null) {
             validateTenantCommon(manifest);
+        }
+    }
+
+    /**
+     * An export of a whole organization: version 2 (it carries applications, which a domain starter does not), the
+     * scope it says, and nothing that makes it a starter.
+     */
+    private void validateExport(StarterManifest manifest) {
+        if (manifest.effectiveVersion() != 2) {
+            throw BundleRejectedException.invalid(MANIFEST, "An export has manifestVersion 2.");
+        }
+        if (!StarterManifest.SCOPE_ORGANIZATION.equals(manifest.scope())) {
+            throw BundleRejectedException.invalid(MANIFEST, "An export names its 'scope': 'organization'.");
+        }
+        if (manifest.common() != null) {
+            throw BundleRejectedException.invalid(MANIFEST, "An export has no 'common' block.");
         }
     }
 

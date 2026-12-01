@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -65,6 +66,22 @@ public class TranslationExporter {
             }
         });
         return new ExportResult(files, notReleased);
+    }
+
+    /**
+     * The key of every translation the organization holds, in the form the participant fingerprints them by
+     * ({@code modules/<key>/<locale>}, {@code apps/<id>/<locale>}), whichever revision, so a never-released one is named too.
+     */
+    @Transactional(readOnly = true)
+    public Set<String> allKeys(String orgKey) {
+        Set<String> keys = new TreeSet<>();
+        for (Channel channel : Channel.values()) {
+            moduleTranslations.findByOrgKeyAndChannel(orgKey, channel)
+                    .forEach(translation -> keys.add(key(BundleOwnedPath.MODULES, translation.getModuleKey(), translation.getLocale())));
+            appTranslations.findByOrgKeyAndChannel(orgKey, channel)
+                    .forEach(translation -> keys.add(key(BundleOwnedPath.APPS, translation.getAppId(), translation.getLocale())));
+        }
+        return keys;
     }
 
     private static byte[] json(Map<String, String> messages) {

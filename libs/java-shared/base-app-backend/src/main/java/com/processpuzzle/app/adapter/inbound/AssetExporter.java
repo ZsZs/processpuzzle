@@ -69,6 +69,22 @@ public class AssetExporter {
         return new ExportResult(files, notReleased);
     }
 
+    /**
+     * The key of every asset the organization holds ({@code modules/<key>/<path>}, {@code apps/<id>/<path>}), whichever
+     * revision. Only the rows are read — the hash and the path — never the files in the object store.
+     */
+    @Transactional(readOnly = true)
+    public Set<String> allKeys(String orgKey) {
+        Set<String> keys = new java.util.TreeSet<>();
+        for (Channel channel : Channel.values()) {
+            moduleAssets.findByOrgKeyAndChannel(orgKey, channel)
+                    .forEach(asset -> keys.add(BundleOwnedPath.MODULES + "/" + asset.getModuleKey() + "/" + asset.getPath()));
+            appAssets.findByOrgKeyAndChannel(orgKey, channel)
+                    .forEach(asset -> keys.add(BundleOwnedPath.APPS + "/" + asset.getAppId() + "/" + asset.getPath()));
+        }
+        return keys;
+    }
+
     private ModuleAssetStore objects() {
         ModuleAssetStore objects = store.getIfAvailable();
         if (objects == null) {

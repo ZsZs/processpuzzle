@@ -31,7 +31,7 @@ info:
 
     The organization-scoped paths are scoped by {orgKey} exactly as the other feature APIs; see
     shared-api.yaml OrgKeyParam.
-  version: 0.2.0
+  version: 0.3.0
 
 servers:
   - url: 'http://localhost:8080/api/v1'
@@ -174,6 +174,74 @@ paths:
               schema:
                 $ref: "#/components/schemas/ImportReport"
 
+  /organizations/{orgKey}/export/report:
+    parameters:
+      - $ref: "#/components/parameters/OrgKeyParam"
+    get:
+      operationId: getExportReport
+      summary: What an export of the organization would hold and leave out
+      description: >-
+        The report of the export {scope} would give, without the file: the files in the order the importer reads
+        them, the definitions left out because they were never released, the files carried unchanged from the
+        installed bundle, and warnings. The export is built to make the report, and is checked the way an import
+        checks a bundle, so a report that comes back is of an export that would import. Requires administration
+        rights on the organization.
+      tags: [ Base Starter ]
+      parameters:
+        - $ref: "#/components/parameters/ExportScopeParam"
+        - $ref: "#/components/parameters/ExportVersionParam"
+      responses:
+        "200":
+          description: The report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportReport"
+        "403":
+          description: The authenticated principal may not administer this organization.
+        "404":
+          description: The scope names a starter the organization has not installed.
+        "422":
+          description: >-
+            The scope does not exist, the starter cannot be exported (it was installed as a replacement), the version
+            has to be named, or the export would not import; the body says why.
+        "503":
+          description: The registry that holds the installed version of the starter cannot be read.
+
+  /organizations/{orgKey}/export:
+    parameters:
+      - $ref: "#/components/parameters/OrgKeyParam"
+    get:
+      operationId: exportDefinitions
+      summary: Export the organization's definitions as a bundle zip
+      description: >-
+        The definitions as they were released, in the layout of a starter (manifest.yaml and the files it lists), for
+        unzipping over a starter's directory or keeping as a backup. Scope `starter:{id}` exports one installed domain
+        starter, with a manifest that starts from the installed version's; scope `organization` exports every
+        definition, applications included, as a manifest of kind `export`, which the packager refuses to publish. The
+        same definitions always give the same bytes. Requires administration rights on the organization. See
+        getExportReport for what the file holds and what it leaves out.
+      tags: [ Base Starter ]
+      parameters:
+        - $ref: "#/components/parameters/ExportScopeParam"
+        - $ref: "#/components/parameters/ExportVersionParam"
+      responses:
+        "200":
+          description: The bundle; Content-Disposition names it
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        "403":
+          description: The authenticated principal may not administer this organization.
+        "404":
+          description: The scope names a starter the organization has not installed.
+        "422":
+          description: As for getExportReport.
+        "503":
+          description: The registry that holds the installed version of the starter cannot be read.
+
   /organizations/{orgKey}/starters:
     parameters:
       - $ref: "#/components/parameters/OrgKeyParam"
@@ -293,6 +361,25 @@ components:
         type: string
         pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
 
+    ExportScopeParam:
+      name: scope
+      in: query
+      required: true
+      description: '`organization`, or `starter:{starter id}` for one installed domain starter.'
+      schema:
+        type: string
+        pattern: '^(organization|starter:[a-z0-9]+(-[a-z0-9]+)*)$'
+
+    ExportVersionParam:
+      name: version
+      in: query
+      required: false
+      description: >-
+        The version the manifest proposes, for a starter: by default the installed version with its patch number
+        raised. Ignored for an organization.
+      schema:
+        type: string
+
     OrgKeyParam:
       name: orgKey
       in: path
@@ -376,6 +463,59 @@ components:
           type: string
           description: Path of the offending file inside the bundle, when the problem is in one.
         message:
+          type: string
+
+    ExportReport:
+      type: object
+      required: [ scope, id, version, files, notReleased, carried, warnings ]
+      properties:
+        scope:
+          type: string
+        id:
+          type: string
+          description: The manifest's id.
+        version:
+          type: string
+          description: The manifest's version.
+        files:
+          type: array
+          description: Every file of the bundle except the manifest, in the order the manifest lists them.
+          items:
+            $ref: "#/components/schemas/ExportFile"
+        notReleased:
+          type: array
+          description: Definitions left out because the organization has no released revision of them.
+          items:
+            $ref: "#/components/schemas/ExportLeftOut"
+        carried:
+          type: array
+          description: >-
+            Files copied unchanged from the installed bundle, because nothing in the organization can rewrite them
+            yet - seed records, the icon, earlier migrations, a kind this deployment cannot export.
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            type: string
+
+    ExportFile:
+      type: object
+      required: [ path, kind ]
+      properties:
+        path:
+          type: string
+        kind:
+          type: string
+          description: The definition kind, or `carried` for a file copied from the installed bundle.
+
+    ExportLeftOut:
+      type: object
+      required: [ kind, key ]
+      properties:
+        kind:
+          $ref: "#/components/schemas/DefinitionKind"
+        key:
           type: string
 
     InstalledStarter:

@@ -21,6 +21,7 @@ import java.util.Map;
  *                     is decided together with upgrades, so it is carried but never run
  * @param kind         {@code manifestVersion: 2} only: {@code starter} (the default) or {@code common}, a bundle
  *                     installed once into the organization named by its id and never into a subscriber
+ * @param scope        {@code manifestVersion: 2}, {@code kind: export} only: what the export covers, {@code organization}
  * @param common       {@code manifestVersion: 2} only: the common a tenant bundle was written against
  * @param migrations   {@code manifestVersion: 2} only: migration files per upgrade step; carried, not run yet
  * @param keyPrefix    {@code manifestVersion: 3} only: what every key the starter defines starts with, followed by a
@@ -33,6 +34,7 @@ import java.util.Map;
 public record StarterManifest(
         Integer manifestVersion,
         String kind,
+        String scope,
         String id,
         String name,
         String version,
@@ -50,6 +52,8 @@ public record StarterManifest(
         Integrity integrity) {
 
     public static final String KIND_COMMON = "common";
+    public static final String KIND_EXPORT = "export";
+    public static final String SCOPE_ORGANIZATION = "organization";
 
     public StarterManifest {
         contents = contents == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(contents));
@@ -65,6 +69,11 @@ public record StarterManifest(
     /** From version 3 a starter is a domain starter: no application, keys under {@link #keyPrefix}, mount hints. */
     public boolean isDomainStarter() {
         return effectiveVersion() >= 3;
+    }
+
+    /** An export of an organization's definitions, not a starter: it is never published and never installed from the catalog. */
+    public boolean isExport() {
+        return KIND_EXPORT.equals(kind);
     }
 
     public boolean isCommon() {

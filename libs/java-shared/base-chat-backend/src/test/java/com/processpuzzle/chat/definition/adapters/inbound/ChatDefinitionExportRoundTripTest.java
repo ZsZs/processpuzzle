@@ -121,6 +121,29 @@ class ChatDefinitionExportRoundTripTest {
     }
 
     @Test
+    void allKeysListsEveryChatOnceWhateverItsRevisions() {
+        saveAndRelease(definition("both", ChatLifecycle.ON_DEMAND, List.of()));
+        saveAndRelease(definition("released-only", ChatLifecycle.ON_DEMAND, List.of()));
+        rows.remove(key(SOURCE, "released-only", Channel.DRAFT));
+        rows.put(key(SOURCE, "draft-only", Channel.DRAFT), definition("draft-only", ChatLifecycle.ON_DEMAND, List.of()));
+        ChatDefinition foreign = definition("other-orgs", ChatLifecycle.ON_DEMAND, List.of());
+        foreign.setOrgKey(TARGET);
+        rows.put(key(TARGET, "other-orgs", Channel.DRAFT), foreign);
+
+        assertThat(rows).containsKey(key(SOURCE, "released-only", Channel.RELEASED));
+        assertThat(participant.allKeys(SOURCE)).containsExactly("both", "draft-only", "released-only");
+        assertThat(participant.allKeys(TARGET)).containsExactly("other-orgs");
+        assertThat(participant.allKeys("nobody")).isEmpty();
+    }
+
+    @Test
+    void allKeysIncludesWhatTheFingerprintsKnow() {
+        saveAndRelease(definition("order-discussion", ChatLifecycle.ON_DEMAND, List.of()));
+
+        assertThat(participant.allKeys(SOURCE)).containsAll(participant.fingerprints(SOURCE, Set.of("order-discussion")).keySet());
+    }
+
+    @Test
     void announcesThatItExports() {
         assertThat(participant.supportsExport()).isTrue();
     }

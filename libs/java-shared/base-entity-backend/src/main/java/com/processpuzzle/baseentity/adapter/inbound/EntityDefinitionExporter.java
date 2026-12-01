@@ -7,11 +7,15 @@ import com.processpuzzle.core.definition.CanonicalYaml;
 import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.core.definition.ExportResult;
 import com.processpuzzle.core.definition.ExportedFile;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import org.springframework.stereotype.Component;
 
 /**
@@ -42,13 +46,36 @@ public class EntityDefinitionExporter {
 
     /** The files of the released definitions among {@code codes}; the others are named, not written. */
     public ExportResult export(String orgKey, Set<String> codes) {
-        List<BaseEntityDefinition> released = findByCodes.find(orgKey, codes, Channel.RELEASED).stream()
-            .sorted(Comparator.comparing(BaseEntityDefinition::getCode))
-            .toList();
+        List<BaseEntityDefinition> released = parentsFirst(findByCodes.find(orgKey, codes, Channel.RELEASED));
         Set<String> notReleased = new LinkedHashSet<>(codes);
         released.forEach(definition -> notReleased.remove(definition.getCode()));
         List<ExportedFile> files = released.stream().map(this::file).toList();
         return new ExportResult(files, notReleased);
+    }
+
+    /**
+     * By code, except that a component comes after the definitions it may be nested under: the importer reads one file
+     * at a time and refuses a {@code componentParents} entry it has not seen yet. A parent that is not in the export
+     * (shared from a common, or never released) does not constrain the order.
+     */
+    private static List<BaseEntityDefinition> parentsFirst(List<BaseEntityDefinition> definitions) {
+        Map<String, BaseEntityDefinition> byCode = new TreeMap<>();
+        definitions.forEach(definition -> byCode.put(definition.getCode(), definition));
+        List<BaseEntityDefinition> ordered = new ArrayList<>();
+        Set<String> placed = new HashSet<>();
+        byCode.values().forEach(definition -> place(definition, byCode, placed, ordered));
+        return ordered;
+    }
+
+    private static void place(BaseEntityDefinition definition, Map<String, BaseEntityDefinition> byCode, Set<String> placed,
+                              List<BaseEntityDefinition> ordered) {
+        // Marked before its parents are visited, so a cycle ends instead of looping.
+        if (!placed.add(definition.getCode())) {
+            return;
+        }
+        definition.getComponentParents().stream().sorted().map(byCode::get).filter(Objects::nonNull)
+            .forEach(parent -> place(parent, byCode, placed, ordered));
+        ordered.add(definition);
     }
 
     private ExportedFile file(BaseEntityDefinition definition) {

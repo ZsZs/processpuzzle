@@ -33,6 +33,14 @@ public final class ContentGroups {
     private ContentGroups() {
     }
 
+    /** The group the files of {@code kind} are listed under, or empty for a kind no group carries. */
+    public static Optional<String> groupOf(String kind) {
+        return KIND_BY_GROUP.entrySet().stream()
+                .filter(entry -> entry.getValue().equals(kind))
+                .map(Map.Entry::getKey)
+                .findFirst();
+    }
+
     /** The kind of {@code group}, or empty for a group the platform does not know. */
     public static Optional<String> kindOf(String group) {
         return Optional.ofNullable(KIND_BY_GROUP.get(group));

@@ -160,4 +160,22 @@ class StarterMapperTest {
             throw new IllegalStateException(e);
         }
     }
+
+    @Test
+    void mapsAnExportReportWithItsKindsAndLeftOutKeys() {
+        var report = new com.processpuzzle.starter.usecase.ExportReport("organization", "export-acme", "0.0.0",
+                List.of(new com.processpuzzle.starter.usecase.ExportReport.FileEntry("apps/app.yaml", "app"),
+                        new com.processpuzzle.starter.usecase.ExportReport.FileEntry("seed/units.yaml", "carried")),
+                List.of(new com.processpuzzle.starter.usecase.ExportReport.LeftOut("module", "m-new")),
+                List.of("seed/units.yaml"), List.of("warning"));
+
+        var model = new StarterMapper().toModel(report);
+
+        assertThat(model.getScope()).isEqualTo("organization");
+        assertThat(model.getId()).isEqualTo("export-acme");
+        assertThat(model.getFiles()).extracting("path", "kind").containsExactly(tuple("apps/app.yaml", "app"), tuple("seed/units.yaml", "carried"));
+        assertThat(model.getNotReleased()).extracting("kind", "key").containsExactly(tuple(DefinitionKind.MODULE, "m-new"));
+        assertThat(model.getCarried()).containsExactly("seed/units.yaml");
+        assertThat(model.getWarnings()).containsExactly("warning");
+    }
 }

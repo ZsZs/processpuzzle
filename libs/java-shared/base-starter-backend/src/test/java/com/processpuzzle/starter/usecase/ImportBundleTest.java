@@ -189,6 +189,23 @@ class ImportBundleTest {
     }
 
     @Test
+    void anExportOfAnOrganizationIsNotAStarterAndIsRefusedWithNothingWritten() {
+        Map<String, String> files = new java.util.LinkedHashMap<>();
+        files.put("manifest.yaml", "manifestVersion: 2\nkind: export\nscope: organization\nid: export-acme\nname: Export\n"
+                + "version: 0.0.0\ndefinitionSchemaVersion: 1\ncontents:\n  entities:\n    - entities/item.yaml\n");
+        files.put("entities/item.yaml", "item\n");
+
+        assertThatThrownBy(() -> importBundle.execute("acme", zip(files), false, null))
+                .isInstanceOfSatisfying(ImportRejectedException.class, e -> {
+                    assertThat(e.getReason()).isEqualTo(ImportRejectedException.Reason.INVALID);
+                    assertThat(e.getReport().errors()).extracting(ImportReport.Error::message)
+                            .contains("This bundle is an export of an organization, not a starter, and cannot be installed.");
+                });
+        assertThat(provenanceRepository.count()).isZero();
+        assertThat(installedStarterRepository.count()).isZero();
+    }
+
+    @Test
     void rejectsAKindNoParticipantImports() {
         String manifest = TestBundles.MANIFEST + "  workflows:\n    - workflows/flow.yaml\n";
         Map<String, String> files = TestBundles.inventory();
