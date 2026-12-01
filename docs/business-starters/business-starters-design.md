@@ -648,6 +648,23 @@ Moving from seeding to importing:
 - **Schema.** The table and the two new nullable columns (`starter_id`, `starter_version` on pending records) come from JPA
   `ddl-auto`, like every table here. Production needs them in the migration tooling when that exists (see the Flyway note).
 
+#### 12.7.3 Built: records in a starter's export (phase 6c)
+
+- **What is written.** A `starter:<id>` export writes the records the starter tracks (its rows in `starter_record_provenance`,
+  §12.7.2), as they are stored now, as one records file, `seed/records.yaml`, in the manifest's `records` group. The file
+  replaces the installed bundle's records file: a designer's edit to a starter record reaches the file, and a record the
+  designers deleted is left out with a warning that names it. The report lists the file with kind `records`.
+- **How.** The starter asks the core port `RecordExportPort` (implemented by the entity feature) for its keys' records; the
+  entity feature finds each record by recomputing its natural key from the key and writes it in the records format, with
+  references by natural key, sorted by key. The starter never reads the entity format.
+- **Installs from before tracking.** A starter with no tracked records (installed before §12.7.2, and not upgraded since)
+  keeps its installed records unchanged. Limit: an install from before tracking that is upgraded afterwards has its new
+  records tracked but not its old ones; the old ones are dropped from the export and must be re-added, or the starter
+  reinstalled into a fresh workbench. The first STAGE run of the export shows whether this matters for the starters in use.
+- **Not covered.** A record a designer adds in the workbench that the starter did not bring is not tracked, so it is not
+  exported: the starter's reference data is only what the starter wrote. Deciding how a designer marks a new record as
+  starter reference data (rather than customer data) is open.
+
 ### 12.8 API and screens (sketch)
 
 In `base-starter-backend`, which already has the reader, the participants and the provenance:
@@ -753,5 +770,6 @@ attributes or external references), since an SVG can carry script into the runni
 | 5. Designer | `base-starter-frontend` | **Done.** `pp-definition-exchange` on the starters screen (§12.8.1): export report then download for the organization or an installed domain starter, import file with discard choice, dry-run report then import; `StarterService.exportReport/downloadExport/importDefinitions`. Admin rights are checked by the server. |
 | 6a. Records export and import | `base-entity-backend`, `api-contracts` | **Done** (§12.7.1): `GET .../records/export` (+ `/report`) and `POST .../records/import?mode=add|upsert&dryRun=`; `LoadRecordsUseCase` gains UPSERT; references by natural key. |
 | 6b. Starter records | `processpuzzle-core`, `base-entity-backend`, `base-release-backend`, `base-starter-backend` | **Done** (§12.7.2): record fingerprints per starter, refresh-or-keep on install and upgrade, never deleted. Records in a starter *export* are not done (6c). |
+| 6c. Records in a starter export | `base-starter-backend`, `base-entity-backend`, `processpuzzle-core` | **Done** (§12.7.3): a starter export writes the records it tracks, as stored now; installs from before tracking keep their records (limit noted). Designer-added reference records remain open. |
 | 7a. Export channel | `processpuzzle-core` and the feature libraries | **Done** (§12.10, 4a): `export(orgKey, keys, Channel)`; the draft channel is what the gate reads after an install. |
 | 7b. Export check and loop | `base-starter-backend`, `processpuzzle-biz` | **Done** (§12.10, 4b): the dry run answers `checkExport`; the gate fails on a difference when `STARTER_EXPORT_CHECK` is true (off until STAGE has run it). The loop is `docs/starter-authoring-loop.md` in biz. Still open: the STAGE workbench organizations. |
