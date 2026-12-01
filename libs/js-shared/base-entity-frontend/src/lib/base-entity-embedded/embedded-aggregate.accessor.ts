@@ -86,7 +86,15 @@ export class EmbeddedAggregateAccessor {
     levels.forEach((level, index) => {
       if (level.entityName === entityName) levelIndex = index;
     });
-    if (levelIndex >= 0) return levels.slice(0, levelIndex + 1);
+    if (levelIndex >= 0) {
+      // A self-nesting type whose own form is the deepest open screen: that form lists its *children*, so the
+      // level is appended rather than truncated, which would list the item's siblings instead.
+      const isOpenOwnForm = levelIndex === levels.length - 1 && levels[levelIndex].entityId !== undefined;
+      if (isOpenOwnForm && this.descriptorRegistry.getDescriptor(entityName)?.embeddedAttrFor(entityName)) {
+        return [...levels, { entityName, entityId: undefined }];
+      }
+      return levels.slice(0, levelIndex + 1);
+    }
 
     return [...levels, { entityName, entityId: undefined }];
   }
