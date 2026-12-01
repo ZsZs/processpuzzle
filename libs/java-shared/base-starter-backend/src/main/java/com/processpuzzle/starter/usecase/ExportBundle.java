@@ -4,11 +4,14 @@ import com.processpuzzle.core.definition.DefinitionImportParticipant;
 import com.processpuzzle.core.definition.DefinitionKinds;
 import com.processpuzzle.core.definition.ExportResult;
 import com.processpuzzle.core.definition.ExportedFile;
+import com.processpuzzle.core.definition.MigrationStep;
+import com.processpuzzle.core.definition.ReleasedMigrationSteps;
 import com.processpuzzle.core.tenancy.OrganizationGuard;
 import com.processpuzzle.starter.bundle.BundleReader;
 import com.processpuzzle.starter.bundle.BundleRejectedException;
 import com.processpuzzle.starter.bundle.BundleWriter;
 import com.processpuzzle.starter.bundle.ContentGroups;
+import com.processpuzzle.starter.bundle.MigrationFile;
 import com.processpuzzle.starter.bundle.StarterBundle;
 import com.processpuzzle.starter.bundle.StarterManifest;
 import com.processpuzzle.starter.domain.DefinitionProvenance;
@@ -25,11 +28,14 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.function.Supplier;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -64,11 +70,23 @@ public class ExportBundle {
     private final BundleReader reader;
     private final KeyPrefixRules keyPrefixRules;
     private final TransactionTemplate readOnly;
+    private final ObjectProvider<ReleasedMigrationSteps> history;
 
+    /** For a caller whose host keeps no release history, such as a test. */
     public ExportBundle(OrganizationGuard guard, InstalledStarterRepository installedRepository,
                         DefinitionProvenanceRepository provenanceRepository, ImportParticipants participants,
                         InstallStarter installer, BundleReader reader, KeyPrefixRules keyPrefixRules,
                         PlatformTransactionManager transactionManager) {
+        this(guard, installedRepository, provenanceRepository, participants, installer, reader, keyPrefixRules,
+                transactionManager, null);
+    }
+
+    @Autowired
+    public ExportBundle(OrganizationGuard guard, InstalledStarterRepository installedRepository,
+                        DefinitionProvenanceRepository provenanceRepository, ImportParticipants participants,
+                        InstallStarter installer, BundleReader reader, KeyPrefixRules keyPrefixRules,
+                        PlatformTransactionManager transactionManager, ObjectProvider<ReleasedMigrationSteps> history) {
+        this.history = history;
         this.guard = guard;
         this.installedRepository = installedRepository;
         this.provenanceRepository = provenanceRepository;
@@ -129,13 +147,69 @@ public class ExportBundle {
         contents.putAll(carried.contents());
         Map<String, byte[]> files = new LinkedHashMap<>(collected.files());
         files.putAll(carried.files());
-        byte[] manifest = ExportManifests.forStarter(manifestOf(installedZip), version, contents);
         List<String> warnings = new ArrayList<>();
+        List<String> migrations = null;
+        List<String> generated = List.of();
         if (notNewer(version, installed.getVersion())) {
             warnings.add("Version " + version + " is not newer than the installed " + installed.getVersion()
                     + "; a published version is immutable, so CI refuses changed content under it.");
+        } else {
+            Optional<MigrationFile> migration = inReadOnlyTransaction(() ->
+                    migration(orgKey, installed, original, version, provenanceKeys(orgKey, starterId), warnings));
+            if (migration.isPresent()) {
+                String path = MigrationFile.pathOf(installed.getVersion(), version);
+                files.put(path, migration.get().toYaml());
+                migrations = new ArrayList<>(original.manifest().migrations());
+                migrations.add(path);
+                generated = List.of(path);
+            }
         }
-        return finish(STARTER_SCOPE + starterId, starterId, version, manifest, files, collected, carried.paths(), warnings);
+        byte[] manifest = ExportManifests.forStarter(manifestOf(installedZip), version, contents, migrations);
+        return finish(STARTER_SCOPE + starterId, starterId, version, manifest, files, collected, carried.paths(), generated, warnings);
+    }
+
+    /**
+     * The migration from the installed version to {@code version}: the steps the workbench's releases ran since the
+     * install or last upgrade (§12.6), in release order, only those on this starter's definitions, and not those the
+     * migration into the installed version brought, which the organization ran already. A step a later release made
+     * pointless is kept: it does no harm, and the author may remove it. Empty when the host keeps no history or no step
+     * is left.
+     */
+    private Optional<MigrationFile> migration(String orgKey, InstalledStarter installed, StarterBundle original, String version,
+                                              Map<String, Set<String>> installedKeys, List<String> warnings) {
+        ReleasedMigrationSteps released = history == null ? null : history.getIfAvailable();
+        if (released == null) {
+            return Optional.empty();
+        }
+        String prefix = original.manifest().keyPrefix() + "-";
+        Set<String> alreadyRun = stepsInto(original, installed.getVersion());
+        List<MigrationStep> steps = released.appliedSince(orgKey, installed.getInstalledAt() == null ? java.time.Instant.EPOCH : installed.getInstalledAt()).stream()
+                .filter(step -> installedKeys.getOrDefault(step.kind(), Set.of()).contains(step.key()) || step.key().startsWith(prefix))
+                .filter(step -> !alreadyRun.contains(identity(step)))
+                .toList();
+        if (steps.isEmpty()) {
+            return Optional.empty();
+        }
+        warnings.add(steps.size() + " migration step(s) from the releases since " + installed.getVersion()
+                + " are written to the migration; review them before committing.");
+        return Optional.of(new MigrationFile(installed.getVersion(), version, steps));
+    }
+
+    /** The steps of the migration file into {@code version}, which the organization ran when it upgraded to it. */
+    private static Set<String> stepsInto(StarterBundle original, String version) {
+        Set<String> identities = new LinkedHashSet<>();
+        for (String path : original.manifest().migrations()) {
+            Optional<String[]> versions = MigrationFile.versionsOf(path);
+            if (versions.isPresent() && versions.get()[1].equals(version) && original.file(path) != null) {
+                MigrationFile.read(path, original.file(path)).steps().forEach(step -> identities.add(identity(step)));
+            }
+        }
+        return identities;
+    }
+
+    private static String identity(MigrationStep step) {
+        return String.join("|", step.kind(), step.key(), step.operation(), String.valueOf(step.subject()),
+                String.valueOf(new java.util.TreeMap<>(step.parameters())));
     }
 
     /**
@@ -152,12 +226,19 @@ public class ExportBundle {
 
     private Result finish(String scope, String id, String version, byte[] manifest, Map<String, byte[]> files,
                           Collected collected, List<String> carriedPaths, List<String> extraWarnings) {
+        return finish(scope, id, version, manifest, files, collected, carriedPaths, List.of(), extraWarnings);
+    }
+
+    private Result finish(String scope, String id, String version, byte[] manifest, Map<String, byte[]> files,
+                          Collected collected, List<String> carriedPaths, List<String> generatedPaths,
+                          List<String> extraWarnings) {
         byte[] zip = BundleWriter.write(manifest, files);
         List<String> warnings = new ArrayList<>(collected.warnings());
         warnings.addAll(extraWarnings);
         checkImportable(zip, warnings);
         List<ExportReport.FileEntry> entries = new ArrayList<>(collected.entries());
         carriedPaths.forEach(path -> entries.add(new ExportReport.FileEntry(path, "carried")));
+        generatedPaths.forEach(path -> entries.add(new ExportReport.FileEntry(path, "migration")));
         ExportReport report = new ExportReport(scope, id, version, entries, collected.notReleased(), carriedPaths, warnings);
         return new Result(zip, id + "-" + version + ".zip", report);
     }

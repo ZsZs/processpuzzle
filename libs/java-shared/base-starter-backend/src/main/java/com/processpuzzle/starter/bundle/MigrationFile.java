@@ -43,6 +43,28 @@ public record MigrationFile(String from, String to, List<MigrationStep> steps) {
         steps = steps == null ? List.of() : List.copyOf(steps);
     }
 
+    /**
+     * The file in the canonical form the export writes, which {@link #read} reads back. A step's id is not written: it
+     * only names a step while it is pending, and the reader numbers the steps again.
+     */
+    public byte[] toYaml() {
+        List<Map<String, Object>> entries = new java.util.ArrayList<>();
+        for (MigrationStep step : steps) {
+            Map<String, Object> entry = new java.util.LinkedHashMap<>();
+            entry.put("kind", step.kind());
+            entry.put("key", step.key());
+            entry.put("operation", step.operation());
+            entry.put("subject", step.subject());
+            entry.put("parameters", step.parameters().isEmpty() ? null : step.parameters());
+            entries.add(entry);
+        }
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("from", from);
+        body.put("to", to);
+        body.put("steps", entries);
+        return com.processpuzzle.core.definition.CanonicalYaml.of(Map.of("migration", body), java.util.Set.of());
+    }
+
     /** The path of the migration file from {@code from} to {@code to}. */
     public static String pathOf(String from, String to) {
         return DIRECTORY + from + DELIMITER + to + EXTENSION;

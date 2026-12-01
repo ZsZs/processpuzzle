@@ -34,10 +34,18 @@ final class ExportManifests {
      * @param contents  the files of the export by group, in the order the importer must read them
      */
     static byte[] forStarter(byte[] installed, String version, Map<String, List<String>> contents) {
+        return forStarter(installed, version, contents, null);
+    }
+
+    /** @param migrations the migration files the version carries, the earlier ones and the new one; null leaves the installed list */
+    static byte[] forStarter(byte[] installed, String version, Map<String, List<String>> contents, List<String> migrations) {
         ObjectNode tree = parse(installed);
         DROPPED.forEach(tree::remove);
         tree.put("version", version);
         tree.set("contents", YAML.valueToTree(contents));
+        if (migrations != null) {
+            tree.set("migrations", YAML.valueToTree(migrations));
+        }
         return CanonicalYaml.of(tree, Set.of());
     }
 
