@@ -3,11 +3,15 @@ package com.processpuzzle.starter.adapter.inbound;
 import com.processpuzzle.starter.model.CatalogStarter;
 import com.processpuzzle.starter.model.CatalogStarterVersion;
 import com.processpuzzle.starter.model.DefinitionKind;
+import com.processpuzzle.starter.model.DraftImportItem;
+import com.processpuzzle.starter.model.DraftImportPending;
+import com.processpuzzle.starter.model.DraftImportProblem;
 import com.processpuzzle.starter.model.ImportError;
 import com.processpuzzle.starter.model.ImportReportItem;
 import com.processpuzzle.starter.model.ImportSummary;
 import com.processpuzzle.starter.model.InstalledStarter;
 import com.processpuzzle.starter.registry.StarterCatalog;
+import com.processpuzzle.starter.usecase.DraftImportReport;
 import com.processpuzzle.starter.usecase.ImportReport;
 import com.processpuzzle.starter.usecase.ListInstalledStarters;
 import java.time.Instant;
@@ -43,6 +47,42 @@ public class StarterMapper {
                     case UPDATE -> ImportReportItem.ActionEnum.UPDATE;
                     case DELETE -> ImportReportItem.ActionEnum.DELETE;
                 })));
+        report.errors().forEach(error -> model.addErrorsItem(new ImportError().file(error.file()).message(error.message())));
+        report.warnings().forEach(model::addWarningsItem);
+        return model;
+    }
+
+    public com.processpuzzle.starter.model.DraftImportReport toModel(DraftImportReport report) {
+        com.processpuzzle.starter.model.DraftImportReport model = new com.processpuzzle.starter.model.DraftImportReport()
+                .dryRun(report.dryRun())
+                .status(switch (report.status()) {
+                    case APPLIED -> com.processpuzzle.starter.model.DraftImportReport.StatusEnum.APPLIED;
+                    case WOULD_APPLY -> com.processpuzzle.starter.model.DraftImportReport.StatusEnum.WOULD_APPLY;
+                    case REJECTED -> com.processpuzzle.starter.model.DraftImportReport.StatusEnum.REJECTED;
+                })
+                .scope(report.scope())
+                .migrationSteps(report.migrationSteps());
+        report.items().forEach(item -> model.addItemsItem(new DraftImportItem()
+                .kind(item.kind())
+                .key(item.key())
+                .note(item.note())
+                .action(switch (item.action()) {
+                    case ADD -> DraftImportItem.ActionEnum.ADD;
+                    case REPLACE -> DraftImportItem.ActionEnum.REPLACE;
+                    case UNCHANGED -> DraftImportItem.ActionEnum.UNCHANGED;
+                    case REMOVE -> DraftImportItem.ActionEnum.REMOVE;
+                    case KEEP_IN_USE -> DraftImportItem.ActionEnum.KEEP_IN_USE;
+                })));
+        report.pendingDrafts().forEach(pending -> model.addPendingDraftsItem(new DraftImportPending()
+                .kind(pending.kind())
+                .key(pending.key())
+                .change(DraftImportPending.ChangeEnum.fromValue(pending.change().toLowerCase(java.util.Locale.ROOT)))));
+        report.releaseProblems().forEach(problem -> model.addReleaseProblemsItem(new DraftImportProblem()
+                .severity(DraftImportProblem.SeverityEnum.fromValue(problem.severity().toLowerCase(java.util.Locale.ROOT)))
+                .kind(problem.kind())
+                .key(problem.key())
+                .subject(problem.subject())
+                .message(problem.message())));
         report.errors().forEach(error -> model.addErrorsItem(new ImportError().file(error.file()).message(error.message())));
         report.warnings().forEach(model::addWarningsItem);
         return model;

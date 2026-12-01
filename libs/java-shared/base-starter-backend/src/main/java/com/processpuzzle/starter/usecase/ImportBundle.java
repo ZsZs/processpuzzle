@@ -359,11 +359,11 @@ public class ImportBundle {
                 + "be installed while the organization holds no instance data; it holds " + String.join(", ", held) + "."));
     }
 
-    /** An export is not a starter: until importing one is built (design §12.5), it is refused here. */
+    /** An export is not a starter: it is imported into the draft by {@link ImportDefinitions}, never installed. */
     private static void refuseExport(StarterManifest manifest, List<ImportReport.Error> errors) {
         if (manifest.isExport()) {
             errors.add(new ImportReport.Error(BundleReader.MANIFEST,
-                    "This bundle is an export of an organization, not a starter, and cannot be installed."));
+                    "This bundle is an export of an organization, not a starter, and cannot be installed; import it into the draft instead."));
         }
     }
 

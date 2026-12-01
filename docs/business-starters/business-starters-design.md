@@ -527,6 +527,38 @@ The same table, with "keep the organization's" instead of "replace" for a defini
 or an upgrade does to a key that exists already (decision 5). An install therefore no longer answers 409 for a
 collision. It reports the key as kept, and the organization's version wins. There is no "replace" option (§12.10, 2).
 
+#### 12.5.1 How the import is put together (phase 3a)
+
+`ImportDefinitions` reads the file with `BundleReader` and decides the scope from the manifest: `kind: export` is the
+whole organization, otherwise the file must be a domain starter that is installed here (a file of a starter that is
+not installed has no scope, and an application of its own or a common is not imported this way).
+
+- **What is in the scope.** For the organization: `allKeys` of every participant that can export and be upgraded
+  definition by definition. For a starter: the keys its provenance rows name, per kind. The file's own keys are in the
+  scope too. Everything else is not read or written.
+- **Same, or different.** Both are judged by the participant's own `fingerprints` (the stored draft), not by the
+  file's text. The use case runs a first pass in a transaction that is always rolled back: it writes every definition
+  of the file, then compares the fingerprint before and after. The real pass writes only the definitions the first
+  pass found different, so an unchanged definition gets no new audit stamp. A dry run is the first pass alone, and its
+  report is therefore the real import's.
+- **Removal** is `removeDrafts`, the call an upgrade already uses: the released row stays until the next release, and a
+  definition something depends on is kept with the reason (`keep-in-use`).
+- **Unreleased work** is asked of the new core port `ReleasePreview` (implemented by base-release): the drafts that
+  differ from their released row (`pendingChanges`) and the queued migration steps (`pendingSteps`). Those inside the
+  scope refuse the import with 409 and the list. With `discardDrafts` the file simply wins: every definition of the
+  scope ends up as the file says, which is the discard. A host without base-release cannot preview and imports without
+  this check.
+- **Release problems.** In the first pass, after the writes and the file's migration steps, `problemsAfter` runs the
+  release's checks on the result (it runs the queued steps, which is why only the rolled-back pass calls it). They are
+  in a dry run's report as `releaseProblems`; they never refuse the import (§12.5, "Nothing goes live").
+- **Migration steps.** A starter file whose `migrations/<installed>-to-<file version>.yaml` is in its manifest queues those
+  steps; an organization file brings none.
+- **Provenance.** The import writes no provenance row. A definition the starter installed keeps its row, so the
+  changed definition no longer matches the recorded fingerprint and counts as customized, which is what the design
+  wants. A definition the import adds counts as the organization's own. (Recording `source: import` would need a column
+  the table does not have; nothing reads it yet.)
+- **Records** in a starter file are not imported here (a warning says so); records have their own import (§12.7).
+
 ### 12.6 Migration steps from the release history
 
 Each release stores the steps it ran (migrations concept §12.3, decision 9). A `starter:` export collects the steps
@@ -562,7 +594,7 @@ In `base-starter-backend`, which already has the reader, the participants and th
   leave out (files in manifest order, the definitions never released, the carried files, warnings). They are two
   requests because the report can be long and does not fit in a response header; both build the same export. The
   designer shows the report first and downloads on confirmation.
-- `POST /organizations/{orgKey}/import?dryRun=&discardDrafts=` (multipart zip) returns the import report.
+- **Built (phase 3a).** `POST /organizations/{orgKey}/import?dryRun=&discardDrafts=` (multipart zip) returns the import report (§12.5.1).
 - `GET /organizations/{orgKey}/records/export?entities=` and
   `POST /organizations/{orgKey}/records/import?mode=add|upsert&dryRun=`.
 - SPI: each `DefinitionImportParticipant` gains `export(orgKey, keys)`, which returns its files in canonical form, and
@@ -615,7 +647,8 @@ attributes or external references), since an SVG can carry script into the runni
 |---|---|---|
 | 1. Export SPI | every feature with an import participant | **Done.** `export(orgKey, keys)` on `DefinitionImportParticipant` for the nine kinds, released revision, canonical form (`CanonicalYaml`, `ExportedFile`, `ExportResult`); a round-trip test per kind. State machine diagram layouts are not exported (not part of the seed format). Assets are exported byte for byte, unsanitized: sanitizing is the importer's job (§12.9), not yet built. |
 | 2. Bundle export | `base-starter-backend` | **Done.** `ExportBundle` (§12.3.1): the two scopes, a starter's manifest from the installed one, carried files, a deterministic zip checked by `BundleReader`, the report; `GET .../export` and `GET .../export/report`; `allKeys` on the participants; `kind: export` in `BundleReader` (refused by install and packager); entities exported parents first. Commons need nothing: their definitions live in the common's own organization, so they are not in a tenant's export. |
-| 3. Import into the draft | `base-starter-backend`, SPI | §12.5, dry-run report; install and upgrade keep instead of refusing (decision 5) |
+| 3a. Import into the draft | `base-starter-backend`, `base-release-backend`, `processpuzzle-core` | **Done.** `ImportDefinitions` (§12.5.1): organization scope or a starter installed here, per-definition add / replace / unchanged / remove, unreleased work refuses (409) unless discarded, a rolled-back first pass makes the report exact; `POST .../import`; `ReleasePreview` port (base-release) for pending drafts, queued steps and the release problems after the import. |
+| 3b. Install and upgrade keep | `base-starter-backend` | §12.5 last paragraph, decision 5: an install reports a key that exists as kept instead of refusing; refuses only when the kept version breaks a reference of the starter |
 | 4. Migrations from history | `base-release-backend`, `base-starter-backend` | §12.6 |
 | 5. Designer | frontends | export and import screens, the report |
 | 6. Records | `base-entity-backend`, `base-starter-backend` | export with natural-key references, `upsert`; record fingerprints per starter; reference data upgraded by the rule of §12.10, 3 |

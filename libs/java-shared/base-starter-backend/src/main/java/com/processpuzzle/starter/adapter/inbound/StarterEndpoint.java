@@ -11,6 +11,7 @@ import com.processpuzzle.starter.usecase.UpgradeReport;
 import com.processpuzzle.starter.usecase.UpgradeStarter;
 import com.processpuzzle.starter.usecase.BrowseCatalog;
 import com.processpuzzle.starter.usecase.ExportBundle;
+import com.processpuzzle.starter.usecase.ImportDefinitions;
 import com.processpuzzle.starter.usecase.ImportBundle;
 import com.processpuzzle.starter.usecase.InstallStarter;
 import com.processpuzzle.starter.usecase.ListInstalledStarters;
@@ -43,14 +44,17 @@ public class StarterEndpoint implements BaseStarterApi {
     private final UpgradeStarter upgradeStarter;
     private final UninstallStarter uninstallStarter;
     private final ExportBundle exportBundle;
+    private final ImportDefinitions importDefinitions;
     private final StarterMapper mapper;
     private final HttpServletRequest request;
 
     public StarterEndpoint(BrowseCatalog browseCatalog, InstallStarter installStarter, ImportBundle importBundle,
                            ListInstalledStarters listInstalledStarters, UpgradeStarter upgradeStarter,
-                           UninstallStarter uninstallStarter, ExportBundle exportBundle, StarterMapper mapper,
+                           UninstallStarter uninstallStarter, ExportBundle exportBundle, ImportDefinitions importDefinitions,
+                           StarterMapper mapper,
                            HttpServletRequest request) {
         this.exportBundle = exportBundle;
+        this.importDefinitions = importDefinitions;
         this.upgradeStarter = upgradeStarter;
         this.uninstallStarter = uninstallStarter;
         this.browseCatalog = browseCatalog;
@@ -120,6 +124,17 @@ public class StarterEndpoint implements BaseStarterApi {
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(result.fileName()).build().toString())
                 .contentType(MediaType.parseMediaType("application/zip"))
                 .body(new ByteArrayResource(result.zip()));
+    }
+
+    @Override
+    public ResponseEntity<com.processpuzzle.starter.model.DraftImportReport> importDefinitions(String orgKey, MultipartFile bundle,
+                                                                                                Boolean dryRun, Boolean discardDrafts) {
+        try (InputStream input = bundle.getInputStream()) {
+            return ResponseEntity.ok(mapper.toModel(importDefinitions.execute(orgKey, input, Boolean.TRUE.equals(dryRun),
+                    Boolean.TRUE.equals(discardDrafts))));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Unable to read the uploaded file", e);
+        }
     }
 
     private String principalName() {
