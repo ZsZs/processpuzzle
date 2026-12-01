@@ -33,7 +33,7 @@ class EntityRecordImportParticipantTest {
 
     @Test
     void loads_the_entities_of_the_file_and_reports_the_records_created() {
-        when(loader.load(eq(ORG), anyList(), eq(false))).thenReturn(new Report(false, List.of(new Item(0, "boat-class", Action.CREATED, "id-1", ""))));
+        when(loader.loadFor(eq(ORG), anyList(), eq(Map.of()), eq(false))).thenReturn(outcome(new Report(false, List.of(new Item(0, "boat-class", Action.CREATED, "id-1", "")))));
         EntityRecordImportParticipant participant = new EntityRecordImportParticipant(loader);
 
         ParticipantResult result = participant.load(ORG, "records/seed.yaml", yaml("""
@@ -45,15 +45,15 @@ class EntityRecordImportParticipantTest {
         assertThat(result.isRejected()).isFalse();
         assertThat(result.items()).containsExactly(new ImportedItem("boat-class id-1", ImportedItem.Action.CREATE));
         ArgumentCaptor<List<RecordInput>> records = ArgumentCaptor.forClass(List.class);
-        verify(loader).load(eq(ORG), records.capture(), eq(false));
+        verify(loader).loadFor(eq(ORG), records.capture(), eq(Map.of()), eq(false));
         assertThat(records.getValue()).containsExactly(new RecordInput("boat-class", Map.of("name", "470", "yardstick", 103)));
     }
 
     @Test
     void a_refused_record_refuses_the_file_with_its_position_and_reason() {
-        when(loader.load(eq(ORG), anyList(), eq(false))).thenReturn(new Report(false, List.of(
+        when(loader.loadFor(eq(ORG), anyList(), eq(Map.of()), eq(false))).thenReturn(outcome(new Report(false, List.of(
                 new Item(0, "boat-class", Action.CREATED, "id-1", ""),
-                new Item(1, "boat-class", Action.REJECTED, null, "a value is required"))));
+                new Item(1, "boat-class", Action.REJECTED, null, "a value is required")))));
         EntityRecordImportParticipant participant = new EntityRecordImportParticipant(loader);
 
         ParticipantResult result = participant.load(ORG, "records/seed.yaml", yaml("""
@@ -74,6 +74,10 @@ class EntityRecordImportParticipantTest {
         assertThat(result.isRejected()).isTrue();
         assertThat(result.errors().get(0)).startsWith("The file is not a list of entity records");
         verifyNoInteractions(loader);
+    }
+
+    private static LoadRecordsUseCase.StarterOutcome outcome(Report report) {
+        return new LoadRecordsUseCase.StarterOutcome(report, List.of());
     }
 
     private static byte[] yaml(String text) {

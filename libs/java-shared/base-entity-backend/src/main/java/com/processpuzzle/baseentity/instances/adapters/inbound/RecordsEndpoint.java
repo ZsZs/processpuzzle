@@ -78,6 +78,7 @@ public class RecordsEndpoint implements BaseEntityRecordsApi {
                 .action(switch (item.action()) {
                     case CREATED -> RecordsImportItem.ActionEnum.CREATED;
                     case UPDATED -> RecordsImportItem.ActionEnum.UPDATED;
+                    case KEPT -> RecordsImportItem.ActionEnum.KEPT;
                     case ALREADY_PRESENT -> RecordsImportItem.ActionEnum.ALREADY_PRESENT;
                     case REJECTED -> RecordsImportItem.ActionEnum.REJECTED;
                 })

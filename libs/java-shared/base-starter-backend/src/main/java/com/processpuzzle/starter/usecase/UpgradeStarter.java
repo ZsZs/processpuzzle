@@ -4,6 +4,8 @@ import com.processpuzzle.core.definition.DefinitionRemoval;
 import com.processpuzzle.core.definition.MigrationStep;
 import com.processpuzzle.core.definition.MigrationStepQueue;
 import com.processpuzzle.core.definition.ParticipantResult;
+import com.processpuzzle.core.definition.RecordLoad;
+import com.processpuzzle.core.definition.RecordProvenancePort;
 import com.processpuzzle.core.definition.PendingRecordQueue;
 import com.processpuzzle.core.definition.RecordImportParticipant;
 import com.processpuzzle.core.tenancy.OrganizationGuard;
@@ -67,6 +69,7 @@ public class UpgradeStarter {
     private final ObjectProvider<MigrationStepQueue> queue;
     private final ObjectProvider<RecordImportParticipant> records;
     private final ObjectProvider<PendingRecordQueue> pendingRecords;
+    private final ObjectProvider<RecordProvenancePort> recordProvenance;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
@@ -78,7 +81,18 @@ public class UpgradeStarter {
                           ObjectProvider<RecordImportParticipant> records,
                           PlatformTransactionManager transactionManager, ObjectProvider<Clock> clock) {
         this(guard, installer, registry, reader, planner, commonRules, keyPrefixRules, provenanceRepository, installedRepository,
-            offered, queue, records, null, transactionManager, clock);
+            offered, queue, records, null, transactionManager, clock, null);
+    }
+
+    /** For a caller whose host has pending records but tracks no starter's records: they load with nothing recorded. */
+    public UpgradeStarter(OrganizationGuard guard, InstallStarter installer, StarterRegistry registry, BundleReader reader,
+                          UpgradePlanner planner, CommonRules commonRules, KeyPrefixRules keyPrefixRules,
+                          DefinitionProvenanceRepository provenanceRepository, InstalledStarterRepository installedRepository,
+                          OfferedVersionRepository offered, ObjectProvider<MigrationStepQueue> queue,
+                          ObjectProvider<RecordImportParticipant> records, ObjectProvider<PendingRecordQueue> pendingRecords,
+                          PlatformTransactionManager transactionManager, ObjectProvider<Clock> clock) {
+        this(guard, installer, registry, reader, planner, commonRules, keyPrefixRules, provenanceRepository, installedRepository,
+            offered, queue, records, pendingRecords, transactionManager, clock, null);
     }
 
     @Autowired
@@ -87,7 +101,9 @@ public class UpgradeStarter {
                           DefinitionProvenanceRepository provenanceRepository, InstalledStarterRepository installedRepository,
                           OfferedVersionRepository offered, ObjectProvider<MigrationStepQueue> queue,
                           ObjectProvider<RecordImportParticipant> records, ObjectProvider<PendingRecordQueue> pendingRecords,
-                          PlatformTransactionManager transactionManager, ObjectProvider<Clock> clock) {
+                          PlatformTransactionManager transactionManager, ObjectProvider<Clock> clock,
+                          ObjectProvider<RecordProvenancePort> recordProvenance) {
+        this.recordProvenance = recordProvenance;
         this.pendingRecords = pendingRecords;
         this.guard = guard;
         this.installer = installer;
@@ -213,7 +229,7 @@ public class UpgradeStarter {
         }
         List<ImportReport.Error> recordErrors = wroteDefinitions(plan) && queueRecords(orgKey, bundle, items)
             ? List.of()
-            : loadRecords(orgKey, bundle, items);
+            : loadRecords(orgKey, bundle, items, by);
         if (!recordErrors.isEmpty()) {
             status.setRollbackOnly();
             return UpgradeReport.rejected(dryRun, manifest.id(), from, manifest.version(), recordErrors);
@@ -286,7 +302,7 @@ public class UpgradeStarter {
             return false;
         }
         for (String file : bundle.manifest().contents().getOrDefault(ContentGroups.RECORDS, List.of())) {
-            queue.enqueue(orgKey, file, bundle.file(file));
+            queue.enqueueFor(orgKey, bundle.manifest().id(), bundle.manifest().version(), file, bundle.file(file));
             items.add(new UpgradeReport.Item(ImportReport.RECORD, file, UpgradeReport.Action.ADD, "loaded when the organization releases"));
         }
         return true;
@@ -296,7 +312,7 @@ public class UpgradeStarter {
      * Loads the bundle's seed records additively, as an install does: a record a stored one matches is left as it is, so
      * an upgrade that brings records the organization already has adds nothing for them. Empty when every file loaded.
      */
-    private List<ImportReport.Error> loadRecords(String orgKey, StarterBundle bundle, List<UpgradeReport.Item> items) {
+    private List<ImportReport.Error> loadRecords(String orgKey, StarterBundle bundle, List<UpgradeReport.Item> items, String by) {
         List<String> files = bundle.manifest().contents().getOrDefault(ContentGroups.RECORDS, List.of());
         if (files.isEmpty()) {
             return List.of();
@@ -306,7 +322,15 @@ public class UpgradeStarter {
             return List.of(new ImportReport.Error(BundleReader.MANIFEST, "This platform cannot import 'records' yet."));
         }
         for (String file : files) {
-            ParticipantResult result = loader.load(orgKey, file, bundle.file(file));
+            // The starter's own records are refreshed where the organization left them as the starter wrote them.
+            RecordProvenancePort provenance = recordProvenance == null ? null : recordProvenance.getIfAvailable();
+            String starterId = bundle.manifest().id();
+            Map<String, String> baseline = provenance == null ? Map.of() : provenance.baselineOf(orgKey, starterId);
+            RecordLoad loaded = loader.loadFor(orgKey, file, bundle.file(file), baseline);
+            ParticipantResult result = loaded.result();
+            if (provenance != null && !result.isRejected()) {
+                provenance.record(orgKey, starterId, bundle.manifest().version(), loaded.owned(), by);
+            }
             if (result.isRejected()) {
                 return result.errors().stream().map(message -> new ImportReport.Error(file, message)).toList();
             }
