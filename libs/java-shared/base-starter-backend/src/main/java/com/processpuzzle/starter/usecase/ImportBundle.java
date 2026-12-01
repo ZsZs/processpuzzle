@@ -7,6 +7,8 @@ import com.processpuzzle.core.definition.InstanceDataProbe;
 import com.processpuzzle.core.definition.ModuleMountPort;
 import com.processpuzzle.core.definition.ParticipantResult;
 import com.processpuzzle.core.definition.PendingRecordQueue;
+import com.processpuzzle.core.definition.RecordLoad;
+import com.processpuzzle.core.definition.RecordProvenancePort;
 import com.processpuzzle.core.definition.ReleasePreview;
 import com.processpuzzle.core.definition.ReleaseProblem;
 import com.processpuzzle.core.tenancy.OrganizationGuard;
@@ -70,6 +72,7 @@ public class ImportBundle {
     private final KeyPrefixRules keyPrefixRules;
     private final ObjectProvider<ModuleMountPort> mountPort;
     private final ObjectProvider<ReleasePreview> preview;
+    private final ObjectProvider<RecordProvenancePort> recordProvenance;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
@@ -88,7 +91,6 @@ public class ImportBundle {
                 mountPort, transactionManager, clock, null);
     }
 
-    @org.springframework.beans.factory.annotation.Autowired
     public ImportBundle(OrganizationGuard guard,
                         BundleReader reader,
                         ImportParticipants participants,
@@ -100,6 +102,28 @@ public class ImportBundle {
                         PlatformTransactionManager transactionManager,
                         ObjectProvider<Clock> clock,
                         ObjectProvider<ReleasePreview> preview) {
+        this(guard, reader, participants, provenanceRepository, installedStarterRepository, commonRules, keyPrefixRules,
+                mountPort, transactionManager, clock, preview, null);
+    }
+
+    /**
+     * @param recordProvenance what each starter wrote of the seed records; null for a host that does not track them, whose
+     *                         records are loaded without a baseline and not recorded
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    public ImportBundle(OrganizationGuard guard,
+                        BundleReader reader,
+                        ImportParticipants participants,
+                        DefinitionProvenanceRepository provenanceRepository,
+                        InstalledStarterRepository installedStarterRepository,
+                        CommonRules commonRules,
+                        KeyPrefixRules keyPrefixRules,
+                        ObjectProvider<ModuleMountPort> mountPort,
+                        PlatformTransactionManager transactionManager,
+                        ObjectProvider<Clock> clock,
+                        ObjectProvider<ReleasePreview> preview,
+                        ObjectProvider<RecordProvenancePort> recordProvenance) {
+        this.recordProvenance = recordProvenance;
         this.preview = preview;
         this.guard = guard;
         this.reader = reader;
@@ -187,7 +211,7 @@ public class ImportBundle {
     private Optional<List<ImportReport.Error>> write(String orgKey, StarterBundle bundle,
                                                      Map<DefinitionImportParticipant, List<String>> plan,
                                                      List<String> recordFiles, Map<String, Map<String, String>> kept,
-                                                     Map<String, Set<String>> removed, List<ImportReport.Item> items) {
+                                                     Map<String, Set<String>> removed, List<ImportReport.Item> items, String importedBy) {
         for (Map.Entry<DefinitionImportParticipant, List<String>> step : plan.entrySet()) {
             DefinitionImportParticipant participant = step.getKey();
             Set<String> removedOfKind = removed.computeIfAbsent(participant.kind(), kind -> new LinkedHashSet<>());
@@ -207,7 +231,7 @@ public class ImportBundle {
                 }
             }
         }
-        return writeRecords(orgKey, bundle, recordFiles, items);
+        return writeRecords(orgKey, bundle, recordFiles, items, importedBy);
     }
 
     /**
@@ -216,16 +240,23 @@ public class ImportBundle {
      * the files are queued for the release instead, which loads them once the drafts are released.
      */
     private Optional<List<ImportReport.Error>> writeRecords(String orgKey, StarterBundle bundle, List<String> recordFiles,
-                                                            List<ImportReport.Item> items) {
+                                                            List<ImportReport.Item> items, String importedBy) {
+        StarterManifest manifest = bundle.manifest();
         Optional<PendingRecordQueue> queue = participants.pendingRecords();
         if (!recordFiles.isEmpty() && wroteDefinitions(items) && queue.isPresent()) {
-            recordFiles.forEach(file -> queue.get().enqueue(orgKey, file, bundle.file(file)));
+            recordFiles.forEach(file -> queue.get().enqueueFor(orgKey, manifest.id(), manifest.version(), file, bundle.file(file)));
             return Optional.empty();
         }
+        RecordProvenancePort provenance = recordProvenance == null ? null : recordProvenance.getIfAvailable();
         for (String file : recordFiles) {
-            ParticipantResult result = participants.records().orElseThrow().load(orgKey, file, bundle.file(file));
+            // The first load of a starter: nothing recorded yet, so every record it finds is the organization's own.
+            RecordLoad loaded = participants.records().orElseThrow().loadFor(orgKey, file, bundle.file(file), Map.of());
+            ParticipantResult result = loaded.result();
             if (result.isRejected()) {
                 return Optional.of(result.errors().stream().map(message -> new ImportReport.Error(file, message)).toList());
+            }
+            if (provenance != null) {
+                provenance.record(orgKey, manifest.id(), manifest.version(), loaded.owned(), importedBy);
             }
             result.items().forEach(item ->
                     items.add(new ImportReport.Item(ImportReport.RECORD, item.key(), ImportReport.Action.CREATE)));
@@ -258,7 +289,7 @@ public class ImportBundle {
         // common, so the first install of a common would refuse its own types. Rolled back with the rest on a refusal or dry run.
         commonRules.commonInstalled(manifest);
         Set<String> problemsBefore = kept.isEmpty() ? Set.of() : problemIds(orgKey);
-        Optional<List<ImportReport.Error>> refusal = write(orgKey, bundle, plan, recordFiles(manifest), kept, removed, items);
+        Optional<List<ImportReport.Error>> refusal = write(orgKey, bundle, plan, recordFiles(manifest), kept, removed, items, importedBy);
         if (refusal.isPresent()) {
             status.setRollbackOnly();
             return ImportReport.rejected(dryRun, manifest.id(), manifest.version(), refusal.get());

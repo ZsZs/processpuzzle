@@ -51,11 +51,25 @@ public class OrgPendingRecords {
     @Column(name = "created_records")
     private Integer createdRecords;
 
+    /** The starter that brought the file, when a starter did; null for a file that was queued without one. */
+    @Column(name = "starter_id", updatable = false)
+    private String starterId;
+
+    /** The version of that starter, for the record of what it wrote. */
+    @Column(name = "starter_version", updatable = false)
+    private String starterVersion;
+
     public OrgPendingRecords(String orgKey, int sequenceNo, String fileName, byte[] yaml) {
+        this(orgKey, sequenceNo, fileName, yaml, null, null);
+    }
+
+    public OrgPendingRecords(String orgKey, int sequenceNo, String fileName, byte[] yaml, String starterId, String starterVersion) {
         this.orgKey = orgKey;
         this.sequenceNo = sequenceNo;
         this.fileName = fileName;
         this.content = new String(yaml, StandardCharsets.UTF_8);
+        this.starterId = starterId;
+        this.starterVersion = starterVersion;
     }
 
     public byte[] yaml() {

@@ -5,7 +5,9 @@ import com.processpuzzle.baseentity.instances.usecases.inbound.LoadRecordsUseCas
 import com.processpuzzle.core.definition.ImportedItem;
 import com.processpuzzle.core.definition.ParticipantResult;
 import com.processpuzzle.core.definition.RecordImportParticipant;
+import com.processpuzzle.core.definition.RecordLoad;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Component;
 
 /**
@@ -24,23 +26,31 @@ public class EntityRecordImportParticipant implements RecordImportParticipant {
 
     @Override
     public ParticipantResult load(String orgKey, String fileName, byte[] yaml) {
+        return loadFor(orgKey, fileName, yaml, Map.of()).result();
+    }
+
+    @Override
+    public RecordLoad loadFor(String orgKey, String fileName, byte[] yaml, Map<String, String> baseline) {
         List<RecordInput> records;
         try {
             records = RecordsFile.parse(yaml);
         } catch (IllegalArgumentException e) {
-            return ParticipantResult.rejected(List.of(e.getMessage()));
+            return new RecordLoad(ParticipantResult.rejected(List.of(e.getMessage())), List.of());
         }
 
-        LoadRecordsUseCase.Report report = loader.load(orgKey, records, false);
+        LoadRecordsUseCase.StarterOutcome outcome = loader.loadFor(orgKey, records, baseline, false);
+        LoadRecordsUseCase.Report report = outcome.report();
         if (report.hasRejected()) {
-            return ParticipantResult.rejected(report.items().stream()
+            return new RecordLoad(ParticipantResult.rejected(report.items().stream()
                     .filter(item -> item.action() == LoadRecordsUseCase.Action.REJECTED)
                     .map(item -> "Record " + (item.index() + 1) + " ('" + item.code() + "') is refused: " + item.detail() + ".")
-                    .toList());
+                    .toList()), List.of());
         }
-        return new ParticipantResult(report.items().stream()
-                .filter(item -> item.action() == LoadRecordsUseCase.Action.CREATED)
-                .map(item -> new ImportedItem(item.code() + " " + item.id(), ImportedItem.Action.CREATE))
-                .toList(), List.of());
+        List<ImportedItem> items = report.items().stream()
+                .filter(item -> item.action() == LoadRecordsUseCase.Action.CREATED || item.action() == LoadRecordsUseCase.Action.UPDATED)
+                .map(item -> new ImportedItem(item.code() + " " + item.id(), item.action() == LoadRecordsUseCase.Action.CREATED
+                        ? ImportedItem.Action.CREATE : ImportedItem.Action.UPDATE))
+                .toList();
+        return new RecordLoad(new ParticipantResult(items, List.of()), outcome.owned());
     }
 }

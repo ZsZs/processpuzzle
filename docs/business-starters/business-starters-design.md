@@ -621,7 +621,32 @@ Moving from seeding to importing:
 - **Known limit.** "Already matches" compares the file's values with the stored payload as stored. A measure attribute
   (quantity, money) is stored with derived numbers, so a file that holds the bare number may be reported as an update
   each time. Not yet checked against real data.
-- **Not here.** The designer screen for records, and the per-starter record fingerprints (phase 6b).
+- **Not here.** The designer screen for records, and the starter records (§12.7.2, phase 6b).
+
+#### 12.7.2 Built: a starter's records (phase 6b)
+
+- **What a starter owns.** A record the starter's install or upgrade created or refreshed gets a row in
+  `starter_record_provenance` (organization, starter, record key, fingerprint, version). The record key is the entity type,
+  the attributes of its first complete natural key, and their values, so the same record gives the same key everywhere. The
+  fingerprint is a SHA-256 of the stored payload taken just after the write, so derived values are part of it.
+- **One rule for install and upgrade** (`RecordImportParticipant.loadFor` with a baseline; `LoadRecordsUseCase.loadFor`):
+  - a record with no natural-key match is created and owned;
+  - a matching record the starter never wrote is the organization's own: left as it is, not owned;
+  - a matching record the starter wrote, whose stored payload still hashes to the recorded fingerprint, is refreshed to the
+    file's values (attributes the file does not name stay) and recorded with the new fingerprint;
+  - a matching record the starter wrote, that the organization changed, is kept (reported as `kept`) and its row is left
+    as it was, so it still shows as changed next time.
+  Nothing is deleted. A record the starter no longer brings keeps its row and its record.
+- **When it runs.** An install loads with an empty baseline, so every matching record is the organization's own. An upgrade
+  loads against the starter's rows. An upgrade queued behind drafts loads at the organization's release, against the rows
+  then, through `PendingRecordQueue.enqueueFor`, which remembers the starter and its version on the pending file.
+- **Ports.** `RecordProvenancePort` (core) is implemented by `RecordProvenanceStore` (base-starter). Writes join the caller's
+  transaction, so a dry run or a refused load leaves nothing behind.
+- **Not done here.** Records in a starter's export (6c): the export still carries the installed bundle's records unchanged,
+  so an edit a designer made to a starter's record does not reach the file yet. The upgrade report does not show what a
+  queued record load did at release (it shows the file as loaded when the organization releases).
+- **Schema.** The table and the two new nullable columns (`starter_id`, `starter_version` on pending records) come from JPA
+  `ddl-auto`, like every table here. Production needs them in the migration tooling when that exists (see the Flyway note).
 
 ### 12.8 API and screens (sketch)
 
@@ -708,5 +733,5 @@ attributes or external references), since an SVG can carry script into the runni
 | 4. Migrations from history | `base-release-backend`, `base-starter-backend`, `processpuzzle-core` | **Done.** A `starter:` export writes `migrations/<installed>-to-<version>.yaml` from the steps the workbench's releases applied since the install or last upgrade (§12.6.1); core port `ReleasedMigrationSteps`, implemented in base-release. |
 | 5. Designer | `base-starter-frontend` | **Done.** `pp-definition-exchange` on the starters screen (§12.8.1): export report then download for the organization or an installed domain starter, import file with discard choice, dry-run report then import; `StarterService.exportReport/downloadExport/importDefinitions`. Admin rights are checked by the server. |
 | 6a. Records export and import | `base-entity-backend`, `api-contracts` | **Done** (§12.7.1): `GET .../records/export` (+ `/report`) and `POST .../records/import?mode=add|upsert&dryRun=`; `LoadRecordsUseCase` gains UPSERT; references by natural key. |
-| 6b. Starter records | `base-entity-backend`, `base-starter-backend` | Record fingerprints per starter; an upgrade upserts reference data only where the organization has not changed it, never deletes (§12.10, 3); records in a starter export |
+| 6b. Starter records | `processpuzzle-core`, `base-entity-backend`, `base-release-backend`, `base-starter-backend` | **Done** (§12.7.2): record fingerprints per starter, refresh-or-keep on install and upgrade, never deleted. Records in a starter *export* are not done (6c). |
 | 7. Authoring loop | `processpuzzle-biz` | a STAGE workbench organization per starter, the loop of §12.4 written down; the gate's export check (§12.10, 4) |

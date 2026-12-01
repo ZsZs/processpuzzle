@@ -2080,7 +2080,7 @@ components:
           type: string
         action:
           type: string
-          enum: [ created, updated, already-present, rejected ]
+          enum: [ created, updated, already-present, kept, rejected ]
         id:
           type: string
           description: The stored record's id, for every action but rejected.
