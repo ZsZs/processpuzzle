@@ -150,3 +150,62 @@ describe('EmbeddedAggregateAccessor', () => {
     expect(rootStore.update).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * The designer's sidenav: an app's nav items sit under the app, and a nav item's `children` hold more nav items.
+ * `Nav Item` is therefore a child of itself, which is the case the accessor's "innermost occurrence" rule has to
+ * get right: the Children list of an open item is its own children, not the siblings it was listed with.
+ */
+describe('EmbeddedAggregateAccessor with a child type that nests in itself', () => {
+  const navAggregate = {
+    id: '1',
+    navItems: [{ id: 'nav-home' }, { id: 'nav-sailrc', children: [] }, { id: 'nav-inventory' }],
+  };
+
+  function setupNavAccessor(levels: Array<{ entityName: string; entityId?: string }>) {
+    const rootStore = {
+      loadById: vi.fn((id: string) => (id === '1' ? navAggregate : undefined)),
+      currentEntity: signal(navAggregate),
+      update: vi.fn((entity: unknown) => Promise.resolve(entity)),
+      stage: vi.fn(),
+      error: signal<string | undefined>(undefined),
+    };
+    const rootFacade = new InjectionToken<unknown>('APP_DEFINITION_FACADE');
+    const navFacade = new InjectionToken<unknown>('NAV_ITEM_FACADE');
+
+    const descriptors: Record<string, BaseEntityDescriptor> = {
+      'App Definition': new BaseEntityDescriptor({ entityName: 'App Definition', attrDescriptors: [embeddedAttr('navItems', 'Nav Item')] }),
+      'Nav Item': new BaseEntityDescriptor({
+        entityName: 'Nav Item',
+        attrDescriptors: [embeddedAttr('children', 'Nav Item')],
+        componentParent: ['App Definition', 'Nav Item'],
+        isEmbedded: true,
+      }),
+    };
+
+    const providers: Provider[] = [
+      { provide: Router, useValue: routerStateFor(levels) },
+      { provide: rootFacade, useValue: { descriptor: descriptors['App Definition'], store: rootStore } },
+      { provide: navFacade, useValue: { descriptor: descriptors['Nav Item'], store: {} } },
+      { provide: BASE_ENTITY_FACADE_REGISTRY, useValue: { 'App Definition': rootFacade, 'Nav Item': navFacade } },
+    ];
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers });
+    return { accessor: TestBed.inject(EmbeddedAggregateAccessor), rootStore };
+  }
+
+  it('lists the children of the open nav item rather than its siblings', () => {
+    const { accessor } = setupNavAccessor([
+      { entityName: 'App Definition', entityId: '1' },
+      { entityName: 'Nav Item', entityId: 'nav-sailrc' },
+    ]);
+
+    expect(accessor.resolve('Nav Item')?.context).toMatchObject({
+      rootEntityName: 'App Definition',
+      attrName: 'children',
+      entityName: 'Nav Item',
+      path: [{ attrName: 'navItems', index: 1 }],
+    });
+  });
+});
