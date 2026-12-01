@@ -570,6 +570,24 @@ the author may remove it.
 This is the Flyway-like part: every published version is a file in Git, and every change of the data between two
 versions is a file next to it, so a skipped version is a chain of upgrades whose steps run one version at a time.
 
+#### 12.6.1 How the migration is collected (phase 4)
+
+- **Source.** The core port `ReleasedMigrationSteps.appliedSince(orgKey, since)`, implemented by base-release over the record each
+  release keeps: the steps of every release made after `since`, in release order and, within a release, in the order it ran
+  them. `since` is the starter's `installedAt`, which an upgrade moves forward, so the window is "since the install or last
+  upgrade".
+- **Only applied steps.** A step the release skipped did nothing to the data, so it is not exported.
+- **Only this starter's definitions.** A step counts when its definition is one the install wrote (provenance) or starts with
+  the starter's key prefix, the same rule that selects the definitions.
+- **Not the steps already run.** The migration into the installed version ran when the workbench upgraded to it, and those
+  steps are in the release history after `installedAt` too. Steps identical (kind, key, operation, subject, parameters) to
+  the ones in the installed bundle's `migrations/*-to-<installed>.yaml` are dropped.
+- **The file.** Canonical YAML (`MigrationFile.toYaml`, read back by `MigrationFile.read`), listed in the manifest's
+  `migrations` after the earlier ones, and in the report as a `migration` file with a warning that says how many steps to
+  review. No step left, no file. A version that is not newer than the installed one gets none: a migration goes forward.
+- **Not done on purpose.** A step a later release made pointless is kept, as §12.6 says. An organization export brings no
+  migration: it has no version to step from.
+
 ### 12.7 Records: a separate export and import
 
 Seeding loads records once, at install, and never again. The data of an organization lives only in its database.
@@ -649,7 +667,7 @@ attributes or external references), since an SVG can carry script into the runni
 | 2. Bundle export | `base-starter-backend` | **Done.** `ExportBundle` (§12.3.1): the two scopes, a starter's manifest from the installed one, carried files, a deterministic zip checked by `BundleReader`, the report; `GET .../export` and `GET .../export/report`; `allKeys` on the participants; `kind: export` in `BundleReader` (refused by install and packager); entities exported parents first. Commons need nothing: their definitions live in the common's own organization, so they are not in a tenant's export. |
 | 3a. Import into the draft | `base-starter-backend`, `base-release-backend`, `processpuzzle-core` | **Done.** `ImportDefinitions` (§12.5.1): organization scope or a starter installed here, per-definition add / replace / unchanged / remove, unreleased work refuses (409) unless discarded, a rolled-back first pass makes the report exact; `POST .../import`; `ReleasePreview` port (base-release) for pending drafts, queued steps and the release problems after the import. |
 | 3b. Install keeps | `base-starter-backend`, `base-release-backend` | **Done** (install; an upgrade already keeps what the organization changed). A domain install no longer answers 409 for an existing key: it writes the rest, reports the key as `keep` with its owner, records no provenance for it, and refuses only when a release error appears that was not there before (`ReleasePreview.problemsNow`, before and after the writes). A kind that cannot write definition by definition (no `supportsUpgrade`) cannot keep one, so a collision there still refuses. |
-| 4. Migrations from history | `base-release-backend`, `base-starter-backend` | §12.6 |
+| 4. Migrations from history | `base-release-backend`, `base-starter-backend`, `processpuzzle-core` | **Done.** A `starter:` export writes `migrations/<installed>-to-<version>.yaml` from the steps the workbench's releases applied since the install or last upgrade (§12.6.1); core port `ReleasedMigrationSteps`, implemented in base-release. |
 | 5. Designer | frontends | export and import screens, the report |
 | 6. Records | `base-entity-backend`, `base-starter-backend` | export with natural-key references, `upsert`; record fingerprints per starter; reference data upgraded by the rule of §12.10, 3 |
 | 7. Authoring loop | `processpuzzle-biz` | a STAGE workbench organization per starter, the loop of §12.4 written down; the gate's export check (§12.10, 4) |

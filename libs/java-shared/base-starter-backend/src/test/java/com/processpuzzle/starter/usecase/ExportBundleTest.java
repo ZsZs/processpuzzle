@@ -438,4 +438,99 @@ class ExportBundleTest {
         factory.addBean("bean", bean);
         return factory.getBeanProvider((Class<T>) bean.getClass());
     }
+
+    // ---- the migration from the release history (§12.6) -----------------------------------------------------------
+
+    private static com.processpuzzle.core.definition.MigrationStep step(String key, String subject, String to) {
+        return new com.processpuzzle.core.definition.MigrationStep("id-" + subject, "entity", key, "renameAttribute", subject, Map.of("to", to));
+    }
+
+    private ExportBundle exporterWithHistory(com.processpuzzle.core.definition.ReleasedMigrationSteps released) {
+        StaticListableBeanFactory factory = new StaticListableBeanFactory();
+        for (DefinitionImportParticipant participant : List.of(entities, rules, modules, apps, translations)) {
+            factory.addBean(participant.kind(), participant);
+        }
+        ImportParticipants all = new ImportParticipants(factory.getBeanProvider(DefinitionImportParticipant.class),
+                factory.getBeanProvider(com.processpuzzle.core.definition.InstanceDataProbe.class));
+        return new ExportBundle(new OrganizationGuard(provider(policy)), installedRepository, provenanceRepository, all,
+                installer, new BundleReader(new StarterProperties()), new KeyPrefixRules(all), transactionManager, provider(released));
+    }
+
+    @Test
+    void theStepsOfTheReleasesSinceTheInstallBecomeTheMigrationToTheNextVersion() throws IOException {
+        installStarter("0.1.3", true);
+        provenance("entity", "inv-item");
+        modules.released("inv-main");
+        entities.released("inv-item");
+        com.processpuzzle.core.definition.ReleasedMigrationSteps released = mock(com.processpuzzle.core.definition.ReleasedMigrationSteps.class);
+        when(released.appliedSince(ORG, Instant.parse("2026-11-01T10:00:00Z"))).thenReturn(List.of(
+                step("inv-item", "name", "title"), step("elsewhere-thing", "x", "y"), step("inv-box", "size", "width")));
+
+        ExportBundle.Result result = exporterWithHistory(released).execute(ORG, "starter:inv", null);
+
+        StarterBundle bundle = read(result.zip());
+        com.processpuzzle.starter.bundle.MigrationFile file = com.processpuzzle.starter.bundle.MigrationFile.read(
+                "migrations/0.1.3-to-0.1.4.yaml", bundle.file("migrations/0.1.3-to-0.1.4.yaml"));
+        assertThat(file.steps()).extracting(com.processpuzzle.core.definition.MigrationStep::key).containsExactly("inv-item", "inv-box");
+        assertThat(file.steps().getFirst().parameters()).containsEntry("to", "title");
+        assertThat(bundle.manifest().migrations()).containsExactly("migrations/0.1.2-to-0.1.3.yaml", "migrations/0.1.3-to-0.1.4.yaml");
+        assertThat(result.report().files()).contains(new ExportReport.FileEntry("migrations/0.1.3-to-0.1.4.yaml", "migration"));
+        assertThat(result.report().warnings()).anyMatch(text -> text.contains("2 migration step(s)"));
+    }
+
+    @Test
+    void aStepTheMigrationIntoTheInstalledVersionBroughtIsNotWrittenAgain() throws IOException {
+        installStarter("0.1.3", true);
+        entities.released("inv-item");
+        modules.released("inv-main");
+        String earlier = "migration:\n  from: 0.1.2\n  to: 0.1.3\n  steps:\n    - kind: entity\n      key: inv-item\n"
+                + "      operation: renameAttribute\n      subject: name\n      parameters: { to: title }\n";
+        Map<String, String> files = new LinkedHashMap<>();
+        files.put("manifest.yaml", INSTALLED_MANIFEST);
+        files.put("entities/inv-item.yaml", "inv-item\n");
+        files.put("rules/inv-rule.yaml", "inv-rule\n");
+        files.put("modules/inv-main.yaml", "inv-main\n");
+        files.put("seed/units.yaml", "units: [piece]\n");
+        files.put("icon.svg", "<svg/>");
+        files.put("migrations/0.1.2-to-0.1.3.yaml", earlier);
+        when(installer.download("inv", "0.1.3", false)).thenReturn(TestBundles.zip(files));
+        com.processpuzzle.core.definition.ReleasedMigrationSteps released = mock(com.processpuzzle.core.definition.ReleasedMigrationSteps.class);
+        when(released.appliedSince(org.mockito.ArgumentMatchers.eq(ORG), org.mockito.ArgumentMatchers.any())).thenReturn(List.of(
+                step("inv-item", "name", "title"), step("inv-item", "size", "width")));
+
+        ExportBundle.Result result = exporterWithHistory(released).execute(ORG, "starter:inv", null);
+
+        com.processpuzzle.starter.bundle.MigrationFile file = com.processpuzzle.starter.bundle.MigrationFile.read(
+                "migrations/0.1.3-to-0.1.4.yaml", read(result.zip()).file("migrations/0.1.3-to-0.1.4.yaml"));
+        assertThat(file.steps()).extracting(com.processpuzzle.core.definition.MigrationStep::subject).containsExactly("size");
+    }
+
+    @Test
+    void withNoStepsLeftThereIsNoMigrationFile() throws IOException {
+        installStarter("0.1.3", true);
+        entities.released("inv-item");
+        modules.released("inv-main");
+        com.processpuzzle.core.definition.ReleasedMigrationSteps released = mock(com.processpuzzle.core.definition.ReleasedMigrationSteps.class);
+        when(released.appliedSince(org.mockito.ArgumentMatchers.eq(ORG), org.mockito.ArgumentMatchers.any())).thenReturn(List.of(
+                step("elsewhere-thing", "x", "y")));
+
+        ExportBundle.Result result = exporterWithHistory(released).execute(ORG, "starter:inv", null);
+
+        StarterBundle bundle = read(result.zip());
+        assertThat(bundle.files()).doesNotContainKey("migrations/0.1.3-to-0.1.4.yaml");
+        assertThat(bundle.manifest().migrations()).containsExactly("migrations/0.1.2-to-0.1.3.yaml");
+    }
+
+    @Test
+    void aVersionThatIsNotNewerGetsNoMigrationBecauseItCouldNotBeNamed() throws IOException {
+        installStarter("0.1.3", true);
+        entities.released("inv-item");
+        modules.released("inv-main");
+        com.processpuzzle.core.definition.ReleasedMigrationSteps released = mock(com.processpuzzle.core.definition.ReleasedMigrationSteps.class);
+
+        ExportBundle.Result result = exporterWithHistory(released).execute(ORG, "starter:inv", "0.1.3");
+
+        assertThat(read(result.zip()).files()).doesNotContainKey("migrations/0.1.3-to-0.1.3.yaml");
+        org.mockito.Mockito.verifyNoInteractions(released);
+    }
 }
