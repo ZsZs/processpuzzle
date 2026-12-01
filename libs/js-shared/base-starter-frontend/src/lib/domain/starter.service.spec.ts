@@ -4,8 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import { RUNTIME_CONFIGURATION } from '@processpuzzle/util';
 import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ImportReport, UpgradeReport } from './starter';
-import { catalogRootOf, StarterService } from './starter.service';
+import { DraftImportReport, ImportReport, UpgradeReport } from './starter';
+import { catalogRootOf, fileNameOf, StarterService } from './starter.service';
 
 const ROOT = 'https://backend/organizations/processpuzzle-testbed';
 const INSTALL_URL = `${ROOT}/starters/install`;
@@ -161,6 +161,73 @@ describe('StarterService', () => {
 
     await expect(result).resolves.toEqual([]);
     own.verify();
+  });
+});
+
+describe('StarterService export and import', () => {
+  let service: StarterService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: RUNTIME_CONFIGURATION, useValue: { BASE_CONFIGURATION: { BACKEND_SERVICE_ROOT: ROOT } } }],
+    });
+    http = TestBed.inject(HttpTestingController);
+    service = TestBed.inject(StarterService);
+  });
+
+  afterEach(() => http.verify());
+
+  const emptyReport = (scope: string, id: string, version: string) => ({ scope, id, version, files: [], notReleased: [], carried: [], warnings: [] });
+
+  it('asks for the export report of a scope, with the version only when given', async () => {
+    const result = firstValueFrom(service.exportReport('starter:inv', '0.2.0'));
+    const request = http.expectOne((r) => r.url === `${ROOT}/export/report`);
+    expect(request.request.params.get('scope')).toBe('starter:inv');
+    expect(request.request.params.get('version')).toBe('0.2.0');
+    request.flush(emptyReport('starter:inv', 'inv', '0.2.0'));
+    await expect(result).resolves.toEqual(expect.objectContaining({ id: 'inv' }));
+
+    const without = firstValueFrom(service.exportReport('organization'));
+    const second = http.expectOne((r) => r.url === `${ROOT}/export/report`);
+    expect(second.request.params.has('version')).toBe(false);
+    second.flush(emptyReport('organization', 'export-x', '0.0.0'));
+    await without;
+  });
+
+  it('downloads the export as a blob with the name the server suggests', async () => {
+    const result = firstValueFrom(service.downloadExport('organization'));
+    const request = http.expectOne((r) => r.url === `${ROOT}/export`);
+    expect(request.request.responseType).toBe('blob');
+    request.flush(new Blob(['zip']), { headers: { 'Content-Disposition': 'attachment; filename="inv-0.1.4.zip"' } });
+
+    await expect(result).resolves.toEqual({ blob: expect.any(Blob), fileName: 'inv-0.1.4.zip' });
+  });
+
+  it('falls back to a generic file name, and reads an encoded one', () => {
+    expect(fileNameOf(null)).toBe('export.zip');
+    expect(fileNameOf("attachment; filename*=UTF-8''my%20file.zip")).toBe('my file.zip');
+  });
+
+  it('posts the file as multipart with both flags, and emits the report of a refusal', async () => {
+    const refused: DraftImportReport = { dryRun: true, status: 'rejected', errors: [{ message: 'unreleased work' }] };
+
+    const result = firstValueFrom(service.importDefinitions(new File(['zip'], 'export.zip'), true, false));
+    const request = http.expectOne((r) => r.url === `${ROOT}/import`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.params.get('dryRun')).toBe('true');
+    expect(request.request.params.get('discardDrafts')).toBe('false');
+    expect((request.request.body as FormData).get('bundle')).toBeInstanceOf(File);
+    request.flush(refused, { status: 409, statusText: 'Conflict' });
+
+    await expect(result).resolves.toEqual(refused);
+  });
+
+  it('fails on an import error that carries no report', async () => {
+    const result = firstValueFrom(service.importDefinitions(new File(['zip'], 'export.zip'), false, true));
+    http.expectOne((r) => r.url === `${ROOT}/import`).flush('nope', { status: 403, statusText: 'Forbidden' });
+
+    await expect(result).rejects.toBeDefined();
   });
 });
 

@@ -22,7 +22,8 @@
     "action": {
       "create": "neu",
       "update": "aktualisieren",
-      "delete": "löschen"
+      "delete": "löschen",
+      "keep": "behalten"
     },
     "kind": {
       "entity": "Entität",
@@ -94,5 +95,42 @@
       "rejected": "Kann nicht entfernt werden"
     },
     "summary": "{{removed}} zu entfernen"
+  },
+  "exchange": {
+    "title": "Definitionen exportieren und importieren",
+    "hint": "Nehmen Sie, was die Designer gebaut haben, als Datei im Aufbau eines Starters aus dieser Organisation, oder legen Sie eine solche Datei in den Entwurf. Exportiert wird nur die freigegebene Fassung, ein Import schreibt nur Entwürfe: erst Ihre Freigabe macht etwas wirksam. Für Administratoren.",
+    "export": {
+      "title": "Export",
+      "scope": "Was",
+      "organization": "Die ganze Organisation",
+      "version": "Version",
+      "show": "Inhalt anzeigen",
+      "download": "Herunterladen",
+      "files": "{{count}} Dateien",
+      "notReleased": "Nie freigegeben, daher nicht in der Datei:"
+    },
+    "import": {
+      "title": "In den Entwurf importieren",
+      "discard": "Nicht freigegebene Entwürfe in seinem Bereich verwerfen",
+      "preview": "Vorschau",
+      "apply": "Importieren",
+      "status": {
+        "applied": "Als Entwürfe importiert",
+        "would-apply": "Würde als Entwürfe importieren",
+        "rejected": "Abgelehnt"
+      },
+      "summary": "{{add}} neu, {{replace}} zu ersetzen, {{unchanged}} unverändert, {{remove}} zu entfernen",
+      "drafts": "Der Import schreibt Entwürfe: prüfen Sie sie und geben Sie sie dann frei.",
+      "pending": "Nicht freigegebene Arbeit im Bereich. Geben Sie sie frei oder verwerfen Sie sie:",
+      "problems": "Die nächste Freigabe würde finden:",
+      "steps": "{{count}} Migrationsschritte laufen bei der Freigabe.",
+      "action": {
+        "add": "neu",
+        "replace": "ersetzen",
+        "unchanged": "unverändert",
+        "remove": "entfernen",
+        "keep-in-use": "behalten (in Verwendung)"
+      }
+    }
   }
 }

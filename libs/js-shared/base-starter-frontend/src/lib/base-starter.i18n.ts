@@ -20,3 +20,6 @@ export const STARTER_UPGRADE_I18N_SCOPE = `${BASE_STARTER_TRANSLOCO_SCOPE}.upgra
 
 /** Removing a domain starter again: its report's status and summary words, and the button that applies it. */
 export const STARTER_UNINSTALL_I18N_SCOPE = `${BASE_STARTER_TRANSLOCO_SCOPE}.uninstall`;
+
+/** Exporting and importing definitions: the export report, the import file and the import report. */
+export const STARTER_EXCHANGE_I18N_SCOPE = `${BASE_STARTER_TRANSLOCO_SCOPE}.exchange`;

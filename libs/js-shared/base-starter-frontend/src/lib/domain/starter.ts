@@ -29,9 +29,10 @@ export type ImportStatus = 'applied' | 'would-apply' | 'rejected';
 
 /**
  * `create` — new; `update` — existed before and the starter brings it again; `delete` — existed before and
- * the starter does not bring it. A starter replaces the organization's definitions rather than merging.
+ * the starter does not bring it; `keep` — exists already, so the organization's version stays. A replacing starter replaces the
+ * organization's definitions rather than merging.
  */
-export type ImportAction = 'create' | 'update' | 'delete';
+export type ImportAction = 'create' | 'update' | 'delete' | 'keep';
 
 export interface ImportReportItem {
   readonly kind: DefinitionKind;
@@ -151,5 +152,80 @@ export function isUpgradeReport(value: unknown): value is UpgradeReport {
 
 /** True for anything the server answered with an `ImportReport` body — a 200, a 409, a 413 or a 422. */
 export function isImportReport(value: unknown): value is ImportReport {
+  return typeof value === 'object' && value !== null && 'status' in value && 'dryRun' in value;
+}
+
+/** One file of an export, in the order the importer reads them. `kind` is a definition kind, `carried` or `migration`. */
+export interface ExportFileEntry {
+  readonly path: string;
+  readonly kind: string;
+}
+
+/** A definition an export leaves out because the organization has no released revision of it. */
+export interface ExportLeftOut {
+  readonly kind: string;
+  readonly key: string;
+}
+
+/** What an export would hold and leave out, shown before the file is downloaded. */
+export interface ExportReport {
+  /** `organization`, or `starter:<id>`. */
+  readonly scope: string;
+  readonly id: string;
+  readonly version: string;
+  readonly files: readonly ExportFileEntry[];
+  readonly notReleased: readonly ExportLeftOut[];
+  /** Files of the installed bundle copied unchanged, because nothing in the organization can rewrite them yet. */
+  readonly carried: readonly string[];
+  readonly warnings: readonly string[];
+}
+
+/**
+ * What an import into the draft does to one definition. `add` — new, as a draft; `replace` — differs, its draft is replaced;
+ * `unchanged` — the same, no draft; `remove` — in the scope but not in the file, removed as a draft; `keep-in-use` — not in
+ * the file, but something depends on it.
+ */
+export type DraftImportAction = 'add' | 'replace' | 'unchanged' | 'remove' | 'keep-in-use';
+
+export interface DraftImportItem {
+  readonly kind: string;
+  readonly key: string;
+  readonly action: DraftImportAction;
+  readonly note?: string;
+}
+
+/** Unreleased work in the scope: a draft that differs from its released row, or the queued migration steps (`migration-steps`). */
+export interface DraftImportPending {
+  readonly kind: string;
+  readonly key: string;
+  readonly change: 'added' | 'changed' | 'removed' | 'pending';
+}
+
+/** A problem the next release would find on the result of the import. */
+export interface DraftImportProblem {
+  readonly severity: 'error' | 'warning';
+  readonly kind?: string;
+  readonly key?: string;
+  readonly subject?: string;
+  readonly message: string;
+}
+
+/** The outcome of an import into the draft, or of its dry run. Nothing goes live: the next release carries it out. */
+export interface DraftImportReport {
+  readonly dryRun: boolean;
+  readonly status: ImportStatus;
+  /** `organization`, or `starter:<id>`. */
+  readonly scope?: string;
+  readonly items?: readonly DraftImportItem[];
+  readonly pendingDrafts?: readonly DraftImportPending[];
+  readonly releaseProblems?: readonly DraftImportProblem[];
+  /** How many migration steps the file queued for the next release. */
+  readonly migrationSteps?: number;
+  readonly errors?: readonly ImportError[];
+  readonly warnings?: readonly string[];
+}
+
+/** True for anything the server answered with a `DraftImportReport` body — a 200, a 409, a 413 or a 422. */
+export function isDraftImportReport(value: unknown): value is DraftImportReport {
   return typeof value === 'object' && value !== null && 'status' in value && 'dryRun' in value;
 }
