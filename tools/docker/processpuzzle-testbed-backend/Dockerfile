@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 
-FROM eclipse-temurin:25-jre
+# Pinned to Ubuntu 24.04 (noble): the bare 25-jre tag moved to a newer Ubuntu whose apt mirrors the CI runners cannot reach.
+FROM eclipse-temurin:25-jre-noble
 
 LABEL authors="Zsolt Zsuffa"
 
