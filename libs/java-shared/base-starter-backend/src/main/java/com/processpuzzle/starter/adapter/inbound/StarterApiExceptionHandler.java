@@ -4,6 +4,7 @@ import com.processpuzzle.core.exception.ApiAdviceOrder;
 import com.processpuzzle.shared.model.ErrorResponse;
 import com.processpuzzle.starter.model.ImportReport;
 import com.processpuzzle.starter.registry.RegistryUnavailableException;
+import com.processpuzzle.starter.usecase.DraftImportRefusedException;
 import com.processpuzzle.starter.usecase.ExportRefusedException;
 import com.processpuzzle.starter.usecase.ImportRejectedException;
 import com.processpuzzle.starter.usecase.StarterNotFoundException;
@@ -35,6 +36,16 @@ public class StarterApiExceptionHandler {
         HttpStatus status = switch (ex.getReason()) {
             case TOO_LARGE -> HttpStatus.PAYLOAD_TOO_LARGE;
             case HOLDS_INSTANCE_DATA, CONFLICT -> HttpStatus.CONFLICT;
+            case INVALID -> HttpStatus.UNPROCESSABLE_ENTITY;
+        };
+        return ResponseEntity.status(status).body(mapper.toModel(ex.getReport()));
+    }
+
+    @ExceptionHandler(DraftImportRefusedException.class)
+    public ResponseEntity<com.processpuzzle.starter.model.DraftImportReport> handleDraftImportRefused(DraftImportRefusedException ex) {
+        HttpStatus status = switch (ex.getReason()) {
+            case TOO_LARGE -> HttpStatus.PAYLOAD_TOO_LARGE;
+            case PENDING_DRAFTS -> HttpStatus.CONFLICT;
             case INVALID -> HttpStatus.UNPROCESSABLE_ENTITY;
         };
         return ResponseEntity.status(status).body(mapper.toModel(ex.getReport()));

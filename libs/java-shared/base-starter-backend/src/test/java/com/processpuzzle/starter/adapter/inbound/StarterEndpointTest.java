@@ -40,7 +40,8 @@ class StarterEndpointTest {
     private final com.processpuzzle.starter.usecase.UpgradeStarter upgrader = mock(com.processpuzzle.starter.usecase.UpgradeStarter.class);
     private final com.processpuzzle.starter.usecase.UninstallStarter uninstaller = mock(com.processpuzzle.starter.usecase.UninstallStarter.class);
     private final com.processpuzzle.starter.usecase.ExportBundle exporter = mock(com.processpuzzle.starter.usecase.ExportBundle.class);
-    private final StarterEndpoint endpoint = new StarterEndpoint(catalog, installer, importer, installed, upgrader, uninstaller, exporter, mapper, request);
+    private final com.processpuzzle.starter.usecase.ImportDefinitions draftImporter = mock(com.processpuzzle.starter.usecase.ImportDefinitions.class);
+    private final StarterEndpoint endpoint = new StarterEndpoint(catalog, installer, importer, installed, upgrader, uninstaller, exporter, draftImporter, mapper, request);
 
     @Test
     void listsAndFindsCatalogStarters() {
@@ -238,5 +239,38 @@ class StarterEndpointTest {
         assertThat(response.getHeaders().getContentDisposition().getFilename()).isEqualTo("inv-0.1.4.zip");
         assertThat(response.getHeaders().getContentDisposition().isAttachment()).isTrue();
         assertThat(response.getBody().getInputStream().readAllBytes()).containsExactly(1, 2, 3);
+    }
+
+    @Test
+    void importingDefinitionsPassesTheFlagsAndAnswersTheReportInTheApiShape() {
+        var report = new com.processpuzzle.starter.usecase.DraftImportReport(true,
+                com.processpuzzle.starter.usecase.DraftImportReport.Status.WOULD_APPLY, "organization",
+                List.of(new com.processpuzzle.starter.usecase.DraftImportReport.Item("entity", "boat",
+                        com.processpuzzle.starter.usecase.DraftImportReport.Action.KEEP_IN_USE, "a rule uses it")),
+                List.of(new com.processpuzzle.starter.usecase.DraftImportReport.Pending("rule", "r1", "CHANGED")),
+                List.of(new com.processpuzzle.starter.usecase.DraftImportReport.Problem("ERROR", "entity", "boat", "length", "lost")),
+                1, List.of(), List.of("note"));
+        when(draftImporter.execute(org.mockito.ArgumentMatchers.eq("acme"), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(true),
+                org.mockito.ArgumentMatchers.eq(false))).thenReturn(report);
+        MultipartFile file = new org.springframework.mock.web.MockMultipartFile("bundle", new byte[] {1});
+
+        var response = endpoint.importDefinitions("acme", file, true, null);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        var body = response.getBody();
+        assertThat(body.getStatus()).isEqualTo(com.processpuzzle.starter.model.DraftImportReport.StatusEnum.WOULD_APPLY);
+        assertThat(body.getScope()).isEqualTo("organization");
+        assertThat(body.getItems()).singleElement().satisfies(item -> {
+            assertThat(item.getAction()).isEqualTo(com.processpuzzle.starter.model.DraftImportItem.ActionEnum.KEEP_IN_USE);
+            assertThat(item.getNote()).isEqualTo("a rule uses it");
+        });
+        assertThat(body.getPendingDrafts()).singleElement().satisfies(pending ->
+                assertThat(pending.getChange()).isEqualTo(com.processpuzzle.starter.model.DraftImportPending.ChangeEnum.CHANGED));
+        assertThat(body.getReleaseProblems()).singleElement().satisfies(problem -> {
+            assertThat(problem.getSeverity()).isEqualTo(com.processpuzzle.starter.model.DraftImportProblem.SeverityEnum.ERROR);
+            assertThat(problem.getSubject()).isEqualTo("length");
+        });
+        assertThat(body.getMigrationSteps()).isEqualTo(1);
+        assertThat(body.getWarnings()).containsExactly("note");
     }
 }

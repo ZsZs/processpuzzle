@@ -199,7 +199,7 @@ class ImportBundleTest {
                 .isInstanceOfSatisfying(ImportRejectedException.class, e -> {
                     assertThat(e.getReason()).isEqualTo(ImportRejectedException.Reason.INVALID);
                     assertThat(e.getReport().errors()).extracting(ImportReport.Error::message)
-                            .contains("This bundle is an export of an organization, not a starter, and cannot be installed.");
+                            .contains("This bundle is an export of an organization, not a starter, and cannot be installed; import it into the draft instead.");
                 });
         assertThat(provenanceRepository.count()).isZero();
         assertThat(installedStarterRepository.count()).isZero();
