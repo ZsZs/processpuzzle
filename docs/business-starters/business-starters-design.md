@@ -622,6 +622,24 @@ In `base-starter-backend`, which already has the reader, the participants and th
 Designer: export and import on the installed-starters screen and for the whole organization. The import shows the dry
 run report first and imports on confirmation. Org admins only.
 
+#### 12.8.1 The screen (phase 5)
+
+The starters screen of `base-starter-frontend` has a section below the installed starters, `pp-definition-exchange`, with its own
+`DefinitionExchangeStore`:
+
+- **Export.** A choice of the whole organization or one installed domain starter (a starter that replaced the organization's
+  definitions has no scope of its own, so it is not offered), and for a starter the version to propose (empty: the default).
+  "Show what it holds" calls `GET .../export/report` and lists the files, the definitions never released, the carried files
+  and the warnings (among them the number of migration steps to review). "Download" calls `GET .../export` and saves the zip
+  under the name the server suggests. Changing the choice drops the report, so what is downloaded is what was shown.
+- **Import.** A file, and a "discard unreleased drafts in its scope" box. "Preview" is the dry run: what is added, replaced,
+  unchanged and removed, what is kept because it is in use, the unreleased work that refused it, the problems the next
+  release would find and the number of migration steps. "Import" is enabled only after a preview of the same file and the same
+  discard choice came back `would-apply`; changing either clears the preview. A refusal (409, 413, 422) is shown as a report,
+  not as an error. The result is drafts: the report says to review and release.
+- **Not done here.** The screen does not hide itself from people without administration rights; the server answers 403 and the
+  message is shown. `ImportAction` gained `keep` for the install report of phase 3b, translated in all five locales.
+
 ### 12.9 Trust
 
 An import file is untrusted, as §9 says. Before anything is written: the bundle size, file count and per-file limits
@@ -668,6 +686,6 @@ attributes or external references), since an SVG can carry script into the runni
 | 3a. Import into the draft | `base-starter-backend`, `base-release-backend`, `processpuzzle-core` | **Done.** `ImportDefinitions` (§12.5.1): organization scope or a starter installed here, per-definition add / replace / unchanged / remove, unreleased work refuses (409) unless discarded, a rolled-back first pass makes the report exact; `POST .../import`; `ReleasePreview` port (base-release) for pending drafts, queued steps and the release problems after the import. |
 | 3b. Install keeps | `base-starter-backend`, `base-release-backend` | **Done** (install; an upgrade already keeps what the organization changed). A domain install no longer answers 409 for an existing key: it writes the rest, reports the key as `keep` with its owner, records no provenance for it, and refuses only when a release error appears that was not there before (`ReleasePreview.problemsNow`, before and after the writes). A kind that cannot write definition by definition (no `supportsUpgrade`) cannot keep one, so a collision there still refuses. |
 | 4. Migrations from history | `base-release-backend`, `base-starter-backend`, `processpuzzle-core` | **Done.** A `starter:` export writes `migrations/<installed>-to-<version>.yaml` from the steps the workbench's releases applied since the install or last upgrade (§12.6.1); core port `ReleasedMigrationSteps`, implemented in base-release. |
-| 5. Designer | frontends | export and import screens, the report |
+| 5. Designer | `base-starter-frontend` | **Done.** `pp-definition-exchange` on the starters screen (§12.8.1): export report then download for the organization or an installed domain starter, import file with discard choice, dry-run report then import; `StarterService.exportReport/downloadExport/importDefinitions`. Admin rights are checked by the server. |
 | 6. Records | `base-entity-backend`, `base-starter-backend` | export with natural-key references, `upsert`; record fingerprints per starter; reference data upgraded by the rule of §12.10, 3 |
 | 7. Authoring loop | `processpuzzle-biz` | a STAGE workbench organization per starter, the loop of §12.4 written down; the gate's export check (§12.10, 4) |

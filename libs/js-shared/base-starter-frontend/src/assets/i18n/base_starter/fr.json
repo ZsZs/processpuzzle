@@ -22,7 +22,8 @@
     "action": {
       "create": "créer",
       "update": "mettre à jour",
-      "delete": "supprimer"
+      "delete": "supprimer",
+      "keep": "conservé"
     },
     "kind": {
       "entity": "Entité",
@@ -94,5 +95,42 @@
       "rejected": "Ne peut pas être retiré"
     },
     "summary": "{{removed}} à retirer"
+  },
+  "exchange": {
+    "title": "Exporter et importer des définitions",
+    "hint": "Sortez de cette organisation ce que les concepteurs ont construit, sous la forme du fichier dont se compose un starter, ou placez un tel fichier dans le brouillon. Seule la révision publiée est exportée et un import n’écrit que des brouillons : rien n’est en vigueur avant votre publication. Pour les administrateurs.",
+    "export": {
+      "title": "Exporter",
+      "scope": "Quoi",
+      "organization": "Toute l’organisation",
+      "version": "Version",
+      "show": "Afficher le contenu",
+      "download": "Télécharger",
+      "files": "{{count}} fichiers",
+      "notReleased": "Jamais publiées, donc absentes du fichier :"
+    },
+    "import": {
+      "title": "Importer dans le brouillon",
+      "discard": "Abandonner les brouillons non publiés de son périmètre",
+      "preview": "Aperçu",
+      "apply": "Importer",
+      "status": {
+        "applied": "Importé comme brouillons",
+        "would-apply": "Serait importé comme brouillons",
+        "rejected": "Refusé"
+      },
+      "summary": "{{add}} à ajouter, {{replace}} à remplacer, {{unchanged}} inchangés, {{remove}} à retirer",
+      "drafts": "L’import écrit des brouillons : vérifiez-les, puis publiez.",
+      "pending": "Travail non publié dans le périmètre. Publiez-le ou abandonnez-le :",
+      "problems": "La prochaine publication trouverait :",
+      "steps": "{{count}} étapes de migration s’exécuteront à la publication.",
+      "action": {
+        "add": "ajouter",
+        "replace": "remplacer",
+        "unchanged": "inchangé",
+        "remove": "retirer",
+        "keep-in-use": "conservé (utilisé)"
+      }
+    }
   }
 }

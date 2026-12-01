@@ -4,6 +4,7 @@ import { MatProgressBar } from '@angular/material/progress-bar';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { STARTER_IMPORT_I18N_SCOPE, STARTER_UNINSTALL_I18N_SCOPE, STARTER_UPGRADE_I18N_SCOPE } from '../base-starter.i18n';
 import { StarterImportStore } from '../domain/starter-import.store';
+import { DefinitionExchangeComponent } from './definition-exchange.component';
 import { ImportReportComponent } from './import-report.component';
 import { InstalledStartersComponent } from './installed-starters.component';
 import { UpgradeReportComponent } from './upgrade-report.component';
@@ -22,7 +23,7 @@ import { UpgradeReportComponent } from './upgrade-report.component';
 @Component({
   selector: 'pp-starter-import',
   standalone: true,
-  imports: [TranslocoPipe, MatButton, MatProgressBar, ImportReportComponent, InstalledStartersComponent, UpgradeReportComponent],
+  imports: [TranslocoPipe, MatButton, MatProgressBar, DefinitionExchangeComponent, ImportReportComponent, InstalledStartersComponent, UpgradeReportComponent],
   providers: [StarterImportStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -125,6 +126,8 @@ import { UpgradeReportComponent } from './upgrade-report.component';
           </button>
         </div>
       }
+
+      <pp-definition-exchange [starters]="store.installed()" />
     </div>
   `,
   styles: `

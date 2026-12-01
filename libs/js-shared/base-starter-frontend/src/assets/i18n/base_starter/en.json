@@ -22,7 +22,8 @@
     "action": {
       "create": "create",
       "update": "update",
-      "delete": "delete"
+      "delete": "delete",
+      "keep": "kept"
     },
     "kind": {
       "entity": "Entity",
@@ -94,5 +95,42 @@
       "rejected": "Cannot remove"
     },
     "summary": "{{removed}} to remove"
+  },
+  "exchange": {
+    "title": "Export and import definitions",
+    "hint": "Take what the designers built out of this organization as the file a starter is made of, or put such a file into the draft. Only the released revision is exported, and an import writes drafts only: nothing is live until you release. For administrators.",
+    "export": {
+      "title": "Export",
+      "scope": "What",
+      "organization": "The whole organization",
+      "version": "Version",
+      "show": "Show what it holds",
+      "download": "Download",
+      "files": "{{count}} files",
+      "notReleased": "Never released, so not in the file:"
+    },
+    "import": {
+      "title": "Import into the draft",
+      "discard": "Discard unreleased drafts in its scope",
+      "preview": "Preview",
+      "apply": "Import",
+      "status": {
+        "applied": "Imported as drafts",
+        "would-apply": "Would import as drafts",
+        "rejected": "Refused"
+      },
+      "summary": "{{add}} to add, {{replace}} to replace, {{unchanged}} unchanged, {{remove}} to remove",
+      "drafts": "The import writes drafts: review them, then release.",
+      "pending": "Unreleased work in the scope. Release it, or discard it:",
+      "problems": "The next release would find:",
+      "steps": "{{count}} migration steps will run when you release.",
+      "action": {
+        "add": "add",
+        "replace": "replace",
+        "unchanged": "unchanged",
+        "remove": "remove",
+        "keep-in-use": "kept (in use)"
+      }
+    }
   }
 }

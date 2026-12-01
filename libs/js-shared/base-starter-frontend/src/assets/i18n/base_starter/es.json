@@ -22,7 +22,8 @@
     "action": {
       "create": "crear",
       "update": "actualizar",
-      "delete": "eliminar"
+      "delete": "eliminar",
+      "keep": "conservado"
     },
     "kind": {
       "entity": "Entidad",
@@ -94,5 +95,42 @@
       "rejected": "No se puede quitar"
     },
     "summary": "{{removed}} por quitar"
+  },
+  "exchange": {
+    "title": "Exportar e importar definiciones",
+    "hint": "Saque de esta organización lo que construyeron los diseñadores, como el archivo del que se compone un starter, o ponga un archivo así en el borrador. Solo se exporta la revisión publicada y una importación solo escribe borradores: nada entra en vigor hasta que publique. Para administradores.",
+    "export": {
+      "title": "Exportar",
+      "scope": "Qué",
+      "organization": "Toda la organización",
+      "version": "Versión",
+      "show": "Mostrar el contenido",
+      "download": "Descargar",
+      "files": "{{count}} archivos",
+      "notReleased": "Nunca publicadas, por eso no están en el archivo:"
+    },
+    "import": {
+      "title": "Importar al borrador",
+      "discard": "Descartar los borradores sin publicar de su ámbito",
+      "preview": "Vista previa",
+      "apply": "Importar",
+      "status": {
+        "applied": "Importado como borradores",
+        "would-apply": "Se importaría como borradores",
+        "rejected": "Rechazado"
+      },
+      "summary": "{{add}} por añadir, {{replace}} por reemplazar, {{unchanged}} sin cambios, {{remove}} por quitar",
+      "drafts": "La importación escribe borradores: revíselos y luego publique.",
+      "pending": "Trabajo sin publicar en el ámbito. Publíquelo o descártelo:",
+      "problems": "La próxima publicación encontraría:",
+      "steps": "{{count}} pasos de migración se ejecutarán al publicar.",
+      "action": {
+        "add": "añadir",
+        "replace": "reemplazar",
+        "unchanged": "sin cambios",
+        "remove": "quitar",
+        "keep-in-use": "conservado (en uso)"
+      }
+    }
   }
 }
