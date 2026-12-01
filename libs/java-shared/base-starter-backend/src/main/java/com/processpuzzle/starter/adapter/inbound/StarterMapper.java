@@ -50,6 +50,7 @@ public class StarterMapper {
                 })));
         report.errors().forEach(error -> model.addErrorsItem(new ImportError().file(error.file()).message(error.message())));
         report.warnings().forEach(model::addWarningsItem);
+        report.exportDifferences().forEach(difference -> model.addExportDifferencesItem(new ImportError().file(difference.file()).message(difference.message())));
         return model;
     }
 

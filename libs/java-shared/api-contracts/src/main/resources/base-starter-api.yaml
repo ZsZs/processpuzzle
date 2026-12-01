@@ -31,7 +31,7 @@ info:
 
     The organization-scoped paths are scoped by {orgKey} exactly as the other feature APIs; see
     shared-api.yaml OrgKeyParam.
-  version: 0.5.0
+  version: 0.6.0
 
 servers:
   - url: 'http://localhost:8080/api/v1'
@@ -138,6 +138,15 @@ paths:
           in: query
           required: false
           description: Validate and report what would change, write nothing.
+          schema:
+            type: boolean
+            default: false
+        - name: checkExport
+          in: query
+          required: false
+          description: >-
+            With dryRun, also export the installed drafts inside the dry run and report what the export would not reproduce
+            (exportDifferences). The publish gate sets it.
           schema:
             type: boolean
             default: false
@@ -497,6 +506,13 @@ components:
             why; or that the mounts are drafts of the application, left for its owner to release.
           items:
             type: string
+        exportDifferences:
+          type: array
+          description: >-
+            Only with checkExport on a dry run: what the export of the installed drafts would not reproduce. Each names the
+            file and what differs. The publish gate fails on any; a real import never reports them.
+          items:
+            $ref: "#/components/schemas/ImportError"
 
     ImportSummary:
       type: object

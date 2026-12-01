@@ -60,7 +60,11 @@ public class EntityDefinitionImportParticipant implements DefinitionImportPartic
     /** The released definitions as {@code entities/<code>.yaml}; see {@link EntityDefinitionExporter}. */
     @Override
     public ExportResult export(String orgKey, Set<String> keys) {
-        return exporter.export(orgKey, keys);
+        return export(orgKey, keys, Channel.RELEASED);
+    }
+
+    public ExportResult export(String orgKey, Set<String> keys, Channel channel) {
+        return exporter.export(orgKey, keys, channel);
     }
 
     private static final String LIST = "entityDefinitions";

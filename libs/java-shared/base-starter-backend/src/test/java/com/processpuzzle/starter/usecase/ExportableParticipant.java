@@ -53,8 +53,9 @@ class ExportableParticipant extends FakeParticipant {
         return all;
     }
 
+    /** Released keys export their released text; draft-only keys are not released, in either channel's answer. */
     @Override
-    public ExportResult export(String orgKey, Set<String> keys) {
+    public ExportResult export(String orgKey, Set<String> keys, com.processpuzzle.core.definition.Channel channel) {
         exportedInReadOnlyTransaction = org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()
                 && org.springframework.transaction.support.TransactionSynchronizationManager.isCurrentTransactionReadOnly();
         List<ExportedFile> files = new ArrayList<>();

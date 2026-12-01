@@ -83,10 +83,11 @@ public class StarterEndpoint implements BaseStarterApi {
     }
 
     @Override
-    public ResponseEntity<ImportReport> importBundle(String orgKey, MultipartFile bundle, Boolean dryRun) {
+    public ResponseEntity<ImportReport> importBundle(String orgKey, MultipartFile bundle, Boolean dryRun, Boolean checkExport) {
         try (InputStream input = bundle.getInputStream()) {
             return ResponseEntity.ok(mapper.toModel(
-                    importBundle.execute(orgKey, input, Boolean.TRUE.equals(dryRun), principalName())));
+                    importBundle.execute(orgKey, input, Boolean.TRUE.equals(dryRun), principalName(), null,
+                            Boolean.TRUE.equals(checkExport))));
         } catch (IOException e) {
             throw new UncheckedIOException("Unable to read the uploaded bundle", e);
         }

@@ -73,7 +73,11 @@ public class ModuleImportParticipant implements DefinitionImportParticipant {
     /** The released modules, one file each; see {@link ModuleDefinitionExporter}. */
     @Override
     public ExportResult export(String orgKey, Set<String> keys) {
-        return exporter.export(orgKey, keys);
+        return export(orgKey, keys, Channel.RELEASED);
+    }
+
+    public ExportResult export(String orgKey, Set<String> keys, Channel channel) {
+        return exporter.export(orgKey, keys, channel);
     }
 
     @Override

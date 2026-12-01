@@ -68,7 +68,11 @@ public class TranslationImportParticipant implements DefinitionImportParticipant
     /** The released texts, one file per owner and locale; see {@link TranslationExporter}. */
     @Override
     public ExportResult export(String orgKey, Set<String> keys) {
-        return exporter.export(orgKey, keys);
+        return export(orgKey, keys, Channel.RELEASED);
+    }
+
+    public ExportResult export(String orgKey, Set<String> keys, Channel channel) {
+        return exporter.export(orgKey, keys, channel);
     }
 
     public TranslationImportParticipant(UploadModuleTranslations upload, UploadAppTranslations uploadApp,

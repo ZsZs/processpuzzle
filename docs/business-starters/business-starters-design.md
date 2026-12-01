@@ -722,6 +722,25 @@ attributes or external references), since an SVG can carry script into the runni
    the exporter drifting apart. The comparison is of parsed content, not bytes (§12.3): defaults the export writes
    out, and keys it sorts, are not differences.
 
+#### 12.10.1 Built: the export channel and the gate's export check (phase 7)
+
+- **Channel (7a).** `DefinitionImportParticipant.export(orgKey, keys, Channel)`. `RELEASED` is what the organization runs (the
+  default, and what every export of a starter or an organization uses). `DRAFT` is the revision an install or an upgrade just
+  wrote: installs write drafts, so the gate reads the drafts of the bundle's own keys. Each feature library answers both
+  channels; a key without a revision in the channel is named in `notReleased`.
+- **Check (7b).** `ImportBundle` with `checkExport` on a dry run: after the install wrote, inside its transaction and before the
+  rollback, each kind that can export is exported in the draft channel for the bundle's keys, and each exported file is
+  compared with the bundle's file. YAML and JSON are compared as parsed content: every field and every list item the bundle's
+  file holds must be in the export with the same value; what the export adds (mapper defaults) is not a difference. Other
+  files are compared by bytes. A bundle key with no draft, an exported file the bundle lacks, and a difference each produce a
+  report entry (`exportDifferences`, file and message). `POST .../definitions/import?dryRun=true&checkExport=true`.
+- **Gate.** `publish-business-starters.yml` sends `checkExport` when the repository variable `STARTER_EXPORT_CHECK` is `true`
+  and fails the gate on any difference (`check-dry-run-report.mjs`). The variable is unset on purpose until one run against
+  STAGE has been read: the check has been tested with fakes and the real starters have not been exported through it yet.
+- **Not covered.** The draft channel of each feature is tested by the shared checks, not by a database test per kind; the first
+  STAGE run is the test of the real starters. Assets and translations are compared by content, and a starter that brings a
+  kind with no export is not checked for that kind.
+
 ### 12.11 Plan
 
 | Phase | Where | Content |
@@ -734,4 +753,5 @@ attributes or external references), since an SVG can carry script into the runni
 | 5. Designer | `base-starter-frontend` | **Done.** `pp-definition-exchange` on the starters screen (§12.8.1): export report then download for the organization or an installed domain starter, import file with discard choice, dry-run report then import; `StarterService.exportReport/downloadExport/importDefinitions`. Admin rights are checked by the server. |
 | 6a. Records export and import | `base-entity-backend`, `api-contracts` | **Done** (§12.7.1): `GET .../records/export` (+ `/report`) and `POST .../records/import?mode=add|upsert&dryRun=`; `LoadRecordsUseCase` gains UPSERT; references by natural key. |
 | 6b. Starter records | `processpuzzle-core`, `base-entity-backend`, `base-release-backend`, `base-starter-backend` | **Done** (§12.7.2): record fingerprints per starter, refresh-or-keep on install and upgrade, never deleted. Records in a starter *export* are not done (6c). |
-| 7. Authoring loop | `processpuzzle-biz` | a STAGE workbench organization per starter, the loop of §12.4 written down; the gate's export check (§12.10, 4) |
+| 7a. Export channel | `processpuzzle-core` and the feature libraries | **Done** (§12.10, 4a): `export(orgKey, keys, Channel)`; the draft channel is what the gate reads after an install. |
+| 7b. Export check and loop | `base-starter-backend`, `processpuzzle-biz` | **Done** (§12.10, 4b): the dry run answers `checkExport`; the gate fails on a difference when `STARTER_EXPORT_CHECK` is true (off until STAGE has run it). The loop is `docs/starter-authoring-loop.md` in biz. Still open: the STAGE workbench organizations. |

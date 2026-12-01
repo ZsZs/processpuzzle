@@ -1,5 +1,7 @@
 package com.processpuzzle.app.adapter.inbound;
 
+import com.processpuzzle.core.definition.Channel;
+import com.processpuzzle.app.domain.AppGraph;
 import com.processpuzzle.app.adapter.inbound.dto.AppYamlDocument;
 import com.processpuzzle.app.domain.AppDefinition;
 import com.processpuzzle.app.domain.AppDefinitionRepository;
@@ -39,16 +41,23 @@ public class AppDefinitionExporter {
 
     @Transactional(readOnly = true)
     public ExportResult export(String orgKey, Set<String> keys) {
-        List<AppDefinition> published = repository.findByOrgKey(orgKey).stream()
-                .filter(app -> keys.contains(app.getId()) && app.hasPublishedRevision())
+        return export(orgKey, keys, Channel.RELEASED);
+    }
+
+    /** The apps of {@code channel}: its published graph, or the draft graph the designers are working on. */
+    @Transactional(readOnly = true)
+    public ExportResult export(String orgKey, Set<String> keys, Channel channel) {
+        boolean draft = channel == Channel.DRAFT;
+        List<AppDefinition> found = repository.findByOrgKey(orgKey).stream()
+                .filter(app -> keys.contains(app.getId()) && (draft ? app.getDraftGraph() != null : app.hasPublishedRevision()))
                 .sorted(Comparator.comparing(AppDefinition::getId))
                 .toList();
         Set<String> notReleased = new LinkedHashSet<>(keys);
         List<ExportedFile> files = new ArrayList<>();
-        for (AppDefinition app : published) {
+        for (AppDefinition app : found) {
             notReleased.remove(app.getId());
             files.add(new ExportedFile(GROUP + ExportedFile.fileName(app.getId()) + ".yaml",
-                    CanonicalYaml.of(new AppYamlDocument(List.of(entry(app))), Set.of())));
+                    CanonicalYaml.of(new AppYamlDocument(List.of(entry(app, app.graphFor(draft)))), Set.of())));
         }
         return new ExportResult(files, notReleased);
     }
@@ -60,8 +69,8 @@ public class AppDefinitionExporter {
                 .collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new));
     }
 
-    private AppDefinitionInput entry(AppDefinition app) {
-        com.processpuzzle.app.model.AppDefinition model = mapper.toModel(app, app.getPublishedGraph());
+    private AppDefinitionInput entry(AppDefinition app, AppGraph graph) {
+        com.processpuzzle.app.model.AppDefinition model = mapper.toModel(app, graph);
         AppDefinitionInput entry = new AppDefinitionInput(model.getId(), model.getName());
         entry.setTranslocoId(model.getTranslocoId());
         entry.setDescription(model.getDescription());

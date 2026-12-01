@@ -7,9 +7,12 @@ import java.util.List;
  *
  * @param starterId null when the bundle was refused before its manifest could be read
  * @param warnings  what was not done for want of a place, such as a module installed but not mounted; never a refusal
+ * @param exportDifferences what the export of the installed definitions would not reproduce, when the import was asked to
+ *                        check it (the publish gate, design §12.10, 4): each names the file and what differs; never a refusal
  */
 public record ImportReport(boolean dryRun, Status status, String starterId, String version,
-                           List<Item> items, List<Error> errors, List<String> warnings) {
+                           List<Item> items, List<Error> errors, List<String> warnings,
+                           List<Error> exportDifferences) {
 
     /** The kind of an item that is a module mounted into, or taken out of, the application — not a definition. */
     public static final String MOUNT = "mount";
@@ -43,6 +46,12 @@ public record ImportReport(boolean dryRun, Status status, String starterId, Stri
         items = items == null ? List.of() : List.copyOf(items);
         errors = errors == null ? List.of() : List.copyOf(errors);
         warnings = warnings == null ? List.of() : List.copyOf(warnings);
+        exportDifferences = exportDifferences == null ? List.of() : List.copyOf(exportDifferences);
+    }
+
+    public ImportReport(boolean dryRun, Status status, String starterId, String version, List<Item> items, List<Error> errors,
+                        List<String> warnings) {
+        this(dryRun, status, starterId, version, items, errors, warnings, List.of());
     }
 
     public ImportReport(boolean dryRun, Status status, String starterId, String version, List<Item> items, List<Error> errors) {
