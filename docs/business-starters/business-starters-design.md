@@ -228,6 +228,9 @@ Exporting an organization's definitions to a file and importing such a file is u
 content is not official, not tested and fully untrusted. It reuses the byte-based importer later, under its own
 design. Exports never go into the `processpuzzle-starters` bucket.
 
+That design is §12 (decision 12, 2026-11-30). An export has the starter's own layout, so it is also how a starter's
+next version is authored, but it still reaches the bucket only through Git and CI.
+
 ## 10. Status and next steps
 
 Done (2026-10-06), in `processpuzzle`:
@@ -370,3 +373,197 @@ placeholder; a shell a designer has saved stays.
 | 7. CI gate | `publish-business-starters.yml` | **In review** (biz #202). The gate still dry-runs each bundle on its own, and a domain starter's dry run now includes mounting its modules: a module "installed but not mounted" fails the gate (`check-dry-run-report.mjs`). There is **no all-starters dry run**: a dry run is rolled back, so it cannot show two starters clashing, and a real install would leave data in the gate organization. Keys cannot clash (prefix convention, unique prefixes in the packager); what remains — entity names and mount base paths, including the default shell's `home` — is compared across all domain starters by `check-coexistence.mjs` on every pull request (§11.2's known limit, as far as it can be checked before an install). Commons are unchanged: skipped by the gate and installed by the platform's rollout. |
 
 Phases 1–3 make domain starters usable; 4–7 follow independently.
+
+## 12. Export and import (decision 12, 2026-11-30)
+
+Status: design, nothing built. Where this section and §7 or 11b disagree, this section wins once it is built.
+
+### 12.1 Why
+
+A starter is authored by hand today: edit the YAML in `processpuzzle-biz/business-starters/`, raise the version, let
+CI publish it, upgrade an organization on STAGE and look at the result. The designers can build everything a starter
+holds, but nothing carries what they built back into a starter. A customer has the opposite gap: what they designed
+lives only in their organization's database, with no copy they can keep.
+
+### 12.2 Decisions
+
+1. **Git is the single source of truth for starters.** Git has the review, the history, the diffs, the immutable
+   versions and the CI gate. The `processpuzzle-starters` bucket is a distribution copy built from Git, like a Maven
+   repository built from source, and can be rebuilt from it at any time. An organization where a starter is designed
+   (the *workbench*) is only a workspace: a STAGE reset may wipe it.
+2. **An export has the starter's own layout** (`manifest.yaml`, `entities/`, `states/`, `rules/`, `modules/`,
+   `translations/`, `assets/`, `migrations/`, ...), zipped. Unzipped over `business-starters/<id>/` it is the next
+   version of that starter, ready for a pull request.
+3. **An export holds everything**, every kind a starter can hold. Nothing is left out because it is hard.
+4. **An export holds the released revision**, the one that was tested. `ExportAppDefinition` exports the draft
+   today and changes accordingly.
+5. **Collisions are no longer refused** (supersedes 11b). An install, an upgrade and an import treat a definition
+   that already exists the way an upgrade treats a customized one (§12.5). Data that no longer fits is migrated
+   through release steps, not prevented by refusing the change.
+6. **Import replaces into the draft** (§12.5). Nothing an import writes is live before the organization releases it.
+7. **Records are exported and imported separately** from definitions (§12.7).
+8. **Exports never go into the bucket**, unchanged from §9. ProcessPuzzle publishes a starter version by committing
+   an export to Git, not by importing into the bucket.
+
+### 12.3 What an export holds
+
+Two scopes:
+
+| Scope | Holds | Manifest | Publishable |
+|---|---|---|---|
+| `starter:<id>` | The definitions of an installed starter: the keys its provenance records, plus definitions added under its `keyPrefix` | `manifestVersion: 3`, the starter's `id`, `keyPrefix`, `common`, `mounts` | Yes, after review in Git |
+| `organization` | Every definition of the organization, the application included | `kind: export`, `scope: organization` | No: the packager refuses `kind: export` |
+
+- **Released revision only** (decision 4). A definition that was never released is left out and named in the export's
+  report.
+- **Commons are left out.** A definition a common owns stays out of a `starter:` export. The manifest names the common
+  and its `minVersion`, as a hand-written one does. A common is written directly in YAML (§12.10).
+- **Version.** A `starter:` export asks for the target version. It proposes the installed version with its patch
+  number raised. The pull request can still change it.
+- **Migrations.** A `starter:` export writes `migrations/<installed>-to-<target>.yaml` from the workbench's release
+  history (§12.6).
+- **Stable output.** The same definitions always give the same bytes: fields in schema order, lists sorted wherever
+  their order means nothing, LF line endings, one trailing newline, no server-assigned fields (orgKey, status,
+  version, ids, timestamps). Without this, every export is a noisy diff in Git. This follows the fingerprint's rule,
+  which does not depend on attribute order either (#1547).
+- **Round trip.** Importing an export into an empty organization and exporting again gives the same bytes. A
+  `starter:` export of a fresh install of version *n* gives back version *n*'s files, apart from formatting a
+  hand-written file did differently.
+
+### 12.4 The authoring loop
+
+1. A workbench organization on STAGE installs the starter's published version *n*.
+2. The designers change it, and the organization releases. The release problems are resolved with steps (definition
+   migrations, §12.3 of the migrations concept), so the release history records how the data has to change.
+3. Export, scope `starter:<id>`, target *n+1*.
+4. Unzip over `business-starters/<id>/`, check `git diff`, open a pull request. CI packages, gates and publishes as
+   today.
+5. Organizations on *n* upgrade to *n+1*. The upgrade writes drafts and queues the exported migration steps.
+
+The import (§12.5) is the fallback in this loop: it puts an earlier export back into the workbench. Later, a
+"Propose as pull request" action may open the pull request through the GitHub API. It still never writes the bucket.
+
+### 12.5 Import: replace into the draft
+
+An import reads an export zip through the same `BundleReader` and participants as an install, with its own rules:
+
+- **Scope.** The file's manifest says what it covers: `organization`, or the keys of one starter (its provenance and
+  `keyPrefix`). Inside the scope the file is authoritative. Outside it, nothing is touched.
+- **Per definition**, inside the scope:
+
+  | In the file | In the organization | Result |
+  |---|---|---|
+  | yes | no | added as a draft |
+  | yes | yes, same fingerprint | unchanged, no draft |
+  | yes | yes, different | its draft is replaced by the file's |
+  | no | yes | removed as a draft (a removal the next release carries out) |
+
+- **Provenance.** A definition a starter installed and the import changes no longer matches its recorded
+  fingerprint, so it counts as customized: the next upgrade keeps it (the `UpgradePlanner` rules). The import records
+  its own provenance (`source: import`, the file's sha256), not a starter's.
+- **Pending drafts.** If the organization has unreleased drafts or pending migration steps inside the scope, the
+  import refuses (409) and lists them, unless the caller asks to discard them (`discardDrafts=true`). An import never
+  merges into a draft a designer is working on.
+- **Migrations.** A file whose `migrations/<from>-to-<to>.yaml` starts from the version the organization has installed
+  queues its steps as pending steps, as an upgrade does. Otherwise the release problems are resolved by hand in the
+  Release section.
+- **Nothing goes live.** The release runs every check against the data as the steps leave it. A problem no step
+  resolves refuses the release, not the import.
+- **Dry run.** The same transaction rolled back. The report lists each definition's result from the table, the drafts
+  it would discard, and the release problems the pending release would have afterwards (the pending view is computed
+  inside the rolled-back transaction).
+- **The application.** An `organization` import replaces the app's draft like any other definition. A `starter:`
+  import merges the starter's mounts into the app's draft, as an install does (11a).
+
+The same table, with "keep the organization's" instead of "replace" for a definition that differs, is what an install
+or an upgrade does to a key that exists already (decision 5). An install therefore no longer answers 409 for a
+collision. It reports the key as kept, and the organization's version wins. There is no "replace" option (§12.10, 2).
+
+### 12.6 Migration steps from the release history
+
+Each release stores the steps it ran (migrations concept §12.3, decision 9). A `starter:` export collects the steps
+of the workbench's releases since the starter's install or last upgrade, in release order, keeps only those on the
+starter's keys, and writes them as `migrations/<installed>-to-<target>.yaml` (`MigrationFile`). The author reviews
+them in the pull request like any other file. A step a later release made pointless still runs. It does no harm, and
+the author may remove it.
+
+This is the Flyway-like part: every published version is a file in Git, and every change of the data between two
+versions is a file next to it, so a skipped version is a chain of upgrades whose steps run one version at a time.
+
+### 12.7 Records: a separate export and import
+
+Seeding loads records once, at install, and never again. The data of an organization lives only in its database.
+Moving from seeding to importing:
+
+- **Export.** Per entity or all, in the `default-entities/` format (`entityDefinitionCode`, `payload`). A reference
+  to another record is written by that record's natural key, not by its id, so the file loads into another
+  organization. An entity without a natural key is exported, but can only be added on import, never matched.
+- **Import modes.** `add`: today's `LoadRecordsUseCase`, where a record whose natural key exists is left as it is.
+  `upsert`: such a record is updated. Nothing is ever deleted. A dry run reports per record, as today.
+- **A starter's reference data** (boat classes, sailing clubs, sailing areas) loads with `upsert` on an upgrade, so a
+  new starter version can add and correct records. A record the organization changed is a customization, just as a
+  definition is, and is kept (§12.10, 3).
+- **Customer data** export/import is backup and portability, never seeding.
+
+### 12.8 API and screens (sketch)
+
+In `base-starter-backend`, which already has the reader, the participants and the provenance:
+
+- `GET /organizations/{orgKey}/export?scope=organization|starter:{id}&version=` returns `application/zip` and a report
+  of what was left out.
+- `POST /organizations/{orgKey}/import?dryRun=&discardDrafts=` (multipart zip) returns the import report.
+- `GET /organizations/{orgKey}/records/export?entities=` and
+  `POST /organizations/{orgKey}/records/import?mode=add|upsert&dryRun=`.
+- SPI: each `DefinitionImportParticipant` gains `export(orgKey, keys)`, which returns its files in canonical form.
+  App, state machine and workflow exports exist already and move behind it.
+
+Designer: export and import on the installed-starters screen and for the whole organization. The import shows the dry
+run report first and imports on confirmation. Org admins only.
+
+### 12.9 Trust
+
+An import file is untrusted, as §9 says. Before anything is written: the bundle size, file count and per-file limits
+(`base-starter.bundle.max-file-bytes`), path checks (no `..`, no absolute paths), a YAML parser with alias and depth
+limits, schema and cross-reference validation as for an install, and **SVG assets sanitized** (no `script`, event
+attributes or external references), since an SVG can carry script into the running application.
+
+### 12.10 Questions decided (2026-12-01)
+
+1. **How is a common authored?** Decided 2026-12-01: export and import cover the ordinary starters first. A common
+   is still written directly in YAML. Its definitions live in the common's own data space, not in a workbench
+   organization.
+2. **An install meets a definition that exists.** Decided 2026-12-01: the organization's version is always kept, and
+   there is no "replace" option. Replacing would discard what the customer designed and could break their data. A
+   key is a definition's identifier (an entity code such as `sailrc-race`, a rule id, a module key). Because of the
+   prefix convention, this mostly happens after an import of a starter's export, or after a reinstall before the
+   next release has removed the old definitions. If the kept version breaks a reference of the starter (for example
+   a module shows an attribute the organization removed), the cross-reference check refuses the install (409) and
+   names both definitions. So the only refusal left is a real inconsistency.
+3. **An upgrade meets a reference record the organization changed.** Decided 2026-12-01: the record is kept. When a
+   starter loads a record, its natural key and a fingerprint of its payload are stored per starter (a new table,
+   next to the definitions' provenance). On upgrade:
+
+   | Record | Result |
+   |---|---|
+   | unchanged by the organization (fingerprint matches) | updated to the starter's values |
+   | changed by the organization | kept, listed in the upgrade report |
+   | new in the starter | added |
+   | dropped from the starter | kept: an upgrade never deletes data |
+
+   An update keeps the record's id, so references to it stay valid. A record without a natural key cannot be
+   matched, so it is only ever added.
+4. **Export check in CI.** Decided 2026-12-01: yes. The gate exports the starter inside its dry-run install, before
+   the rollback, and compares the files with the bundle's. A difference fails the gate. This catches the importer and
+   the exporter drifting apart.
+
+### 12.11 Plan
+
+| Phase | Where | Content |
+|---|---|---|
+| 1. Export SPI | every feature with an import participant | `export(orgKey, keys)`, released revision, canonical form; round-trip test per kind |
+| 2. Bundle export | `base-starter-backend` | the two scopes, manifest, commons left out, zip, endpoint |
+| 3. Import into the draft | `base-starter-backend`, SPI | §12.5, dry-run report; install and upgrade keep instead of refusing (decision 5) |
+| 4. Migrations from history | `base-release-backend`, `base-starter-backend` | §12.6 |
+| 5. Designer | frontends | export and import screens, the report |
+| 6. Records | `base-entity-backend`, `base-starter-backend` | export with natural-key references, `upsert`; record fingerprints per starter; reference data upgraded by the rule of §12.10, 3 |
+| 7. Authoring loop | `processpuzzle-biz` | a STAGE workbench organization per starter, the loop of §12.4 written down; the gate's export check (§12.10, 4) |
