@@ -9,6 +9,8 @@ import com.processpuzzle.baseentity.instances.usecases.outbound.EntityDefinition
 import com.processpuzzle.baseentity.instances.usecases.outbound.EntityDefinitionView;
 import com.processpuzzle.core.definition.CanonicalYaml;
 import com.processpuzzle.core.definition.Channel;
+import com.processpuzzle.core.definition.RecordExportPort;
+import java.util.TreeSet;
 import com.processpuzzle.core.tenancy.OrganizationGuard;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -38,7 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Component
 @Transactional(readOnly = true)
-public class ExportRecordsUseCase {
+public class ExportRecordsUseCase implements RecordExportPort {
 
     /**
      * @param yaml     the file
@@ -111,17 +113,63 @@ public class ExportRecordsUseCase {
         Set<String> snapshots = definitions.snapshotsOf(orgKey, definition.code()).keySet();
         List<Map<String, Object>> payloads = new ArrayList<>();
         for (EntityObject stored : scope.findAll(orgKey, definition.code())) {
-            Map<String, Object> payload = new TreeMap<>(stored.getPayload() == null ? Map.of() : stored.getPayload());
-            snapshots.forEach(payload::remove);
-            for (EntityAttributeView attribute : definition.attributes()) {
-                if (attribute.linkedEntityType() != null && !attribute.embeddedComponent() && payload.containsKey(attribute.code())) {
-                    withReferenceByKey(orgKey, definition.code(), attribute, payload, warnings);
-                }
-            }
-            payloads.add(payload);
+            payloads.add(payloadOf(orgKey, definition, stored, snapshots, warnings));
         }
         payloads.sort(Comparator.comparing(payload -> sortKey(definition, payload)));
         return payloads;
+    }
+
+    /** One record as the file holds it: references by natural key, derived snapshot values left out. */
+    private Map<String, Object> payloadOf(String orgKey, EntityDefinitionView definition, EntityObject stored, Set<String> snapshots,
+                                          List<String> warnings) {
+        Map<String, Object> payload = new TreeMap<>(stored.getPayload() == null ? Map.of() : stored.getPayload());
+        snapshots.forEach(payload::remove);
+        for (EntityAttributeView attribute : definition.attributes()) {
+            if (attribute.linkedEntityType() != null && !attribute.embeddedComponent() && payload.containsKey(attribute.code())) {
+                withReferenceByKey(orgKey, definition.code(), attribute, payload, warnings);
+            }
+        }
+        return payload;
+    }
+
+    /**
+     * The records of the given keys (see {@link com.processpuzzle.core.definition.RecordState}), as a records file in the
+     * canonical form, sorted by key. A key whose type or record is gone from the organization is named as missing. Read only.
+     */
+    @Override
+    public RecordExport exportRecords(String orgKey, Set<String> recordKeys) {
+        List<String> warnings = new ArrayList<>();
+        List<String> missing = new ArrayList<>();
+        List<Map<String, Object>> entities = new ArrayList<>();
+        for (String key : new TreeSet<>(recordKeys)) {
+            Optional<Map<String, Object>> entry = entryOf(orgKey, key, warnings);
+            if (entry.isEmpty()) {
+                missing.add(key);
+            } else {
+                entities.add(entry.get());
+            }
+        }
+        return new RecordExport(CanonicalYaml.of(Map.of("entities", entities), Set.of()), missing);
+    }
+
+    /** The entry of the record with {@code key}: its type is the key's first part, its natural key the rest, as the key names it. */
+    private Optional<Map<String, Object>> entryOf(String orgKey, String key, List<String> warnings) {
+        int separator = key.indexOf('\u0001');
+        int attributesEnd = separator < 0 ? -1 : key.indexOf('\u0001', separator + 1);
+        if (attributesEnd < 0) {
+            return Optional.empty();
+        }
+        String code = key.substring(0, separator);
+        List<String> attributes = List.of(key.substring(separator + 1, attributesEnd).split(","));
+        Optional<EntityDefinitionView> definition = definitions.findByCode(orgKey, code);
+        if (definition.isEmpty()) {
+            return Optional.empty();
+        }
+        Set<String> snapshots = definitions.snapshotsOf(orgKey, code).keySet();
+        return scope.findAll(orgKey, code).stream()
+                .filter(stored -> RecordPlanner.keyOf(code, attributes, stored.getPayload()).filter(key::equals).isPresent())
+                .findFirst()
+                .map(stored -> entry(code, payloadOf(orgKey, definition.get(), stored, snapshots, warnings)));
     }
 
     /** Replaces the id (or ids) the attribute holds by references to those records' natural keys, or drops the attribute. */

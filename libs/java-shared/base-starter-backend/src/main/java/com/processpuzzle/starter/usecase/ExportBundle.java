@@ -5,6 +5,8 @@ import com.processpuzzle.core.definition.DefinitionKinds;
 import com.processpuzzle.core.definition.ExportResult;
 import com.processpuzzle.core.definition.ExportedFile;
 import com.processpuzzle.core.definition.MigrationStep;
+import com.processpuzzle.core.definition.RecordExportPort;
+import com.processpuzzle.core.definition.RecordProvenancePort;
 import com.processpuzzle.core.definition.ReleasedMigrationSteps;
 import com.processpuzzle.core.tenancy.OrganizationGuard;
 import com.processpuzzle.starter.bundle.BundleReader;
@@ -62,6 +64,9 @@ public class ExportBundle {
 
     static final String STARTER_SCOPE = "starter:";
 
+    /** Where the records a starter's export writes go: beside the starter's other seed data. */
+    static final String RECORDS_PATH = "seed/records.yaml";
+
     private final OrganizationGuard guard;
     private final InstalledStarterRepository installedRepository;
     private final DefinitionProvenanceRepository provenanceRepository;
@@ -71,22 +76,40 @@ public class ExportBundle {
     private final KeyPrefixRules keyPrefixRules;
     private final TransactionTemplate readOnly;
     private final ObjectProvider<ReleasedMigrationSteps> history;
+    private final ObjectProvider<RecordProvenancePort> recordProvenance;
+    private final ObjectProvider<RecordExportPort> recordExport;
 
-    /** For a caller whose host keeps no release history, such as a test. */
+    /** For a caller whose host keeps no release history or tracked records, such as a test. */
     public ExportBundle(OrganizationGuard guard, InstalledStarterRepository installedRepository,
                         DefinitionProvenanceRepository provenanceRepository, ImportParticipants participants,
                         InstallStarter installer, BundleReader reader, KeyPrefixRules keyPrefixRules,
                         PlatformTransactionManager transactionManager) {
         this(guard, installedRepository, provenanceRepository, participants, installer, reader, keyPrefixRules,
-                transactionManager, null);
+                transactionManager, null, null, null);
     }
 
-    @Autowired
+    /** For a host that keeps release history but tracks no records; the installed records are carried. */
     public ExportBundle(OrganizationGuard guard, InstalledStarterRepository installedRepository,
                         DefinitionProvenanceRepository provenanceRepository, ImportParticipants participants,
                         InstallStarter installer, BundleReader reader, KeyPrefixRules keyPrefixRules,
                         PlatformTransactionManager transactionManager, ObjectProvider<ReleasedMigrationSteps> history) {
+        this(guard, installedRepository, provenanceRepository, participants, installer, reader, keyPrefixRules,
+                transactionManager, history, null, null);
+    }
+
+    /**
+     * @param recordProvenance what each starter wrote of the seed records; with {@code recordExport}, the records file the export
+     *                         writes from them. Null for a host that does not track records: the installed records are carried.
+     */
+    @Autowired
+    public ExportBundle(OrganizationGuard guard, InstalledStarterRepository installedRepository,
+                        DefinitionProvenanceRepository provenanceRepository, ImportParticipants participants,
+                        InstallStarter installer, BundleReader reader, KeyPrefixRules keyPrefixRules,
+                        PlatformTransactionManager transactionManager, ObjectProvider<ReleasedMigrationSteps> history,
+                        ObjectProvider<RecordProvenancePort> recordProvenance, ObjectProvider<RecordExportPort> recordExport) {
         this.history = history;
+        this.recordProvenance = recordProvenance;
+        this.recordExport = recordExport;
         this.guard = guard;
         this.installedRepository = installedRepository;
         this.provenanceRepository = provenanceRepository;
@@ -142,14 +165,22 @@ public class ExportBundle {
         String version = proposedVersion(installed.getVersion(), requestedVersion);
         Collected collected = inReadOnlyTransaction(() -> collect(orgKey,
                 Selection.starter(original.manifest().keyPrefix(), provenanceKeys(orgKey, starterId))));
-        Carried carried = carry(original, collected);
+        Optional<RecordExportPort.RecordExport> records = inReadOnlyTransaction(() -> ownedRecords(orgKey, starterId));
+        Carried carried = carry(original, collected, records.isPresent());
         Map<String, List<String>> contents = new LinkedHashMap<>(collected.contents());
         contents.putAll(carried.contents());
         Map<String, byte[]> files = new LinkedHashMap<>(collected.files());
         files.putAll(carried.files());
         List<String> warnings = new ArrayList<>();
+        List<ExportReport.FileEntry> generated = new ArrayList<>();
+        records.ifPresent(owned -> {
+            files.put(RECORDS_PATH, owned.yaml());
+            contents.put(ContentGroups.RECORDS, List.of(RECORDS_PATH));
+            generated.add(new ExportReport.FileEntry(RECORDS_PATH, "records"));
+            owned.missing().forEach(key -> warnings.add("The record '" + key.replace('\u0001', ' ')
+                    + "' the starter wrote is no longer in the organization, so it is not in the export."));
+        });
         List<String> migrations = null;
-        List<String> generated = List.of();
         if (notNewer(version, installed.getVersion())) {
             warnings.add("Version " + version + " is not newer than the installed " + installed.getVersion()
                     + "; a published version is immutable, so CI refuses changed content under it.");
@@ -161,7 +192,7 @@ public class ExportBundle {
                 files.put(path, migration.get().toYaml());
                 migrations = new ArrayList<>(original.manifest().migrations());
                 migrations.add(path);
-                generated = List.of(path);
+                generated.add(new ExportReport.FileEntry(path, "migration"));
             }
         }
         byte[] manifest = ExportManifests.forStarter(manifestOf(installedZip), version, contents, migrations);
@@ -230,7 +261,7 @@ public class ExportBundle {
     }
 
     private Result finish(String scope, String id, String version, byte[] manifest, Map<String, byte[]> files,
-                          Collected collected, List<String> carriedPaths, List<String> generatedPaths,
+                          Collected collected, List<String> carriedPaths, List<ExportReport.FileEntry> generated,
                           List<String> extraWarnings) {
         byte[] zip = BundleWriter.write(manifest, files);
         List<String> warnings = new ArrayList<>(collected.warnings());
@@ -238,7 +269,7 @@ public class ExportBundle {
         checkImportable(zip, warnings);
         List<ExportReport.FileEntry> entries = new ArrayList<>(collected.entries());
         carriedPaths.forEach(path -> entries.add(new ExportReport.FileEntry(path, "carried")));
-        generatedPaths.forEach(path -> entries.add(new ExportReport.FileEntry(path, "migration")));
+        entries.addAll(generated);
         ExportReport report = new ExportReport(scope, id, version, entries, collected.notReleased(), carriedPaths, warnings);
         return new Result(zip, id + "-" + version + ".zip", report);
     }
@@ -319,10 +350,11 @@ public class ExportBundle {
      * Files of the installed bundle that nothing in the organization can rewrite: the icon, the earlier migrations, and
      * every group of the manifest that no participant here exports (seed records, a kind this deployment lacks).
      */
-    private Carried carry(StarterBundle original, Collected collected) {
+    private Carried carry(StarterBundle original, Collected collected, boolean recordsWritten) {
         Carried carried = new Carried();
         for (Map.Entry<String, List<String>> group : original.manifest().contents().entrySet()) {
-            if (!collected.exported.contains(group.getKey())) {
+            boolean replacedByRecords = recordsWritten && ContentGroups.RECORDS.equals(group.getKey());
+            if (!collected.exported.contains(group.getKey()) && !replacedByRecords) {
                 carried.addGroup(group.getKey(), group.getValue(), original);
             }
         }
@@ -331,6 +363,20 @@ public class ExportBundle {
             carried.addFiles(List.of(original.manifest().icon()), original);
         }
         return carried;
+    }
+
+    /**
+     * The records a starter's export writes from what the starter wrote: the records it tracks, as they are stored now. Empty
+     * for a starter installed before records were tracked, which has no rows: its installed records are carried unchanged.
+     */
+    private Optional<RecordExportPort.RecordExport> ownedRecords(String orgKey, String starterId) {
+        RecordProvenancePort tracked = recordProvenance == null ? null : recordProvenance.getIfAvailable();
+        RecordExportPort exporter = recordExport == null ? null : recordExport.getIfAvailable();
+        if (tracked == null || exporter == null) {
+            return Optional.empty();
+        }
+        Set<String> keys = tracked.baselineOf(orgKey, starterId).keySet();
+        return keys.isEmpty() ? Optional.empty() : Optional.of(exporter.exportRecords(orgKey, keys));
     }
 
     private static byte[] manifestOf(byte[] zip) {
