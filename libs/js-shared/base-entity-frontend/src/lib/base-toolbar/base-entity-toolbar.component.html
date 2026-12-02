@@ -25,6 +25,7 @@
         <button [attr.data-testid]="entityDescriptor().createTestId('edit')" mat-menu-item [disabled]="!isEditEnabled()" (click)="onEditEntity()"><mat-icon>edit</mat-icon> Edit</button>
         <button [attr.data-testid]="entityDescriptor().createTestId('new')" mat-menu-item [disabled]="!isNewEnabled()" (click)="onAddEntity()"><mat-icon>add</mat-icon> New</button>
         <button [attr.data-testid]="entityDescriptor().createTestId('delete')" mat-menu-item [disabled]="!isDeleteEnabled()" (click)="onDeleteEntities()"><mat-icon>delete</mat-icon> Delete</button>
+        <button [attr.data-testid]="entityDescriptor().createTestId('pdf-export')" mat-menu-item [disabled]="!isPdfExportEnabled() || isExporting()" (click)="onExportPdf()"><mat-icon>picture_as_pdf</mat-icon> {{ t('base_entity.pdf_export.button') }}</button>
       </mat-menu>
     } @else if (compact()) {
       <button [attr.data-testid]="entityDescriptor().createTestId('edit')" mat-icon-button [disabled]="!isEditEnabled()" aria-label="Edit" [matTooltip]="t('base_entity.toolbar.edit_tooltip')" (click)="onEditEntity()"><mat-icon>edit</mat-icon></button>
@@ -38,13 +39,13 @@
     @if (entityDescriptor().extraListActionsTemplate?.(); as extraTpl) {
       <ng-container [ngTemplateOutlet]="extraTpl"></ng-container>
     }
-    <!-- Export is always the last action: a button with room for it, a menu without (where Report will join PDF). -->
-    @if (compact()) {
+    <!-- PDF joins the actions menu on small screens and uses its own menu on medium screens. -->
+    @if (compact() && !isSmallDevice()) {
       <button [attr.data-testid]="entityDescriptor().createTestId('export-menu')" mat-icon-button [matMenuTriggerFor]="exportMenu" [attr.aria-label]="t('base_entity.toolbar.export_menu')" [matTooltip]="t('base_entity.toolbar.export_menu')"><mat-icon>download</mat-icon></button>
       <mat-menu #exportMenu="matMenu" xPosition="before">
         <button [attr.data-testid]="entityDescriptor().createTestId('pdf-export')" mat-menu-item [disabled]="!isPdfExportEnabled() || isExporting()" (click)="onExportPdf()"><mat-icon>picture_as_pdf</mat-icon> {{ t('base_entity.pdf_export.button') }}</button>
       </mat-menu>
-    } @else if (isPdfExportEnabled()) {
+    } @else if (!isSmallDevice() && isPdfExportEnabled()) {
       <button [attr.data-testid]="entityDescriptor().createTestId('pdf-export')" mat-button [disabled]="isExporting()" [matTooltip]="t('base_entity.pdf_export.tooltip')" (click)="onExportPdf()"><mat-icon>picture_as_pdf</mat-icon> {{ t('base_entity.pdf_export.button') }}</button>
     }
   </div>
