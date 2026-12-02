@@ -2,16 +2,21 @@ import { Component, computed, inject } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { provideTranslocoScope, TranslocoDirective } from '@jsverse/transloco';
+import { LayoutService } from '@processpuzzle/util';
+import { APPLICATION_CONTEXT } from '../app-context/application-context';
+import { NavMenuComponent } from '../nav-menu/nav-menu.component';
 import { SIDENAV_CONTROL } from './sidenav-control';
 
 /**
- * An icon button that shows or hides the sidenav of the application it sits in — for its header or footer.
- * It talks to the nearest {@link SIDENAV_CONTROL}; with none, or with no sidenav to control, it renders nothing.
+ * An application navigation dropdown on small screens and a sidenav toggle on larger ones — for the header or footer.
+ * It reads navigation from {@link APPLICATION_CONTEXT} and talks to the nearest {@link SIDENAV_CONTROL}.
  */
 @Component({
   selector: 'pp-sidenav-toggle',
   template: `
-    @if (visible()) {
+    @if (smallScreenMenu()) {
+      <pp-nav-menu />
+    } @else if (visible()) {
       <ng-container *transloco="let t; prefix: 'widgets.sidenav_toggle'">
         <button
           mat-icon-button
@@ -26,10 +31,13 @@ import { SIDENAV_CONTROL } from './sidenav-control';
       </ng-container>
     }
   `,
-  imports: [MatIconButton, MatIcon, TranslocoDirective],
+  imports: [MatIconButton, MatIcon, NavMenuComponent, TranslocoDirective],
   providers: [provideTranslocoScope({ scope: 'widgets', alias: 'widgets' })],
 })
 export class SidenavToggleComponent {
   protected readonly control = inject(SIDENAV_CONTROL, { optional: true });
+  private readonly layout = inject(LayoutService);
+  private readonly application = inject(APPLICATION_CONTEXT, { optional: true });
   protected readonly visible = computed(() => this.control?.available() ?? false);
+  protected readonly smallScreenMenu = computed(() => this.layout.isSmallDevice() && (this.application?.navItems().length ?? 0) > 0);
 }
