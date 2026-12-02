@@ -64,11 +64,12 @@ function createEntityAttributeAttrDescriptors(entityCodes?: () => Selectable[], 
   // At most one attribute of a definition may set it; the backend is what enforces that, since a form
   // editing one row cannot see its siblings.
   const isLinkToDetailsAttr = new BaseEntityAttrDescriptor('isLinkToDetails', FormControlType.CHECKBOX, 'Titles the record');
+  const hideInTableAttr = new BaseEntityAttrDescriptor('hideInTable', FormControlType.CHECKBOX, 'Hide in table');
   // How the attribute's column sits in the generated list — a layout choice, so not a column of this list.
   const autosizeColumnAttr = new BaseEntityAttrDescriptor('autosizeColumn', FormControlType.CHECKBOX, 'Hugs its list column');
   autosizeColumnAttr.hideInTable = true;
   // The flag columns hold a single word each; letting them hug leaves the width to the code and the name.
-  [requiredAttr, indexedAttr, isLinkToDetailsAttr].forEach((flagAttr) => (flagAttr.autosizeColumn = true));
+  [requiredAttr, indexedAttr, isLinkToDetailsAttr, hideInTableAttr].forEach((flagAttr) => (flagAttr.autosizeColumn = true));
   // endregion
 
   // region conditional fields
@@ -147,7 +148,7 @@ function createEntityAttributeAttrDescriptors(entityCodes?: () => Selectable[], 
   identityRow.style = { 'column-gap': '10px' };
   const kindRow = new FlexboxDescriptor([valueKindAttr, formControlTypeAttr, displayOrderAttr], FlexDirection.ROW);
   kindRow.style = { 'column-gap': '10px' };
-  const flagRow = new FlexboxDescriptor([requiredAttr, indexedAttr, isLinkToDetailsAttr, autosizeColumnAttr], FlexDirection.ROW);
+  const flagRow = new FlexboxDescriptor([requiredAttr, indexedAttr, isLinkToDetailsAttr, hideInTableAttr, autosizeColumnAttr], FlexDirection.ROW);
   flagRow.style = { 'column-gap': '10px' };
   const multiplicityRow = new FlexboxDescriptor([multiplicityAttr, maxOccursAttr], FlexDirection.ROW);
   multiplicityRow.style = { 'column-gap': '10px' };

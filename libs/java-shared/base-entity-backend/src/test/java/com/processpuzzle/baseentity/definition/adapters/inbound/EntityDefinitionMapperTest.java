@@ -139,6 +139,23 @@ class EntityDefinitionMapperTest {
     }
 
     @Test
+    void hideInTable_roundTripsFromInputToModelAndDescriptor() {
+        BaseEntityAttributeInput attrInput = new BaseEntityAttributeInput();
+        attrInput.setCode("internal");
+        attrInput.setValueKind(ValueKind.TEXT);
+        attrInput.setFormControlType(FormControlType.TEXT);
+        attrInput.setHideInTable(true);
+
+        BaseEntityAttribute domain = mapper.toDomain(attrInput);
+        assertThat(domain.isHideInTable()).isTrue();
+        assertThat(mapper.toModel(domain).getHideInTable()).isTrue();
+        assertThat(mapper.toAttributeDescriptor(domain).getHideInTable()).isTrue();
+
+        attrInput.setHideInTable(null);
+        assertThat(mapper.toDomain(attrInput).isHideInTable()).isFalse();
+    }
+
+    @Test
     void defaultAvatar_roundTripsFromInputToModelAndDescriptor() {
         BaseEntityAttributeInput attrInput = new BaseEntityAttributeInput();
         attrInput.setCode("avatar");

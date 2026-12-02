@@ -142,6 +142,7 @@ describe('createEntityAttributeDescriptor', () => {
       'displayOrder',
       'enumValues',
       'formControlType',
+      'hideInTable',
       'indexed',
       'isLinkToDetails',
       'linkedEntityType',
