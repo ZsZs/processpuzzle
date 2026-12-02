@@ -12,6 +12,10 @@
   flex-direction: row;
 }
 
+.flex-box-container-rows-stacked {
+  flex-direction: column;
+}
+
 /*
  * A control that is alone in its row is as wide as the row: the controls of a row share its width, a lone one
  * takes all of it. ::ng-deep because the children are other components' hosts, not this template's elements.
