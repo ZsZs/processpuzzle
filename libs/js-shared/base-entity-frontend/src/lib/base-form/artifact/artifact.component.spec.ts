@@ -10,6 +10,7 @@ import { ObjectStoreService } from '../../object-store/object-store.service';
 import { TestEntity } from '../../test-entity';
 import { setupFormControlTest } from '../../../test-setup';
 import { ArtifactComponent } from './artifact.component';
+import { ArtifactImageViewerDialog } from './artifact-image-viewer.dialog';
 import type { ArtifactAttr } from './artifact-attr';
 
 function makeArtifact(overrides: Partial<ArtifactAttr> = {}): ArtifactAttr {
@@ -259,12 +260,39 @@ describe('ArtifactComponent', () => {
       expect((await setupMulti(makeMultiConfig(), first)).component.artifacts()).toEqual([first]);
     });
 
-    it('renders one row per artifact', async () => {
+    it('shows editable images in the album with per-image removal and keeps other files and upload available', async () => {
+      objectStore.getThumbnailUriByID.mockReturnValue(of({ uri: 'https://cdn.example/two-thumb.jpg' }));
       const { fixture } = await setupMulti(makeMultiConfig(), [first, second]);
       const host = fixture.nativeElement as HTMLElement;
+      const album = host.querySelectorAll('[data-testid="artifact-album"] .artifact-album__tile');
 
-      expect(Array.from(host.querySelectorAll('li a')).map((link) => link.textContent?.trim())).toEqual(['one.pdf', 'two.png']);
+      expect(album).toHaveLength(1);
+      expect(album[0].querySelector('img')?.getAttribute('src')).toBe('https://cdn.example/two-thumb.jpg');
+      expect(album[0].querySelector('button[aria-label="Delete artifact reference"]')).not.toBeNull();
+      expect(Array.from(host.querySelectorAll('li a')).map((link) => link.textContent?.trim())).toEqual(['one.pdf']);
       expect(host.querySelectorAll('button[aria-label="Delete artifact reference"]')).toHaveLength(2);
+      expect(host.querySelector('app-artifact-selector')).not.toBeNull();
+
+      dialog.open.mockReturnValue({ afterClosed: () => of(false) } as never);
+      (album[0].querySelector('.artifact-album__remove') as HTMLButtonElement).click();
+
+      expect(dialog.open).toHaveBeenCalled();
+      expect(objectStore.deleteObjectByID).not.toHaveBeenCalled();
+    });
+
+    it('opens the image viewer on the selected photo from the album', async () => {
+      const firstImage = makeArtifact({ objectId: 'image-1', name: 'one.jpg', mimeType: 'image/jpeg' });
+      const secondImage = makeArtifact({ objectId: 'image-2', name: 'two.jpg', mimeType: 'image/jpeg' });
+      const { fixture } = await setupMulti(makeMultiConfig(), [first, firstImage, secondImage]);
+      const albumButtons = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.artifact-album__item');
+
+      albumButtons[1].click();
+
+      expect(dialog.open).toHaveBeenCalledWith(
+        ArtifactImageViewerDialog,
+        expect.objectContaining({ data: { artifacts: [firstImage, secondImage], initialIndex: 1 } }),
+      );
+      expect(objectStore.getObjectUriByID).not.toHaveBeenCalled();
     });
 
     it('shows the images of a read-only control as an album and keeps the other files in the list', async () => {
@@ -280,12 +308,12 @@ describe('ArtifactComponent', () => {
       expect(Array.from(host.querySelectorAll('li a')).map((link) => link.textContent?.trim())).toEqual(['one.pdf']);
     });
 
-    it('shows no album for an editable control, which keeps one row per artifact', async () => {
-      const { fixture } = await setupMulti(makeMultiConfig(), [first, second]);
+    it('does not show an album when an editable multi-valued control has no images', async () => {
+      const { fixture } = await setupMulti(makeMultiConfig(), [first]);
       const host = fixture.nativeElement as HTMLElement;
 
       expect(host.querySelector('[data-testid="artifact-album"]')).toBeNull();
-      expect(host.querySelectorAll('li a')).toHaveLength(2);
+      expect(host.querySelectorAll('li a')).toHaveLength(1);
     });
 
     it('fetches a thumbnail per image artifact, keyed by objectId', async () => {
