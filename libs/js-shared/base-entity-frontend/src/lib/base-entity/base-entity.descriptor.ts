@@ -20,13 +20,11 @@ export type ExtraFormActionsTemplate = () => TemplateRef<unknown> | undefined;
  * `baseEntityRoutes` (which mounts `:entityId/<segment>`) and to the descriptor (which renders the link),
  * so that the URL a tab navigates to and the URL that resolves a component cannot drift apart.
  */
-export interface EntityTabDescriptor {
+export type EntityTabDescriptor = {
   /** Last URL segment of the tab's route, appended to `<entity>/<id>/`. Lower-case, no slashes. */
   segment: string;
   /** Transloco key of the tab's label. Resolved with `{ entity }`, as the generic tab labels are. */
   i18nKey: string;
-  /** Component the route mounts. */
-  component: Type<unknown>;
   /** Leaves out the entity status bar (breadcrumb) while this tab is open — for a tab that brings a header of its own. */
   hideStatusbar?: boolean;
   /** Suffix for the link's `data-testid`; defaults to `show-<segment>`. */
@@ -47,7 +45,10 @@ export interface EntityTabDescriptor {
    * work on a deep link rather than only after a click.
    */
   canMatch?: Route['canMatch'];
-}
+} & (
+  | { component: Type<unknown>; loadComponent?: never }
+  | { component?: never; loadComponent: NonNullable<Route['loadComponent']> }
+);
 
 export interface BaseEntityDescriptorOptions {
   store?: unknown;

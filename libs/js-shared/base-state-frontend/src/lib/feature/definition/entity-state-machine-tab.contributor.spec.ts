@@ -29,8 +29,15 @@ describe('EntityStateMachineTabContributor', () => {
 
   it('mounts the read-only screen at a segment shared by the link and the route', () => {
     expect(ENTITY_STATE_MACHINE_TAB.segment).toBe(ENTITY_STATE_MACHINE_TAB_SEGMENT);
-    expect(ENTITY_STATE_MACHINE_TAB.component).toBe(EntityStateMachineTabComponent);
+    expect(ENTITY_STATE_MACHINE_TAB.loadComponent).toBeTypeOf('function');
     expect(ENTITY_STATE_MACHINE_TAB.i18nKey).toBe('base_state.entity_state_machine.tab');
+  });
+
+  it('loads the read-only screen only when its route is opened', async () => {
+    const loadComponent = ENTITY_STATE_MACHINE_TAB.loadComponent;
+
+    if (!loadComponent) throw new Error('The State Machine tab must lazy-load its component');
+    await expect(loadComponent()).resolves.toBe(EntityStateMachineTabComponent);
   });
 
   /**
