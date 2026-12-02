@@ -30,8 +30,8 @@ const UPLOAD_URL_PATTERN = /\/objects(?:\?.*)?$/;
 const BODY_EXCERPT_LENGTH = 200;
 
 /**
- * Collects whatever went wrong with an upload, so that a row which never appears can say *why*. Registered
- * around the click that uploads and read back if the wait for the row then fails.
+ * Collects whatever went wrong with an upload, so that an item which never appears can say *why*. Registered
+ * around the click that uploads and read back if the wait for the item then fails.
  */
 interface RefusedUploadWatch {
   /** What was seen, plus whatever the application is saying on screen — `undefined` if there is nothing to add. */
@@ -72,13 +72,13 @@ function annotate(error: unknown, diagnosis: string): unknown {
 }
 
 /**
- * The `fieldset` an `ARTIFACT` attribute renders: a row per stored file — at most one unless the attribute is
- * multi-valued — and the selector that uploads a new one.
+ * The `fieldset` an `ARTIFACT` attribute renders: a row per non-image or single-valued artifact, an album tile per
+ * image on a multi-valued attribute, and the selector that uploads a new one.
  *
  * Shaped after {@link RelationshipFieldsetPO}, whose control it resembles — a fieldset, a `<ul>`, an action
- * revealed by focus — and differs from in the two ways that matter here: the list usually holds one row rather
- * many, and the row's content lives in the object store rather than in the entity, so a row appearing means an
- * upload completed and a row disappearing means an object was deleted.
+ * revealed by focus — and differs from in the two ways that matter here: a multi-valued image may appear as an
+ * album tile rather than a list row, and the artifact lives in the object store rather than in the entity, so an
+ * item appearing means an upload completed and disappearing means an object was deleted.
  */
 export class ArtifactFieldsetPO {
   constructor(
@@ -106,9 +106,24 @@ export class ArtifactFieldsetPO {
       .first();
   }
 
-  /** Scoped to the row naming `fileName`, so a multi-valued control's other rows cannot make it ambiguous. */
+  /** The album button naming `fileName` — editable multi-valued controls render images outside the list. */
+  albumItem(fileName: string): Locator {
+    return this.fieldset().getByTestId('artifact-album').getByRole('button', { name: exactText(fileName) });
+  }
+
+  /** The row or album tile naming `fileName`, whichever layout the control uses. */
+  private artifactItem(fileName: string): Locator {
+    return this.row(fileName).or(this.albumItem(fileName)).first();
+  }
+
+  /** The row or album tile containing the artifact's remove action. */
+  private artifactContainer(fileName: string): Locator {
+    return this.row(fileName).or(this.albumItem(fileName).locator('..')).first();
+  }
+
+  /** Scoped to the artifact item, so another row or album tile cannot make it ambiguous. */
   thumbnail(fileName: string): Locator {
-    return this.row(fileName).locator('img.artifact-thumbnail');
+    return this.artifactItem(fileName).locator('img');
   }
 
   mimeIcon(fileName: string): Locator {
@@ -206,10 +221,10 @@ export class ArtifactFieldsetPO {
   }
 
   /**
-   * Opens the selector, picks the file, uploads it, and waits for the row the upload produces.
+   * Opens the selector, picks the file, uploads it, and waits for the row or album tile the upload produces.
    *
    * The wait is watched rather than plain because a refused upload and a broken control look the same from here —
-   * no row — and the bare assertion reports only `element(s) not found`, which sent a reader of a CI failure to
+   * no item — and the bare assertion reports only `element(s) not found`, which sent a reader of a CI failure to
    * the Playwright trace to find a `401` from the object store that the browser had known all along. A refusal is
    * now named in the failure message instead.
    */
@@ -354,7 +369,7 @@ export class ArtifactFieldsetPO {
    * deletes the stored object first and clears the reference only once that succeeds.
    */
   async removeArtifact(fileName: string): Promise<void> {
-    const deleteButton = this.row(fileName).getByRole('button', { name: this.tester.rowDeleteAriaLabel }).first();
+    const deleteButton = this.artifactContainer(fileName).getByRole('button', { name: this.tester.rowDeleteAriaLabel }).first();
     const confirmButton = this.page.getByTestId('delete-confirmation-confirm');
 
     await expect(async () => {
@@ -367,12 +382,23 @@ export class ArtifactFieldsetPO {
   }
 
   /**
-   * Follows the artifact link and returns the URI the tab it opens was given.
+   * Opens the image's lightbox or follows a regular artifact link, then returns the original object's URI.
    *
-   * The control resolves that URI from the object store and hands it to `window.open(..., 'noopener')`, which
-   * leaves the new page with no opener — so it arrives on the browser context, not as a popup of this page.
+   * An image album resolves the URI into the lightbox; a regular attachment resolves it into a new tab with no
+   * opener, so that tab arrives on the browser context rather than as a popup of this page.
    */
   async openArtifact(fileName: string): Promise<string> {
+    const albumItem = this.albumItem(fileName);
+    if (await albumItem.count()) {
+      await albumItem.click();
+      const viewer = this.page.getByRole('dialog');
+      const image = viewer.getByRole('img', { name: exactText(fileName) });
+      await expect(image).toBeVisible(this.expectOptions());
+      const uri = await image.getAttribute('src');
+      await viewer.getByRole('button', { name: 'Close image viewer' }).click();
+      return uri ?? '';
+    }
+
     const context = this.page.context();
     const opened = context.waitForEvent('page');
     await this.row(fileName).locator('a').first().click();
@@ -390,14 +416,19 @@ export class ArtifactFieldsetPO {
   // ── Assertions ──────────────────────────────────────────────────
 
   async assertArtifact(fileName: string): Promise<void> {
-    await expect(this.row(fileName)).toBeVisible(this.expectOptions());
+    await expect(this.artifactItem(fileName)).toBeVisible(this.expectOptions());
+  }
+
+  async assertAlbumItem(fileName: string): Promise<void> {
+    await expect(this.albumItem(fileName)).toBeVisible(this.expectOptions());
   }
 
   async assertNoArtifact(): Promise<void> {
     await expect(this.rows()).toHaveCount(0, this.expectOptions());
+    await expect(this.fieldset().getByTestId('artifact-album').getByRole('button')).toHaveCount(0, this.expectOptions());
   }
 
-  /** A raster image is shown as a downscaled preview, which is the object store's thumbnail being served. */
+  /** A raster image is shown as a downscaled preview in its row or album tile. */
   async assertThumbnail(fileName: string): Promise<void> {
     const thumbnail = this.thumbnail(fileName);
     await expect(thumbnail).toBeVisible(this.expectOptions());
@@ -412,7 +443,7 @@ export class ArtifactFieldsetPO {
     await expect(this.thumbnail(fileName)).toHaveCount(0, this.expectOptions());
   }
 
-  /** Exactly these rows, in this order — a multi-valued control keeps the order artifacts were added in. */
+  /** Exactly these non-image rows, in this order — a multi-valued control keeps the order artifacts were added in. */
   async assertArtifacts(fileNames: string[]): Promise<void> {
     await expect(this.rows().locator('a')).toHaveText(fileNames, this.expectOptions());
   }
