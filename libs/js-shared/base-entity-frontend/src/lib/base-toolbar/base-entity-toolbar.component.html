@@ -39,13 +39,7 @@
     @if (entityDescriptor().extraListActionsTemplate?.(); as extraTpl) {
       <ng-container [ngTemplateOutlet]="extraTpl"></ng-container>
     }
-    <!-- PDF joins the actions menu on small screens and uses its own menu on medium screens. -->
-    @if (compact() && !isSmallDevice()) {
-      <button [attr.data-testid]="entityDescriptor().createTestId('export-menu')" mat-icon-button [matMenuTriggerFor]="exportMenu" [attr.aria-label]="t('base_entity.toolbar.export_menu')" [matTooltip]="t('base_entity.toolbar.export_menu')"><mat-icon>download</mat-icon></button>
-      <mat-menu #exportMenu="matMenu" xPosition="before">
-        <button [attr.data-testid]="entityDescriptor().createTestId('pdf-export')" mat-menu-item [disabled]="!isPdfExportEnabled() || isExporting()" (click)="onExportPdf()"><mat-icon>picture_as_pdf</mat-icon> {{ t('base_entity.pdf_export.button') }}</button>
-      </mat-menu>
-    } @else if (!isSmallDevice() && isPdfExportEnabled()) {
+    @if (!isSmallDevice() && isPdfExportEnabled()) {
       <button [attr.data-testid]="entityDescriptor().createTestId('pdf-export')" mat-button [disabled]="isExporting()" [matTooltip]="t('base_entity.pdf_export.tooltip')" (click)="onExportPdf()"><mat-icon>picture_as_pdf</mat-icon> {{ t('base_entity.pdf_export.button') }}</button>
     }
   </div>

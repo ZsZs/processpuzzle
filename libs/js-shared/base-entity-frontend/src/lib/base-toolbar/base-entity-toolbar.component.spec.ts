@@ -42,20 +42,14 @@ describe('BaseEntityToolbarComponent', () => {
       expect(deleteButton).toBeTruthy();
     });
 
-    it('keeps export behind a separate menu on a medium screen', async () => {
+    it('keeps PDF export as a button on a medium screen', async () => {
       const { fixture, breakpointObserver } = await setupContainerComponentTest(BaseEntityToolbarComponent);
-      const lastAction = () => fixture.debugElement.query(By.css('mat-toolbar .toolbar-actions > button:last-of-type')).nativeElement as HTMLElement;
-      expect(lastAction().getAttribute('data-testid')).toBe('testEntity-pdf-export');
-
       breakpointObserver.resize(800);
       fixture.detectChanges();
 
-      expect(lastAction().getAttribute('data-testid')).toBe('testEntity-export-menu');
-      expect(fixture.debugElement.query(By.css('mat-toolbar .toolbar-actions > button[data-testid="testEntity-pdf-export"]'))).toBeFalsy();
-
-      lastAction().click();
-      fixture.detectChanges();
-      expect(document.querySelector('.mat-mdc-menu-panel button[data-testid="testEntity-pdf-export"]')).toBeTruthy();
+      const pdfExportButton = fixture.debugElement.query(By.css('mat-toolbar .toolbar-actions > button[data-testid="testEntity-pdf-export"]')).nativeElement as HTMLElement;
+      expect(pdfExportButton.hasAttribute('mat-button')).toBe(true);
+      expect(fixture.debugElement.query(By.css('mat-toolbar .toolbar-actions > button[data-testid="testEntity-export-menu"]'))).toBeFalsy();
     });
 
     it('puts PDF export in the action menu on a small screen', async () => {
