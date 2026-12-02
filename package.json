@@ -317,7 +317,7 @@
     "autoprefixer": "^10.7.0",
     "baseline-browser-mapping": "^2.11.39",
     "esbuild": "^0.28.2",
-    "eslint": "^10.15.0",
+    "eslint": "^10.16.0",
     "eslint-config-google": "^0.14.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-formatter-checkstyle": "^9.0.1",
