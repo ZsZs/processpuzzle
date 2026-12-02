@@ -39,17 +39,17 @@ const TEXT_MIME_ICON = 'article';
  * and the thing referred to lives in a store the entity's own endpoint knows nothing about. So the assertions
  * are chosen to fail if the reference and the object ever came apart —
  *
- * - **Upload** puts an object in the store, and the row that appears names it.
+ * - **Upload** puts an object in the store, and the row or image album tile that appears names it.
  * - **A refused upload says so** rather than closing the selector as a cancel would, which is the only thing
  *   that tells an unreachable store from a user who changed their mind.
  * - **The reference travels in the owner's payload**, so it takes the owner's Save, and a reload proves it.
- * - **The link resolves to the stored bytes** — the URI the control opens serves back exactly what was
- *   uploaded, which is what tells a working store from a form field holding a plausible-looking object id.
+ * - **The image viewer resolves to the stored bytes** — the URI it opens serves back exactly what was uploaded,
+ *   which is what tells a working store from a form field holding a plausible-looking object id.
  * - **Delete reaches the store**, not just the form: the URI stops serving.
  * - **A raster image gets a thumbnail** and anything else a MIME icon, which is the one place the control
  *   depends on the store having derived something rather than merely kept what it was given.
- * - **A multi-valued attribute accumulates**: two uploads give two rows that survive Save and reload, and
- *   deleting one leaves the other.
+ * - **A multi-valued attribute accumulates**: two uploads give two attachment rows that survive Save and reload,
+ *   and deleting one leaves the other.
  *
  * Every one of those is a claim about the object-store contract rather than about `processpuzzle-store` over
  * MinIO, the one adapter implementing it today — so a second adapter would have to pass this same suite.
@@ -124,18 +124,20 @@ async function exerciseImageArtifact(
   const image: ArtifactUpload = { name: `${suffix}.png`, mimeType: 'image/png', buffer: createPngBuffer() };
 
   await fieldset.uploadFile(image);
+  if (tester.multiValued) await fieldset.assertAlbumItem(image.name);
   if (tester.showsThumbnailFor(image.mimeType)) await fieldset.assertThumbnail(image.name);
 
   // The reference is part of the owner's payload, so it takes the owner's Save to persist — and the reload is
-  // what proves the row came back from the entity rather than from the component's own state.
+  // what proves the artifact item came back from the entity rather than from the component's own state.
   await form.save();
   await form.navigateToDetail(ownerId);
   await fieldset.assertArtifact(image.name);
+  if (tester.multiValued) await fieldset.assertAlbumItem(image.name);
   if (tester.showsThumbnailFor(image.mimeType)) await fieldset.assertThumbnail(image.name);
 
-  // The link resolves through the store to the object it named: the URI serves back the bytes uploaded.
+  // The image viewer resolves through the store to the object it named: the URI serves back the bytes uploaded.
   const uri = await fieldset.openArtifact(image.name);
-  expect(uri, 'the artifact link opened a tab with no resolved URI').toMatch(/^https?:\/\//);
+  expect(uri, 'the artifact view has no resolved URI').toMatch(/^https?:\/\//);
   const served = await page.request.get(uri);
   expect(served.status(), `the artifact URI did not serve the object: ${uri}`).toBe(200);
   expect(await served.body()).toHaveLength(image.buffer.length);

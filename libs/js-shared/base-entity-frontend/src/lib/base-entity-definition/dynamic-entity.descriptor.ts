@@ -173,6 +173,7 @@ function attrDescriptorOf(attribute: EntityAttributeDefinition, lookup: Definiti
 
   attrDescriptor.required = attribute.required === true;
   attrDescriptor.autosizeColumn = attribute.autosizeColumn === true;
+  attrDescriptor.hideInTable = attribute.hideInTable === true;
   attrDescriptor.multiplicity = attribute.multiplicity;
   attrDescriptor.maxOccurs = attribute.maxOccurs;
   attrDescriptor.description = attribute.description;

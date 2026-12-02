@@ -1586,6 +1586,10 @@ components:
           type: boolean
           default: false
           description: Marks the attribute used as this entity's display title (componentIdentification).
+        hideInTable:
+          type: boolean
+          default: false
+          description: When true, the attribute is omitted from generated entity tables.
         defaultAvatar:
           type: string
           description: >

@@ -30,6 +30,7 @@ interface EntityAttributeDto {
   dateFormat?: DateFormat;
   linkedEntityType?: string;
   isLinkToDetails?: boolean;
+  hideInTable?: boolean;
   autosizeColumn?: boolean;
   defaultAvatar?: string;
   showMap?: boolean;
@@ -176,6 +177,7 @@ function toAttribute(dto: EntityAttributeDto): EntityAttributeDefinition {
     timeStyle: dto.dateFormat?.timeStyle,
     linkedEntityType: dto.linkedEntityType,
     isLinkToDetails: dto.isLinkToDetails,
+    hideInTable: dto.hideInTable,
     autosizeColumn: dto.autosizeColumn,
     defaultAvatar: dto.defaultAvatar,
     showMap: dto.showMap,
@@ -193,7 +195,7 @@ function toAttribute(dto: EntityAttributeDto): EntityAttributeDefinition {
 }
 
 /**
- * The four flags are written explicitly rather than left off when false, because the enclosing PUT is a
+ * The five flags are written explicitly rather than left off when false, because the enclosing PUT is a
  * full replacement: an absent flag is an unset one, and the form's unticked checkbox has to say so.
  *
  * `id` is not emitted — `BaseEntityAttributeInput` has no such field, and `code` is what identifies the
@@ -215,6 +217,7 @@ function fromAttribute(attribute: EntityAttributeDefinition): EntityAttributeDto
     dateFormat: dateFormatOf(attribute),
     linkedEntityType: attribute.linkedEntityType,
     isLinkToDetails: attribute.isLinkToDetails ?? false,
+    hideInTable: attribute.hideInTable ?? false,
     autosizeColumn: attribute.autosizeColumn ?? false,
     defaultAvatar: attribute.defaultAvatar,
     ...addressOptionsOf(attribute),

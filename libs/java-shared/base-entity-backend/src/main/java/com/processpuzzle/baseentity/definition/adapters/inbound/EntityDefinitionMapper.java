@@ -107,6 +107,7 @@ public class EntityDefinitionMapper {
             .linkedEntityType(input.getLinkedEntityType())
             .snapshotFields(input.getSnapshotFields() == null ? java.util.List.of() : java.util.List.copyOf(input.getSnapshotFields()))
             .isLinkToDetails(Boolean.TRUE.equals(input.getIsLinkToDetails()))
+            .hideInTable(Boolean.TRUE.equals(input.getHideInTable()))
             .defaultAvatar(input.getDefaultAvatar())
             .autosizeColumn(Boolean.TRUE.equals(input.getAutosizeColumn()))
             .showMap(Boolean.TRUE.equals(input.getShowMap()))
@@ -186,6 +187,7 @@ public class EntityDefinitionMapper {
         model.setSnapshotFields(attribute.getSnapshotFields() == null || attribute.getSnapshotFields().isEmpty()
                 ? null : new java.util.ArrayList<>(attribute.getSnapshotFields()));
         model.setIsLinkToDetails(attribute.isLinkToDetails());
+        model.setHideInTable(attribute.isHideInTable());
         model.setDefaultAvatar(attribute.getDefaultAvatar());
         model.setAutosizeColumn(attribute.isAutosizeColumn());
         model.setShowMap(attribute.isShowMap());
@@ -501,6 +503,7 @@ public class EntityDefinitionMapper {
             .formControlType(toDomainFormControlType(com.processpuzzle.baseentity.model.FormControlType.fromValue(attribute.getFormControlType().name())))
             .required(attribute.isRequired())
             .isLinkToDetails(attribute.isLinkToDetails())
+            .hideInTable(attribute.isHideInTable())
             .defaultAvatar(attribute.getDefaultAvatar())
             .autosizeColumn(attribute.isAutosizeColumn())
             .linkedEntityType(attribute.getLinkedEntityType())
