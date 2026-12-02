@@ -42,21 +42,34 @@ describe('BaseEntityToolbarComponent', () => {
       expect(deleteButton).toBeTruthy();
     });
 
-    it('puts export behind a menu, as the last action, on a medium or small screen', async () => {
+    it('keeps export behind a separate menu on a medium screen', async () => {
       const { fixture, breakpointObserver } = await setupContainerComponentTest(BaseEntityToolbarComponent);
       const lastAction = () => fixture.debugElement.query(By.css('mat-toolbar .toolbar-actions > button:last-of-type')).nativeElement as HTMLElement;
       expect(lastAction().getAttribute('data-testid')).toBe('testEntity-pdf-export');
 
-      for (const width of [800, 599]) {
-        breakpointObserver.resize(width);
-        fixture.detectChanges();
+      breakpointObserver.resize(800);
+      fixture.detectChanges();
 
-        expect(lastAction().getAttribute('data-testid')).toBe('testEntity-export-menu');
-        expect(fixture.debugElement.query(By.css('mat-toolbar .toolbar-actions > button[data-testid="testEntity-pdf-export"]'))).toBeFalsy();
-      }
+      expect(lastAction().getAttribute('data-testid')).toBe('testEntity-export-menu');
+      expect(fixture.debugElement.query(By.css('mat-toolbar .toolbar-actions > button[data-testid="testEntity-pdf-export"]'))).toBeFalsy();
 
       lastAction().click();
       fixture.detectChanges();
+      expect(document.querySelector('.mat-mdc-menu-panel button[data-testid="testEntity-pdf-export"]')).toBeTruthy();
+    });
+
+    it('puts PDF export in the action menu on a small screen', async () => {
+      const { fixture, breakpointObserver } = await setupContainerComponentTest(BaseEntityToolbarComponent);
+      breakpointObserver.resize(599);
+      fixture.detectChanges();
+
+      const actionMenuButton = fixture.debugElement.query(By.css('button[test-id="menu-button"]')).nativeElement as HTMLElement;
+      expect(fixture.debugElement.query(By.css('mat-toolbar .toolbar-actions > button[data-testid="testEntity-export-menu"]'))).toBeFalsy();
+      expect(fixture.debugElement.query(By.css('mat-toolbar .toolbar-actions > button[data-testid="testEntity-pdf-export"]'))).toBeFalsy();
+
+      actionMenuButton.click();
+      fixture.detectChanges();
+
       expect(document.querySelector('.mat-mdc-menu-panel button[data-testid="testEntity-pdf-export"]')).toBeTruthy();
     });
 
