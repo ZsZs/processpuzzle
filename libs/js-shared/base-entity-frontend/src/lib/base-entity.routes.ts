@@ -84,7 +84,10 @@ export const BASE_ENTITY_ROUTES: Routes = baseEntityRoutes();
  * array shared with the other mount. A copy per route keeps the two independent.
  */
 function extraTabRoute(tab: EntityTabDescriptor): Route {
-  const route: Route = { path: ':' + BaseUrlSegments.EntityID + '/' + tab.segment, component: tab.component };
+  const route: Route = {
+    path: ':' + BaseUrlSegments.EntityID + '/' + tab.segment,
+    ...(tab.component ? { component: tab.component } : { loadComponent: tab.loadComponent }),
+  };
   if (tab.canMatch) route.canMatch = tab.canMatch;
   if (tab.children) route.children = [...tab.children];
   return route;

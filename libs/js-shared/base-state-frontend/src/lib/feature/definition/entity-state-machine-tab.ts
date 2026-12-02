@@ -1,6 +1,5 @@
 import type { EntityTabDescriptor } from '@processpuzzle/base-entity';
 import { ENTITY_STATE_MACHINE_I18N_KEY } from '../../base-state.i18n';
-import { EntityStateMachineTabComponent } from './entity-state-machine-tab.component';
 
 /**
  * URL segment the State Machine tab is mounted at, appended to `<entity>/<id>/`. A constant because the
@@ -21,5 +20,5 @@ export const ENTITY_STATE_MACHINE_TAB_SEGMENT = 'state-machine';
 export const ENTITY_STATE_MACHINE_TAB: EntityTabDescriptor = {
   segment: ENTITY_STATE_MACHINE_TAB_SEGMENT,
   i18nKey: ENTITY_STATE_MACHINE_I18N_KEY,
-  component: EntityStateMachineTabComponent,
+  loadComponent: () => import('./entity-state-machine-tab.component').then((component) => component.EntityStateMachineTabComponent),
 };
