@@ -14,6 +14,7 @@ import { filter, switchMap } from 'rxjs';
 import { DeleteConfirmationDialog, DeleteConfirmationDialogData } from '../../dialogs/delete-confirmation.dialog';
 import { EntityLabelPipe } from '../../i18n/entity-label.pipe';
 import { isMultiValued, upperBound } from '../../base-entity/multiplicity';
+import { ArtifactImageViewerDialog } from './artifact-image-viewer.dialog';
 
 /**
  * The control value as a list, whatever shape it arrived in: `null` is none, a lone object (a value saved
@@ -49,16 +50,23 @@ const MIME_ICON_TABLE: Array<[RegExp | string, string]> = [
         <div class="row">
           <fieldset class="base-entity-form-field" tabindex="0" [ngClass]="config().styleClass" [ngStyle]="config().style">
             <legend [ngClass]="config().labelClass">{{ config().i18nKey() | ppLabel: config().label }}</legend>
-            @if (config().disabled && imageArtifacts().length > 0) {
+            @if (albumVisible() && imageArtifacts().length > 0) {
               <div class="artifact-album" data-testid="artifact-album">
                 @for (artifact of imageArtifacts(); track artifact.objectId) {
-                  <button type="button" class="artifact-album__item" [attr.aria-label]="artifact.name" (click)="openArtifact($event, artifact)">
-                    @if (thumbnailUrlOf(artifact); as thumbUri) {
-                      <img [src]="thumbUri" [alt]="artifact.name" />
-                    } @else {
-                      <mat-icon class="artifact-icon">image</mat-icon>
+                  <div class="artifact-album__tile">
+                    <button type="button" class="artifact-album__item" [attr.aria-label]="artifact.name" (click)="openImageViewer($event, artifact)">
+                      @if (thumbnailUrlOf(artifact); as thumbUri) {
+                        <img [src]="thumbUri" [alt]="artifact.name" />
+                      } @else {
+                        <mat-icon class="artifact-icon">image</mat-icon>
+                      }
+                    </button>
+                    @if (!config().disabled) {
+                      <button type="button" mat-icon-button class="artifact-album__remove base-entity-form-delete-button" aria-label="Delete artifact reference" (click)="deleteArtifact(artifact)">
+                        <mat-icon>cancel</mat-icon>
+                      </button>
                     }
-                  </button>
+                  </div>
                 }
               </div>
             }
@@ -108,7 +116,12 @@ const MIME_ICON_TABLE: Array<[RegExp | string, string]> = [
         gap: 8px;
         margin-bottom: 8px;
       }
+      .artifact-album__tile {
+        position: relative;
+      }
       .artifact-album__item {
+        display: block;
+        width: 100%;
         padding: 0;
         border: none;
         background: none;
@@ -120,6 +133,12 @@ const MIME_ICON_TABLE: Array<[RegExp | string, string]> = [
         object-fit: cover;
         border-radius: 4px;
         display: block;
+      }
+      .artifact-album__remove {
+        position: absolute;
+        top: 0;
+        right: 0;
+        background: white;
       }
       .artifact-icon {
         width: 24px;
@@ -146,13 +165,13 @@ export class ArtifactComponent<Entity extends BaseEntity> extends BaseFormContro
     const artifacts = toArtifactList(this.valueSignal());
     return this.multiValued() ? artifacts : artifacts.slice(0, 1);
   });
-  /** The image artifacts a read-only multi-valued control shows as an album. */
+  /** The image artifacts shown in the album. */
   readonly imageArtifacts = computed(() => this.artifacts().filter((artifact) => artifact.mimeType?.startsWith('image/')));
+  /** Images use the album layout when the control is read-only or multi-valued. */
+  readonly albumVisible = computed(() => this.config().disabled || this.multiValued());
 
-  /** The artifacts listed one row each: a read-only album takes the images, so the list keeps the rest. */
-  readonly listedArtifacts = computed(() =>
-    this.config().disabled && this.multiValued() ? this.artifacts().filter((artifact) => !artifact.mimeType?.startsWith('image/')) : this.artifacts(),
-  );
+  /** Images shown in the album are omitted from the attachment list. */
+  readonly listedArtifacts = computed(() => (this.albumVisible() ? this.artifacts().filter((artifact) => !artifact.mimeType?.startsWith('image/')) : this.artifacts()));
 
   /** The single-valued view: the one artifact, or null. */
   readonly artifact = computed(() => this.artifacts()[0] ?? null);
@@ -218,6 +237,20 @@ export class ArtifactComponent<Entity extends BaseEntity> extends BaseFormContro
           window.open(uri, '_blank', 'noopener,noreferrer');
         }
       },
+    });
+  }
+
+  openImageViewer(event: Event, artifact: ArtifactAttr): void {
+    event.preventDefault();
+    const artifacts = this.imageArtifacts();
+    const initialIndex = artifacts.findIndex((image) => image.objectId === artifact.objectId);
+    if (initialIndex < 0) return;
+
+    this.dialog.open(ArtifactImageViewerDialog, {
+      data: { artifacts, initialIndex },
+      width: '95vw',
+      maxWidth: '1200px',
+      maxHeight: '95vh',
     });
   }
 
