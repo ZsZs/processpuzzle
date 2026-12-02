@@ -115,6 +115,11 @@ public class BaseEntityAttribute {
     @Builder.Default
     private boolean isLinkToDetails = false;
 
+    /** Whether generated entity tables omit this attribute. */
+    @Builder.Default
+    @Column(columnDefinition = "boolean not null default false")
+    private boolean hideInTable = false;
+
     /**
      * Predefined avatar icon or image URL fallback for AVATAR form control.
      */
@@ -201,6 +206,7 @@ public class BaseEntityAttribute {
         this.linkedEntityType = source.linkedEntityType;
         this.snapshotFields = source.snapshotFields == null ? new java.util.ArrayList<>() : new java.util.ArrayList<>(source.snapshotFields);
         this.isLinkToDetails = source.isLinkToDetails;
+        this.hideInTable = source.hideInTable;
         this.defaultAvatar = source.defaultAvatar;
         this.autosizeColumn = source.autosizeColumn;
         this.showMap = source.showMap;

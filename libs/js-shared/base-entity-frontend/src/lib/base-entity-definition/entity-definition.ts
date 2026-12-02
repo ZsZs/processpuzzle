@@ -142,6 +142,8 @@ export class EntityAttributeDefinition implements BaseEntity {
   linkedEntityType?: string;
   /** Marks the attribute that titles an instance — the descriptor's `isLinkToDetails`. */
   isLinkToDetails?: boolean;
+  /** Whether generated entity tables omit this attribute — the descriptor's `hideInTable`. */
+  hideInTable?: boolean;
   /** The list column hugs its content instead of filling the remaining width — the descriptor's `autosizeColumn`. */
   autosizeColumn?: boolean;
   /** Predefined avatar icon or image URL fallback for AVATAR form control. */
@@ -187,6 +189,7 @@ export class EntityAttributeDefinition implements BaseEntity {
     this.timeStyle = init.timeStyle;
     this.linkedEntityType = init.linkedEntityType;
     this.isLinkToDetails = init.isLinkToDetails;
+    this.hideInTable = init.hideInTable;
     this.autosizeColumn = init.autosizeColumn;
     this.defaultAvatar = init.defaultAvatar;
     this.showMap = init.showMap;

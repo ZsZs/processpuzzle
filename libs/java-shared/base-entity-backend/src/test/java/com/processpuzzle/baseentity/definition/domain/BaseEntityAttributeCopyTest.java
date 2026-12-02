@@ -39,6 +39,7 @@ class BaseEntityAttributeCopyTest {
             .dateFormat(new DateFormat(DateStyle.SHORT, TimeStyle.SHORT))
             .linkedEntityType("currency")
             .isLinkToDetails(true)
+            .hideInTable(true)
             .defaultAvatar("person")
             .autosizeColumn(true)
             .showMap(true)

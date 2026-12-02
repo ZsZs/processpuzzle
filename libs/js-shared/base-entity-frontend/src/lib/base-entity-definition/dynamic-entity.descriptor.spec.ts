@@ -149,6 +149,12 @@ describe('descriptorOf', () => {
     expect(attrOf(definition, 'filling')?.autosizeColumn).toBe(false);
   });
 
+  it('carries hideInTable through for authored attributes', () => {
+    const definition = { code: 'x', name: 'X', attributes: [{ code: 'internal', formControlType: 'TEXT', hideInTable: true }] };
+
+    expect(attrOf(definition, 'internal')?.hideInTable).toBe(true);
+  });
+
   it('marks the isLinkToDetails attribute, which is what the list links from and the status bar names', () => {
     const descriptor = descriptorOf(ORDER_DEFINITION, lookup);
 

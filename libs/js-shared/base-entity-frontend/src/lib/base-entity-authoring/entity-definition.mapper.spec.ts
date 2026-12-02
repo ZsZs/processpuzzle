@@ -29,6 +29,7 @@ describe('EntityDefinitionMapper', () => {
         indexed: true,
         isLinkToDetails: true,
         autosizeColumn: true,
+        hideInTable: true,
       },
     ],
   };
@@ -69,7 +70,7 @@ describe('EntityDefinitionMapper', () => {
 
       expect(attributes).toHaveLength(1);
       expect(attributes[0]).toBeInstanceOf(EntityAttributeDefinition);
-      expect(attributes[0]).toMatchObject({ code: 'orderNumber', name: 'Order #', displayOrder: 1, valueKind: 'TEXT', formControlType: 'TEXT_BOX', required: true, indexed: true, isLinkToDetails: true, autosizeColumn: true });
+      expect(attributes[0]).toMatchObject({ code: 'orderNumber', name: 'Order #', displayOrder: 1, valueKind: 'TEXT', formControlType: 'TEXT_BOX', required: true, indexed: true, isLinkToDetails: true, autosizeColumn: true, hideInTable: true });
     });
 
     it('falls back to the id when a response names no code', () => {
@@ -171,7 +172,16 @@ describe('EntityDefinitionMapper', () => {
     it('sends every attribute flag explicitly, false included', () => {
       const dto = mapper.toDto(definition);
 
-      expect(dto.attributes?.[0]).toMatchObject({ required: true, indexed: false, isLinkToDetails: false, autosizeColumn: false });
+      expect(dto.attributes?.[0]).toMatchObject({ required: true, indexed: false, isLinkToDetails: false, autosizeColumn: false, hideInTable: false });
+    });
+
+    it('sends hideInTable when an attribute opts out of table display', () => {
+      const withHiddenAttribute = new EntityDefinition({
+        code: 'order-line',
+        attributes: [new EntityAttributeDefinition({ code: 'internalNote', hideInTable: true })],
+      });
+
+      expect(mapper.toDto(withHiddenAttribute).attributes?.[0]?.hideInTable).toBe(true);
     });
 
     it('sends multiplicity explicitly or not at all, and maxOccurs only for the x forms', () => {
