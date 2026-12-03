@@ -824,6 +824,26 @@ not re-read from the organization: edited reference data goes through the record
 records are tracked. Not yet checked: the export against the running STAGE common (needs an administrator's token), and the
 designer's export screen on a common's organization.
 
+### 13.3.1 Re-baselining a common once
+
+An export is the same definition as a hand-written file, not the same text (§12.3): keys sorted, every default written out
+(`indexed: false`, `showMap: false`), no comments, no shortcuts such as `identifiers`. Found on 2026-12-03 with the export of
+`sail-race-control-common`: a text diff against the hand-written `entities/boat-class.yaml` differs on nearly every line,
+though the definition is the same except for the administrator's edit. Git merges text, so the first merge of an export
+into hand-written YAML would conflict everywhere, and a real change would hide in the noise.
+
+Decided: **a common is re-baselined once.** The first export of the common becomes the files in Git, replacing the hand-written
+ones in one commit that changes no definition (checked by the gate's export check, which compares parsed content). From then
+on the files in Git are exports, and both authors change them through exports only: merges are line-sized and a conflict means
+two edits of the same definition. The explanatory comments of the old files move to the manifest's description and to a
+README beside the common, since an export cannot carry them. The same applies to a domain starter the first time it is
+authored through the workbench.
+
+The re-baseline needs every kind the common holds to be exportable. A deployment that cannot export a kind leaves it out
+(the export warns), and the starter scope carries the installed file for it unchanged. Re-baseline only from a deployment
+whose libraries export every kind the common uses, or the rules, modules and translations would stay hand-written while
+the entities become exports.
+
 ### 13.4 What a rollout does to the common's edits (the open problem)
 
 A rollout upgrades the common through the ordinary upgrade (`UpgradeCommon` -> `UpgradeStarter`). The upgrade keeps a
