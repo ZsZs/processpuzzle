@@ -2,9 +2,7 @@ import { Route, Routes } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 import { BASE_WORKFLOW_ROUTES } from './base-workflow.routes';
 import { ROLE_MODELER_TAB } from './feature/definition/role-modeler-tab';
-import { RoleModelerTabComponent } from './feature/definition/role-modeler-tab.component';
 import { WORKFLOW_MODELER_TAB } from './feature/definition/workflow-modeler-tab';
-import { WorkflowModelerTabComponent } from './feature/definition/workflow-modeler-tab.component';
 
 /** The branches an embedded level mounts, expanded one navigation at a time by `loadChildren`. */
 async function embeddedBranchesOf(route: Route | undefined): Promise<Routes> {
@@ -92,15 +90,19 @@ describe('BASE_WORKFLOW_ROUTES', () => {
   });
 
   it.each([
-    ['roles', () => roleRoute, ROLE_MODELER_TAB, RoleModelerTabComponent],
-    ['workflow', () => workflowRoute, WORKFLOW_MODELER_TAB, WorkflowModelerTabComponent],
-  ] as const)('answers the %s modeler tab link with the component the tab declares', (_branch, route, tab, component) => {
+    ['roles', () => roleRoute, ROLE_MODELER_TAB, () => import('./feature/definition/role-modeler-tab.component').then((module) => module.RoleModelerTabComponent)],
+    ['workflow', () => workflowRoute, WORKFLOW_MODELER_TAB, () => import('./feature/definition/workflow-modeler-tab.component').then((module) => module.WorkflowModelerTabComponent)],
+  ] as const)('answers the %s modeler tab link through the component loader the tab declares', async (_branch, route, tab, expectedComponent) => {
     const modelerRoute = route().children?.find((child) => child.path === ':entityId/modeler');
+    const loadComponent = tab.loadComponent;
 
     // The same constant on both sides, so the URL the tab bar navigates to and the URL that resolves a
     // component cannot drift apart.
-    expect(modelerRoute?.component).toBe(tab.component);
-    expect(modelerRoute?.component).toBe(component);
+    expect(modelerRoute?.loadComponent).toBe(loadComponent);
+    expect(loadComponent).toBeTypeOf('function');
+
+    if (!loadComponent) throw new Error(`The ${_branch} modeler tab must lazy-load its component`);
+    await expect(loadComponent()).resolves.toBe(await expectedComponent());
   });
 
   describe('the workflow branch', () => {

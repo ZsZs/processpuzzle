@@ -58,6 +58,14 @@ describe('baseEntityRoutes', () => {
     expect(tab).toEqual({ path: ':entityId/content', component: BaseEntityListComponent });
   });
 
+  it('passes a lazy tab component through to the router', () => {
+    const loadComponent = () => Promise.resolve(BaseEntityListComponent);
+    const routes = baseEntityRoutes([], [{ segment: 'content', i18nKey: 'x.tabs.content', loadComponent }]);
+    const tab = routes.find((route) => route.path === ':entityId/content');
+
+    expect(tab).toEqual({ path: ':entityId/content', loadComponent });
+  });
+
   it('carries a container tab’s children and guard onto its route', () => {
     const guard = () => true;
     const routes = baseEntityRoutes([], [{ segment: 'preview', i18nKey: 'x.tabs.preview', component: BaseEntityListComponent, children: [], canMatch: [guard] }]);

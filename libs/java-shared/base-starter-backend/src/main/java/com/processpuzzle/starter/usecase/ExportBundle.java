@@ -12,6 +12,7 @@ import com.processpuzzle.core.tenancy.OrganizationGuard;
 import com.processpuzzle.starter.bundle.BundleReader;
 import com.processpuzzle.starter.bundle.BundleRejectedException;
 import com.processpuzzle.starter.bundle.BundleWriter;
+import com.processpuzzle.starter.bundle.CommonKeys;
 import com.processpuzzle.starter.bundle.ContentGroups;
 import com.processpuzzle.starter.bundle.MigrationFile;
 import com.processpuzzle.starter.bundle.StarterBundle;
@@ -156,7 +157,9 @@ public class ExportBundle {
     private Result starter(String orgKey, String starterId, String requestedVersion) {
         InstalledStarter installed = installedRepository.findByOrgKeyAndStarterId(orgKey, starterId)
                 .orElseThrow(() -> new StarterNotFoundException("Starter '" + starterId + "' is not installed in '" + orgKey + "'."));
-        if (!installed.isDomainStarter()) {
+        // A common is installed the replacing way (it owns its organization) yet exports like a domain starter (design §13).
+        boolean common = CommonKeys.isCommonId(starterId) && orgKey.equals(starterId);
+        if (!installed.isDomainStarter() && !common) {
             throw new ExportRefusedException("export.not-a-domain-starter", "Starter '" + starterId + "' was installed the "
                     + "replacing way and carries an application of its own; export the whole organization instead.");
         }

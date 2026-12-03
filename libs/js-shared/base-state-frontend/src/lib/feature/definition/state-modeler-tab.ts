@@ -1,6 +1,5 @@
-import { EntityTabDescriptor } from '@processpuzzle/base-entity';
+import type { EntityTabDescriptor } from '@processpuzzle/base-entity';
 import { STATE_MODELER_I18N_KEY } from '../../base-state.i18n';
-import { StateModelerTabComponent } from './state-modeler-tab.component';
 
 /**
  * The State Modeler tab, declared once and consumed twice: {@link BASE_STATE_ROUTES} mounts it as
@@ -14,5 +13,5 @@ import { StateModelerTabComponent } from './state-modeler-tab.component';
 export const STATE_MODELER_TAB: EntityTabDescriptor = {
   segment: 'modeler',
   i18nKey: STATE_MODELER_I18N_KEY,
-  component: StateModelerTabComponent,
+  loadComponent: () => import('./state-modeler-tab.component').then((component) => component.StateModelerTabComponent),
 };

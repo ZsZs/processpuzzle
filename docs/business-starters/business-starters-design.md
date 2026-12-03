@@ -773,3 +773,110 @@ attributes or external references), since an SVG can carry script into the runni
 | 6c. Records in a starter export | `base-starter-backend`, `base-entity-backend`, `processpuzzle-core` | **Done** (§12.7.3): a starter export writes the records it tracks, as stored now; installs from before tracking keep their records (limit noted). Designer-added reference records remain open. |
 | 7a. Export channel | `processpuzzle-core` and the feature libraries | **Done** (§12.10, 4a): `export(orgKey, keys, Channel)`; the draft channel is what the gate reads after an install. |
 | 7b. Export check and loop | `base-starter-backend`, `processpuzzle-biz` | **Done** (§12.10, 4b): the dry run answers `checkExport`; the gate fails on a difference when `STARTER_EXPORT_CHECK` is true (off until STAGE has run it). The loop is `docs/starter-authoring-loop.md` in biz. Still open: the STAGE workbench organizations. |
+
+## 13. Authoring a common with two authors (decision 13, 2026-12-03)
+
+### 13.1 The situation
+
+A common (§11, the shared-data concept) is edited by two kinds of people at once:
+
+- The **common's own administrator or designer** changes its data (reference records) and its definitions, in the common's
+  organization (`<starter>-common`), to serve the organizations that use it. What they change is live at once.
+- **ProcessPuzzle staff** develop the next version of the starter for all customers, in the Starter Workbench, in Git and
+  in CI.
+
+Both change the same definitions. Neither may overwrite the other, and what is published must be what Git holds.
+
+### 13.2 Decision
+
+**Git is where the two meet.** Whoever edited, and whenever, the result is merged in Git by ProcessPuzzle staff,
+validated by the gate, published and rolled out. This is decision 12's rule ("Git is the single source of truth")
+applied to a second workspace: the common's organization is a workspace like a workbench organization, and a common
+is authored through the designers as well as in YAML. This replaces §12.10 item 1, which kept commons in YAML on the
+assumption that a common has no designer workspace.
+
+```
+common org (admin edits) --export--+
+                                   +--> Git (merge, review) --> CI gate --> publish --> rollout --> common org
+Starter Workbench (staff) --export-+
+```
+
+- Both exports are the released revision in canonical YAML (§12.3): one file per definition, sorted keys. Git merges them
+  as text; a conflict is two people changing the same definition.
+- Both start from the same base, the version rolled out. The export proposes the next patch version; whoever merges
+  names the final one.
+- The common's administrator never publishes. They export; staff merge, publish and roll out.
+
+### 13.3 What the export of a common did and does
+
+A common is installed into its own organization the *replacing* way: `ImportBundle` counts only a tenant bundle as
+additive, so the install row has no `domainStarter` flag (checked on STAGE, 2026-12-03: `sail-race-control-common` 0.1.3,
+flag null, 8 entity and 1 rule provenance rows, no record provenance). The `starter:` export therefore refused it ("installed
+the replacing way"), and the `organization` export wrote a `kind: export` manifest, version 0.0.0, id
+`export-sail-race-control-common`, never publishable.
+
+**Built (step 1):** `ExportBundle` accepts `starter:<common id>` in the common's own organization. It exports the
+definitions the common's install wrote (provenance) and those added under the manifest's `keyPrefix`, starts the manifest from
+the installed one (so `kind: common`, name, author, `keyPrefix` carry over), proposes the next patch version, carries the
+seed records and earlier migrations, and writes the migration from the releases since the last rollout. `ExportCommonTest`
+pins it. A common holds no record provenance yet (its records were not tracked), so its seed records are carried as installed,
+not re-read from the organization: edited reference data goes through the records export (§12.7.1) until the common's
+records are tracked. Not yet checked: the export against the running STAGE common (needs an administrator's token), and the
+designer's export screen on a common's organization.
+
+### 13.3.1 Re-baselining a common once
+
+An export is the same definition as a hand-written file, not the same text (§12.3): keys sorted, every default written out
+(`indexed: false`, `showMap: false`), no comments, no shortcuts such as `identifiers`. Found on 2026-12-03 with the export of
+`sail-race-control-common`: a text diff against the hand-written `entities/boat-class.yaml` differs on nearly every line,
+though the definition is the same except for the administrator's edit. Git merges text, so the first merge of an export
+into hand-written YAML would conflict everywhere, and a real change would hide in the noise.
+
+Decided: **a common is re-baselined once.** The first export of the common becomes the files in Git, replacing the hand-written
+ones in one commit that changes no definition (checked by the gate's export check, which compares parsed content). From then
+on the files in Git are exports, and both authors change them through exports only: merges are line-sized and a conflict means
+two edits of the same definition. The explanatory comments of the old files move to the manifest's description and to a
+README beside the common, since an export cannot carry them. The same applies to a domain starter the first time it is
+authored through the workbench.
+
+The re-baseline needs every kind the common holds to be exportable. A deployment that cannot export a kind leaves it out
+(the export warns), and the starter scope carries the installed file for it unchanged. Re-baseline only from a deployment
+whose libraries export every kind the common uses, or the rules, modules and translations would stay hand-written while
+the entities become exports.
+
+### 13.4 What a rollout does to the common's edits (the open problem)
+
+A rollout upgrades the common through the ordinary upgrade (`UpgradeCommon` -> `UpgradeStarter`). The upgrade keeps a
+definition whose current fingerprint differs from the hash recorded when the starter last wrote it
+(`KEEP_CUSTOMIZED`). For a common this is wrong in two cases, because the bundle in Git already contains the common
+administrator's edit, merged:
+
+- The merged bundle equals the organization's current definition: nothing to do, but the definition stays "customized"
+  and never follows the starter again.
+- The merged bundle differs from the organization's current definition (staff changed it too): the upgrade keeps the
+  organization's version and **silently skips the staff change**.
+
+Rule for a common, decided here: **the bundle wins, but never over an unexported edit.** For each definition, compare
+the current fingerprint with (a) the hash recorded at the last write and (b) the new bundle's content:
+
+| Current definition | Result |
+|---|---|
+| equals the recorded hash (nobody edited) | replaced by the bundle |
+| equals the new bundle | adopted: the recorded hash is updated, nothing written |
+| equals neither (an edit that is not in the bundle) | refused: reported as an unexported edit; the rollout can be forced to replace it, and the report lists what was discarded |
+
+Records follow the same rule with their per-starter fingerprints (§12.10 item 3); a record the common's administrator
+changed and the bundle does not carry is kept, as now, since an upgrade never deletes data.
+
+### 13.5 Plan
+
+| Step | Content |
+|---|---|
+| 1. Export of a common | **Built** (§13.3): `starter:<common id>` in the common's own organization. Open: run on STAGE with an administrator's token, the designer screen, record tracking for commons. |
+| 2. Rollout rule | §13.4 in `UpgradeStarter` for commons (a flag from `UpgradeCommon`); dry-run report names the unexported edits; the platform rollout screen shows them and offers "force". |
+| 3. Unexported marker | The common's administrator sees which definitions differ from the last rolled-out version, and staff see the same before a merge. Uses the same comparison as step 2. |
+| 4. Import of a common into a workbench org | So staff can design a common visually. Optional until needed; YAML works meanwhile. |
+| 5. Automatic pull | A scheduled job exports the common from STAGE and opens a pull request, so the administrator does not pass a zip around. |
+
+Staff's loop for a common: export the common's organization, unzip over `business-starters/<starter>/common/`, merge with
+the branch, raise the version, push; the gate dry-runs it, the registry publishes it, the platform rolls it out.

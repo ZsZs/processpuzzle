@@ -2,7 +2,6 @@ import { Route, Routes } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 import { BASE_STATE_ROUTES } from './base-state.routes';
 import { STATE_MODELER_TAB } from './feature/definition/state-modeler-tab';
-import { StateModelerTabComponent } from './feature/definition/state-modeler-tab.component';
 
 /** The branches an embedded level mounts, expanded one navigation at a time by `loadChildren`. */
 async function embeddedBranchesOf(route: Route | undefined): Promise<Routes> {
@@ -51,13 +50,17 @@ describe('BASE_STATE_ROUTES', () => {
     expect(definitionRoute.children?.map((child) => child.path)).toEqual(['', ':entityId/details', ':entityId/modeler', 'list']);
   });
 
-  it('answers the modeler tab link with the component the tab declares', () => {
+  it('answers the modeler tab link through the component loader the tab declares', async () => {
     const modelerRoute = definitionRoute.children?.find((child) => child.path === ':entityId/modeler');
+    const loadComponent = STATE_MODELER_TAB.loadComponent;
 
     // Same constant on both sides, so the URL the tab navigates to and the URL that resolves a component
     // cannot drift apart.
-    expect(modelerRoute?.component).toBe(STATE_MODELER_TAB.component);
-    expect(modelerRoute?.component).toBe(StateModelerTabComponent);
+    expect(modelerRoute?.loadComponent).toBe(loadComponent);
+    expect(loadComponent).toBeTypeOf('function');
+
+    if (!loadComponent) throw new Error('The State Modeler tab must lazy-load its component');
+    await expect(loadComponent()).resolves.toBe((await import('./feature/definition/state-modeler-tab.component')).StateModelerTabComponent);
   });
 
   it('hangs the states and the transitions below the machine being edited', async () => {

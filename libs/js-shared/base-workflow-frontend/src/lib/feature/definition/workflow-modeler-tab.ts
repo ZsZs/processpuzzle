@@ -1,6 +1,5 @@
-import { EntityTabDescriptor } from '@processpuzzle/base-entity';
+import type { EntityTabDescriptor } from '@processpuzzle/base-entity';
 import { WORKFLOW_MODELER_I18N_KEY } from '../../base-workflow.i18n';
-import { WorkflowModelerTabComponent } from './workflow-modeler-tab.component';
 
 /**
  * The Workflow Modeler tab, declared once and consumed twice: {@link BASE_WORKFLOW_ROUTES} mounts it as
@@ -17,5 +16,5 @@ import { WorkflowModelerTabComponent } from './workflow-modeler-tab.component';
 export const WORKFLOW_MODELER_TAB: EntityTabDescriptor = {
   segment: 'modeler',
   i18nKey: WORKFLOW_MODELER_I18N_KEY,
-  component: WorkflowModelerTabComponent,
+  loadComponent: () => import('./workflow-modeler-tab.component').then((component) => component.WorkflowModelerTabComponent),
 };

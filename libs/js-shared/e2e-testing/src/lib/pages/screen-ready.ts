@@ -1,4 +1,7 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+
+const DETAIL_FORM_STABLE_SAMPLES = 3;
+const DETAIL_FORM_STABLE_INTERVAL_MS = 100;
 
 /** The host element of a routed base-entity screen: `base-form` for a details form, `base-list` for a list. */
 export type ScreenHost = 'base-form' | 'base-list';
@@ -25,4 +28,43 @@ export type ScreenHost = 'base-form' | 'base-list';
  */
 export async function waitForScreen(page: Page, host: ScreenHost): Promise<void> {
   await page.locator(host).first().waitFor({ state: 'attached' });
+}
+
+/**
+ * Waits for the active detail form's dynamic fields to be mounted and their rendered state to settle.
+ * The form host and its action buttons can exist before the entity data has populated those fields.
+ */
+export async function waitForStableDetailForm(page: Page): Promise<void> {
+  const activeForm = page.locator('base-form mat-card:not(.base-entity-form-superseded)').first();
+  await activeForm.waitFor({ state: 'visible' });
+
+  let previousSnapshot: string | undefined;
+  let stableSamples = 0;
+  await expect
+    .poll(
+      async () => {
+        const snapshot = await activeForm.evaluate((card) => {
+          const form = card.querySelector('form');
+          if (!form || form.children.length === 0) return undefined;
+
+          const values = Array.from(form.querySelectorAll('input, textarea, select')).map((control) => {
+            const field = control as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+            return [field.value, 'checked' in field ? field.checked : undefined];
+          });
+          return JSON.stringify({ markup: form.innerHTML, values });
+        });
+
+        if (snapshot === undefined) {
+          previousSnapshot = undefined;
+          stableSamples = 0;
+          return false;
+        }
+
+        stableSamples = snapshot === previousSnapshot ? stableSamples + 1 : 1;
+        previousSnapshot = snapshot;
+        return stableSamples >= DETAIL_FORM_STABLE_SAMPLES;
+      },
+      { intervals: [DETAIL_FORM_STABLE_INTERVAL_MS], timeout: 15_000 },
+    )
+    .toBe(true);
 }
