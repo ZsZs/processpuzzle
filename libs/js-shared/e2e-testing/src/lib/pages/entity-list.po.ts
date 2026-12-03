@@ -3,7 +3,7 @@ import type { BaseEntityDescriptor } from '@processpuzzle/base-entity';
 import { buttonTestId, listCancelButtonTestId, listSelectButtonTestId, toTestId } from '../selectors/selector.builder';
 import { identificationAttr } from '../data/test-data-factory';
 import { entityIdFromDetailUrl, RouteResolver } from '../routing/route.resolver';
-import { waitForScreen } from './screen-ready';
+import { waitForScreen, waitForStableDetailForm } from './screen-ready';
 import { exactText } from '../selectors/text-match';
 
 export class EntityListPO {
@@ -36,6 +36,7 @@ export class EntityListPO {
       }
       await expect.poll(() => this.page.url(), { timeout: 3_000 }).not.toBe(listUrl);
     }).toPass({ timeout: 20_000 });
+    await waitForStableDetailForm(this.page);
   }
 
   /** Type into the toolbar filter input. */
@@ -80,6 +81,7 @@ export class EntityListPO {
       }
       await expect.poll(() => this.page.url(), { timeout: 3_000 }).toMatch(/\/details$/);
     }).toPass({ timeout: 20_000 });
+    await waitForStableDetailForm(this.page);
     return entityIdFromDetailUrl(this.page.url());
   }
 
