@@ -37,7 +37,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The export of a common's own organization (design §13): the common admin's edits, as a publishable bundle that keeps the
+ * The export of a common's own organization (design §13), which is installed the replacing way: the common admin's edits, as a publishable bundle that keeps the
  * common's manifest ({@code kind: common}), ready to be merged in Git with the staff's changes.
  */
 @DataJpaTest(showSql = false)
@@ -131,7 +131,6 @@ class ExportCommonTest {
     private void installCommon(String version) {
         InstalledStarter installed = new InstalledStarter(COMMON, COMMON);
         installed.recordInstall(version, Instant.parse("2026-11-01T10:00:00Z"), "alice");
-        installed.markDomainStarter();
         installedRepository.save(installed);
         DefinitionProvenance row = new DefinitionProvenance(COMMON, "entity", "inv-unit");
         row.recordImport(COMMON, version, "0".repeat(64), Instant.parse("2026-11-01T10:00:00Z"), "alice");

@@ -807,14 +807,22 @@ Starter Workbench (staff) --export-+
   names the final one.
 - The common's administrator never publishes. They export; staff merge, publish and roll out.
 
-### 13.3 What already works
+### 13.3 What the export of a common did and does
 
-A common is installed as a domain starter (manifest v3, `kind: common`) into its own organization, with provenance
-rows. So the `starter:<common id>` scope of the export (§12.3.1) applies to it with no change: it exports the definitions
-the common's install wrote and the ones added under its key prefix, starts the manifest from the installed one (so
-`kind: common`, name, author, `keyPrefix` carry over), carries the seed records and earlier migrations, and writes the
-migration from the releases since the last rollout. `ExportCommonTest` pins this. Not yet checked: the export
-against the real `sail-race-control-common` on STAGE, and the designer's export screen on a common's organization.
+A common is installed into its own organization the *replacing* way: `ImportBundle` counts only a tenant bundle as
+additive, so the install row has no `domainStarter` flag (checked on STAGE, 2026-12-03: `sail-race-control-common` 0.1.3,
+flag null, 8 entity and 1 rule provenance rows, no record provenance). The `starter:` export therefore refused it ("installed
+the replacing way"), and the `organization` export wrote a `kind: export` manifest, version 0.0.0, id
+`export-sail-race-control-common`, never publishable.
+
+**Built (step 1):** `ExportBundle` accepts `starter:<common id>` in the common's own organization. It exports the
+definitions the common's install wrote (provenance) and those added under the manifest's `keyPrefix`, starts the manifest from
+the installed one (so `kind: common`, name, author, `keyPrefix` carry over), proposes the next patch version, carries the
+seed records and earlier migrations, and writes the migration from the releases since the last rollout. `ExportCommonTest`
+pins it. A common holds no record provenance yet (its records were not tracked), so its seed records are carried as installed,
+not re-read from the organization: edited reference data goes through the records export (§12.7.1) until the common's
+records are tracked. Not yet checked: the export against the running STAGE common (needs an administrator's token), and the
+designer's export screen on a common's organization.
 
 ### 13.4 What a rollout does to the common's edits (the open problem)
 
@@ -844,7 +852,7 @@ changed and the bundle does not carry is kept, as now, since an upgrade never de
 
 | Step | Content |
 |---|---|
-| 1. Export of a common | Works through `starter:<common id>` (§13.3). Test added. Open: check on STAGE, and the designer screen. |
+| 1. Export of a common | **Built** (§13.3): `starter:<common id>` in the common's own organization. Open: run on STAGE with an administrator's token, the designer screen, record tracking for commons. |
 | 2. Rollout rule | §13.4 in `UpgradeStarter` for commons (a flag from `UpgradeCommon`); dry-run report names the unexported edits; the platform rollout screen shows them and offers "force". |
 | 3. Unexported marker | The common's administrator sees which definitions differ from the last rolled-out version, and staff see the same before a merge. Uses the same comparison as step 2. |
 | 4. Import of a common into a workbench org | So staff can design a common visually. Optional until needed; YAML works meanwhile. |
