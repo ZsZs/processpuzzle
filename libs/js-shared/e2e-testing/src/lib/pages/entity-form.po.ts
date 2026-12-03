@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import type { BaseEntityDescriptor } from '@processpuzzle/base-entity';
-import { waitForScreen } from './screen-ready';
+import { waitForScreen, waitForStableDetailForm } from './screen-ready';
 import { blockingViolationsSelector, buttonTestId, toTestId } from '../selectors/selector.builder';
 import {
   type ControlInteractionContext,
@@ -63,6 +63,7 @@ export class EntityFormPO {
     // Before {@link currentUrl} may be read: the URL matched above is the one asked for, not necessarily
     // the one the application will settle on. See {@link waitForScreen}.
     await waitForScreen(this.page, 'base-form');
+    await waitForStableDetailForm(this.page);
   }
 
   /** The URL of the form currently open — the anchor an embedded drill-down returns to. */
