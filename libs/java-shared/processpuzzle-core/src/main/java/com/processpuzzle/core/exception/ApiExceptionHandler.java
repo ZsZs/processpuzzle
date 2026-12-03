@@ -11,6 +11,8 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.processpuzzle.core.tenancy.OrganizationAccessDeniedException;
+
 import java.util.stream.Collectors;
 
 /**
@@ -110,6 +112,16 @@ public class ApiExceptionHandler {
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<ApiError> handleMissingParameter(MissingServletRequestParameterException ex) {
         return error(HttpStatus.BAD_REQUEST, "request.missing-parameter", ex.getMessage());
+    }
+
+    /**
+     * The caller is not allowed in the organization the path names. Answered here for every module, so a feature that does
+     * not declare its own refusal does not answer 500 (found 2026-12-03: the starters endpoints did, for a signed-in account
+     * that was not a member). A feature advice that declares it too answers first, with the same status.
+     */
+    @ExceptionHandler(OrganizationAccessDeniedException.class)
+    public ResponseEntity<ApiError> handleAccessDenied(OrganizationAccessDeniedException ex) {
+        return error(HttpStatus.FORBIDDEN, "organization.access-denied", ex.getMessage());
     }
 
     private ResponseEntity<ApiError> error(HttpStatus status, String errorId, String errorText) {
