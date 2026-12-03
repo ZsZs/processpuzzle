@@ -1,6 +1,7 @@
 package com.processpuzzle.core.exception;
 
 import com.fasterxml.jackson.core.JsonParseException;
+import com.processpuzzle.core.tenancy.OrganizationAccessDeniedException;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.http.HttpStatus;
@@ -53,6 +54,19 @@ class ApiExceptionHandlerTest {
         var wrapped = new InvalidDataAccessApiUsageException("query is broken", new IllegalStateException("no session"));
 
         assertThatThrownBy(() -> handler.handleDaoApiUsage(wrapped)).isSameAs(wrapped);
+    }
+
+    /**
+     * A refusal to enter an organization is 403 whichever module raised it: the generic advice answers for a feature that
+     * declares none of its own, instead of the catch-all's 500.
+     */
+    @Test
+    void aDeniedOrganizationIs403WhicheverModuleRaisedIt() {
+        var response = handler.handleAccessDenied(new OrganizationAccessDeniedException("sail-race-control-common"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getBody().errorId()).isEqualTo("organization.access-denied");
+        assertThat(response.getBody().errorText()).contains("sail-race-control-common");
     }
 
     @Test
