@@ -31,7 +31,7 @@ export async function waitForScreen(page: Page, host: ScreenHost): Promise<void>
 }
 
 /**
- * Waits for the active detail form's dynamic fields to be mounted and their rendered state to settle.
+ * Waits until the active detail form's dynamic fields are mounted and their values settle.
  * The form host and its action buttons can exist before the entity data has populated those fields.
  */
 export async function waitForStableDetailForm(page: Page): Promise<void> {
@@ -47,11 +47,12 @@ export async function waitForStableDetailForm(page: Page): Promise<void> {
           const form = card.querySelector('form');
           if (!form || form.children.length === 0) return undefined;
 
-          const values = Array.from(form.querySelectorAll('input, textarea, select')).map((control) => {
+          const controls = Array.from(form.querySelectorAll('input, textarea, select')).map((control) => {
             const field = control as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
-            return [field.value, 'checked' in field ? field.checked : undefined];
+            return [field.tagName, field.getAttribute('formControlName'), field.value, 'checked' in field ? field.checked : undefined, field.disabled];
           });
-          return JSON.stringify({ markup: form.innerHTML, values });
+          // Compare form state, not presentation markup that can change after a field has mounted.
+          return JSON.stringify({ formChildCount: form.children.length, controls });
         });
 
         if (snapshot === undefined) {
