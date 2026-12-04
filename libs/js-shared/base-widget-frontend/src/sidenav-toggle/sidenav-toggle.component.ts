@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { provideTranslocoScope, TranslocoDirective } from '@jsverse/transloco';
@@ -35,9 +35,13 @@ import { SIDENAV_CONTROL } from './sidenav-control';
   providers: [provideTranslocoScope({ scope: 'widgets', alias: 'widgets' })],
 })
 export class SidenavToggleComponent {
+  /** Whether application navigation should replace the toggle on small screens. */
+  readonly showMenuOnSmallScreen = input(true);
   protected readonly control = inject(SIDENAV_CONTROL, { optional: true });
   private readonly layout = inject(LayoutService);
   private readonly application = inject(APPLICATION_CONTEXT, { optional: true });
   protected readonly visible = computed(() => this.control?.available() ?? false);
-  protected readonly smallScreenMenu = computed(() => this.layout.isSmallDevice() && (this.application?.navItems().length ?? 0) > 0);
+  protected readonly smallScreenMenu = computed(
+    () => this.showMenuOnSmallScreen() && this.layout.isSmallDevice() && (this.application?.navItems().length ?? 0) > 0,
+  );
 }
