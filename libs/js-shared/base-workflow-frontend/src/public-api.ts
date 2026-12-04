@@ -220,3 +220,5 @@ export {
 export { BASE_WORKFLOW_ENTITY_FACADES, BASE_WORKFLOW_FACADE_PROVIDERS } from './lib/base-workflow.providers';
 export { BASE_WORKFLOW_ROUTES } from './lib/base-workflow.routes';
 // endregion
+
+export { DASHBOARD_DOCUMENT_SIGN_BASE } from './lib/domain/dashboard/dashboard-link.resolver';
