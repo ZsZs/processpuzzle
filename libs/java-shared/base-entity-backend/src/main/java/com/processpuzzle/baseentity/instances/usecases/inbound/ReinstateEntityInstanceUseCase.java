@@ -33,6 +33,7 @@ public class ReinstateEntityInstanceUseCase {
         }
         // Its key may have been taken while it was retired.
         scope.requireUniqueKeys(orgKey, entityDefinitionCode, entityObject.getPayload(), entityObject.getId());
+        scope.requireNoOverlap(orgKey, entityDefinitionCode, entityObject.getPayload(), entityObject.getId());
         entityObject.setRetiredAt(null);
         entityObject.setRetiredBy(null);
         EntityObject reinstated = repository.saveAndFlush(entityObject);

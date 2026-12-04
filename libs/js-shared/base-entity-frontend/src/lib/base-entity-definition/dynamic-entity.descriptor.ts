@@ -123,6 +123,7 @@ export function descriptorOf(definition: EntityDefinition, lookup: DefinitionLoo
     canContextObject: definition.canContextObject === true && definition.isEmbedded !== true,
     // A type the organization's common shares: its objects are the common's, read here and never written.
     isReadOnly: !!definition.sharedFrom,
+    entityDefinitionCode: definition.code,
     // A retired record of a shared type is shown, not changed: it comes back through Reinstate.
     // Undefined while the row is still loading, as for the definition descriptor.
     isEditable: (entity) => !(entity as DynamicEntity | undefined)?.retiredAt,

@@ -31,6 +31,9 @@ import { AddressPipe } from '../base-form/address/address.pipe';
 import { GeoLocationPipe } from '../base-form/geo-location/geo-location.pipe';
 import { DimensionsPipe, MeasurePipe, MoneyPipe, QuantityPipe } from '../base-form/fundamental-types/measure.pipes';
 import { WorkingContextDefinition } from '../working-context/working-context.definition';
+import { filter } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { BaseEntityRecordsService } from '../base-entity-records/base-entity-records.service';
 
 
 export const BASE_LIST_DESCRIPTORS = new InjectionToken<string[]>('BASE_TABLE_DISPLAYED_COLUMNS');
@@ -78,6 +81,7 @@ export class BaseEntityListComponent<Entity extends BaseEntity> implements After
   private readonly formNavigator = inject(BaseFormNavigatorSingletonStore);
   private readonly objectStoreService = inject(ObjectStoreService);
   private readonly foreignKeyLabels = inject(ForeignKeyLabels);
+  private readonly records = inject(BaseEntityRecordsService);
   private readonly route = inject(ActivatedRoute);
   /** The filters this list's route declares: its RSQL, and the working context it may be narrowed to. */
   protected readonly routeFilter: RouteListFilter = routeListFilterOf(this.route.snapshot, this.entityDescriptor().entityName);
@@ -123,6 +127,13 @@ export class BaseEntityListComponent<Entity extends BaseEntity> implements After
     if (this.entityDescriptor().canContextObject) this.workingContext.ensureAggregate(this.entityDescriptor().entityName);
     this.store = this.entityDescriptor().store as BaseEntityStoreApi<PersistedEntity<Entity>>;
     this.registerEffects();
+    // Records of this type were imported from the toolbar: the list shows them.
+    this.records.imported$
+      .pipe(
+        filter((code) => code === this.entityDescriptor().entityDefinitionCode),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.loadAllData());
   }
 
   // region Angular lifecycle events

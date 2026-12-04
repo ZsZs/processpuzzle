@@ -335,5 +335,19 @@
     "replaced": "Sustituido por el texto generado.",
     "issue": "Puede que el texto generado no sea válido: {{issue}}",
     "undo": "Deshacer"
+  },
+  "records": {
+    "export": "Exportar registros",
+    "import": {
+      "button": "Importar registros",
+      "title": "Importar {{file}}",
+      "created": "Creados",
+      "updated": "Actualizados",
+      "already_present": "Ya existentes",
+      "rejected": "Rechazados",
+      "refused": "Se rechaza un registro, así que el archivo no se puede importar. Corríjalo e inténtelo de nuevo.",
+      "cancel": "Cancelar",
+      "confirm": "Importar"
+    }
   }
 }

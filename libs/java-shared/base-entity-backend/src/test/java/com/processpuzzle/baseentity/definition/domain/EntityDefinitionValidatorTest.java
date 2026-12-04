@@ -3,6 +3,7 @@ package com.processpuzzle.baseentity.definition.domain;
 import com.processpuzzle.baseentity.common.ValidationException;
 import com.processpuzzle.core.quantity.UnitCatalog;
 import com.processpuzzle.core.quantity.UnitCatalogProvider;
+import org.assertj.core.api.ThrowingConsumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -695,5 +696,62 @@ class EntityDefinitionValidatorTest {
     void validate_layoutPlacingAnAttributeTwice_isRefused() {
         assertThatThrownBy(() -> validator.validate(withLayout(List.of(List.of("name"), List.of("state", "name")))))
                 .isInstanceOf(com.processpuzzle.baseentity.common.ValidationException.class);
+    }
+
+    /** A type whose records are valid for a period: a rate of one code, from one day to another. */
+    private static BaseEntityDefinition rateWithValidity(String from, String to, List<List<String>> identifiers, ValueKind periodKind) {
+        List<BaseEntityAttribute> attributes = List.of(
+                BaseEntityAttribute.builder().code("rateCode").name("Rate Code").valueKind(ValueKind.TEXT).formControlType(FormControlType.TEXT_BOX).build(),
+                BaseEntityAttribute.builder().code("validFrom").name("Valid From").valueKind(periodKind).formControlType(FormControlType.DATE)
+                        .dateFormat(new DateFormat(DateStyle.SHORT, TimeStyle.NONE)).build(),
+                BaseEntityAttribute.builder().code("validTo").name("Valid To").valueKind(periodKind).formControlType(FormControlType.DATE)
+                        .dateFormat(new DateFormat(DateStyle.SHORT, TimeStyle.NONE)).build());
+        return BaseEntityDefinition.builder().code("tax-rate").name("Tax Rate").attributes(attributes).identifiers(identifiers)
+                .validityFrom(from).validityTo(to).build();
+    }
+
+    private static final List<List<String>> KEYED_BY_FROM = List.of(List.of("rateCode", "validFrom"));
+
+    /** A refusal that names the violation with this message; the exception itself says only that the payload failed. */
+    private static ThrowingConsumer<Throwable> withViolation(String message) {
+        return ex -> assertThat(((ValidationException) ex).getViolations()).anySatisfy(v -> assertThat(v.message()).contains(message));
+    }
+
+    private void assertRefused(BaseEntityDefinition definition, String message) {
+        assertThatThrownBy(() -> validator.validate(definition))
+                .isInstanceOf(ValidationException.class)
+                .satisfies(withViolation(message));
+    }
+
+    @Test
+    void validate_aPeriodOfDateAttributesWhoseFromIsAnIdentifier_passes() {
+        validator.validate(rateWithValidity("validFrom", "validTo", KEYED_BY_FROM, ValueKind.DATE));
+        validator.validate(rateWithValidity("validFrom", null, KEYED_BY_FROM, ValueKind.DATE));
+    }
+
+    @Test
+    void validate_aPeriodWithoutAFrom_isRefused() {
+        assertRefused(rateWithValidity(null, "validTo", KEYED_BY_FROM, ValueKind.DATE), "no from attribute");
+    }
+
+    @Test
+    void validate_aPeriodAttributeThatIsNotADate_isRefused() {
+        assertRefused(rateWithValidity("validFrom", "validTo", KEYED_BY_FROM, ValueKind.TEXT), "not a single-valued DATE attribute");
+    }
+
+    @Test
+    void validate_aPeriodNamingAnAttributeTheTypeDoesNotHave_isRefused() {
+        assertRefused(rateWithValidity("startsOn", "validTo", KEYED_BY_FROM, ValueKind.DATE), "validity from 'startsOn'");
+        assertRefused(rateWithValidity("validFrom", "endsOn", KEYED_BY_FROM, ValueKind.DATE), "validity to 'endsOn'");
+    }
+
+    @Test
+    void validate_aPeriodWhoseFromAndToAreTheSameAttribute_isRefused() {
+        assertRefused(rateWithValidity("validFrom", "validFrom", KEYED_BY_FROM, ValueKind.DATE), "the same attribute");
+    }
+
+    @Test
+    void validate_aPeriodNeedsItsFromInAnIdentifier_soEachPeriodIsARecord() {
+        assertRefused(rateWithValidity("validFrom", "validTo", List.of(List.of("rateCode")), ValueKind.DATE), "must include its from attribute");
     }
 }

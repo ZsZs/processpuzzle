@@ -1,0 +1,853 @@
+# Reference data of the platform common (docs/reference-data/reference-data-plan.md): shared lookup types that every
+# organization reads and only the platform's maintainers write. Seeded at startup, create-only.
+#
+# Country: the ISO 3166-1 alpha-2 codes, the same list the ADDRESS control offers. Names are not stored: the UI
+# translates them from the code (Intl.DisplayNames).
+# Mime type: the media types the platform serves and accepts, with the file extension and a readable name.
+
+entityDefinitions:
+  - code: country
+    name: Country
+    description: ISO 3166-1 alpha-2 country code. Names are translated in the UI from the code.
+    status: ACTIVE
+    sharing:
+      write: COMMON_ADMIN
+      visibility: PUBLIC
+    identifiers:
+      - [code]
+    layout:
+      - [code]
+    attributes:
+      - code: code
+        name: Code
+        displayOrder: 1
+        valueKind: TEXT
+        formControlType: TEXT_BOX
+        required: true
+        indexed: true
+  - code: mime-type
+    name: Mime Type
+    description: A media type the platform serves or accepts, with its usual file extension.
+    status: ACTIVE
+    sharing:
+      write: COMMON_ADMIN
+      visibility: PUBLIC
+    identifiers:
+      - [mimeType]
+    layout:
+      - [mimeType, extension]
+      - [name]
+    attributes:
+      - code: mimeType
+        name: Media Type
+        displayOrder: 1
+        valueKind: TEXT
+        formControlType: TEXT_BOX
+        required: true
+        indexed: true
+      - code: extension
+        name: Extension
+        displayOrder: 2
+        valueKind: TEXT
+        formControlType: TEXT_BOX
+        indexed: true
+      - code: name
+        name: Name
+        displayOrder: 3
+        valueKind: TEXT
+        formControlType: TEXT_BOX
+        required: true
+
+entities:
+  - entityDefinitionCode: country
+    payload:
+      code: AD
+  - entityDefinitionCode: country
+    payload:
+      code: AE
+  - entityDefinitionCode: country
+    payload:
+      code: AF
+  - entityDefinitionCode: country
+    payload:
+      code: AG
+  - entityDefinitionCode: country
+    payload:
+      code: AI
+  - entityDefinitionCode: country
+    payload:
+      code: AL
+  - entityDefinitionCode: country
+    payload:
+      code: AM
+  - entityDefinitionCode: country
+    payload:
+      code: AO
+  - entityDefinitionCode: country
+    payload:
+      code: AQ
+  - entityDefinitionCode: country
+    payload:
+      code: AR
+  - entityDefinitionCode: country
+    payload:
+      code: AS
+  - entityDefinitionCode: country
+    payload:
+      code: AT
+  - entityDefinitionCode: country
+    payload:
+      code: AU
+  - entityDefinitionCode: country
+    payload:
+      code: AW
+  - entityDefinitionCode: country
+    payload:
+      code: AX
+  - entityDefinitionCode: country
+    payload:
+      code: AZ
+  - entityDefinitionCode: country
+    payload:
+      code: BA
+  - entityDefinitionCode: country
+    payload:
+      code: BB
+  - entityDefinitionCode: country
+    payload:
+      code: BD
+  - entityDefinitionCode: country
+    payload:
+      code: BE
+  - entityDefinitionCode: country
+    payload:
+      code: BF
+  - entityDefinitionCode: country
+    payload:
+      code: BG
+  - entityDefinitionCode: country
+    payload:
+      code: BH
+  - entityDefinitionCode: country
+    payload:
+      code: BI
+  - entityDefinitionCode: country
+    payload:
+      code: BJ
+  - entityDefinitionCode: country
+    payload:
+      code: BL
+  - entityDefinitionCode: country
+    payload:
+      code: BM
+  - entityDefinitionCode: country
+    payload:
+      code: BN
+  - entityDefinitionCode: country
+    payload:
+      code: BO
+  - entityDefinitionCode: country
+    payload:
+      code: BQ
+  - entityDefinitionCode: country
+    payload:
+      code: BR
+  - entityDefinitionCode: country
+    payload:
+      code: BS
+  - entityDefinitionCode: country
+    payload:
+      code: BT
+  - entityDefinitionCode: country
+    payload:
+      code: BV
+  - entityDefinitionCode: country
+    payload:
+      code: BW
+  - entityDefinitionCode: country
+    payload:
+      code: BY
+  - entityDefinitionCode: country
+    payload:
+      code: BZ
+  - entityDefinitionCode: country
+    payload:
+      code: CA
+  - entityDefinitionCode: country
+    payload:
+      code: CC
+  - entityDefinitionCode: country
+    payload:
+      code: CD
+  - entityDefinitionCode: country
+    payload:
+      code: CF
+  - entityDefinitionCode: country
+    payload:
+      code: CG
+  - entityDefinitionCode: country
+    payload:
+      code: CH
+  - entityDefinitionCode: country
+    payload:
+      code: CI
+  - entityDefinitionCode: country
+    payload:
+      code: CK
+  - entityDefinitionCode: country
+    payload:
+      code: CL
+  - entityDefinitionCode: country
+    payload:
+      code: CM
+  - entityDefinitionCode: country
+    payload:
+      code: CN
+  - entityDefinitionCode: country
+    payload:
+      code: CO
+  - entityDefinitionCode: country
+    payload:
+      code: CR
+  - entityDefinitionCode: country
+    payload:
+      code: CU
+  - entityDefinitionCode: country
+    payload:
+      code: CV
+  - entityDefinitionCode: country
+    payload:
+      code: CW
+  - entityDefinitionCode: country
+    payload:
+      code: CX
+  - entityDefinitionCode: country
+    payload:
+      code: CY
+  - entityDefinitionCode: country
+    payload:
+      code: CZ
+  - entityDefinitionCode: country
+    payload:
+      code: DE
+  - entityDefinitionCode: country
+    payload:
+      code: DJ
+  - entityDefinitionCode: country
+    payload:
+      code: DK
+  - entityDefinitionCode: country
+    payload:
+      code: DM
+  - entityDefinitionCode: country
+    payload:
+      code: DO
+  - entityDefinitionCode: country
+    payload:
+      code: DZ
+  - entityDefinitionCode: country
+    payload:
+      code: EC
+  - entityDefinitionCode: country
+    payload:
+      code: EE
+  - entityDefinitionCode: country
+    payload:
+      code: EG
+  - entityDefinitionCode: country
+    payload:
+      code: EH
+  - entityDefinitionCode: country
+    payload:
+      code: ER
+  - entityDefinitionCode: country
+    payload:
+      code: ES
+  - entityDefinitionCode: country
+    payload:
+      code: ET
+  - entityDefinitionCode: country
+    payload:
+      code: FI
+  - entityDefinitionCode: country
+    payload:
+      code: FJ
+  - entityDefinitionCode: country
+    payload:
+      code: FK
+  - entityDefinitionCode: country
+    payload:
+      code: FM
+  - entityDefinitionCode: country
+    payload:
+      code: FO
+  - entityDefinitionCode: country
+    payload:
+      code: FR
+  - entityDefinitionCode: country
+    payload:
+      code: GA
+  - entityDefinitionCode: country
+    payload:
+      code: GB
+  - entityDefinitionCode: country
+    payload:
+      code: GD
+  - entityDefinitionCode: country
+    payload:
+      code: GE
+  - entityDefinitionCode: country
+    payload:
+      code: GF
+  - entityDefinitionCode: country
+    payload:
+      code: GG
+  - entityDefinitionCode: country
+    payload:
+      code: GH
+  - entityDefinitionCode: country
+    payload:
+      code: GI
+  - entityDefinitionCode: country
+    payload:
+      code: GL
+  - entityDefinitionCode: country
+    payload:
+      code: GM
+  - entityDefinitionCode: country
+    payload:
+      code: GN
+  - entityDefinitionCode: country
+    payload:
+      code: GP
+  - entityDefinitionCode: country
+    payload:
+      code: GQ
+  - entityDefinitionCode: country
+    payload:
+      code: GR
+  - entityDefinitionCode: country
+    payload:
+      code: GS
+  - entityDefinitionCode: country
+    payload:
+      code: GT
+  - entityDefinitionCode: country
+    payload:
+      code: GU
+  - entityDefinitionCode: country
+    payload:
+      code: GW
+  - entityDefinitionCode: country
+    payload:
+      code: GY
+  - entityDefinitionCode: country
+    payload:
+      code: HK
+  - entityDefinitionCode: country
+    payload:
+      code: HM
+  - entityDefinitionCode: country
+    payload:
+      code: HN
+  - entityDefinitionCode: country
+    payload:
+      code: HR
+  - entityDefinitionCode: country
+    payload:
+      code: HT
+  - entityDefinitionCode: country
+    payload:
+      code: HU
+  - entityDefinitionCode: country
+    payload:
+      code: ID
+  - entityDefinitionCode: country
+    payload:
+      code: IE
+  - entityDefinitionCode: country
+    payload:
+      code: IL
+  - entityDefinitionCode: country
+    payload:
+      code: IM
+  - entityDefinitionCode: country
+    payload:
+      code: IN
+  - entityDefinitionCode: country
+    payload:
+      code: IO
+  - entityDefinitionCode: country
+    payload:
+      code: IQ
+  - entityDefinitionCode: country
+    payload:
+      code: IR
+  - entityDefinitionCode: country
+    payload:
+      code: IS
+  - entityDefinitionCode: country
+    payload:
+      code: IT
+  - entityDefinitionCode: country
+    payload:
+      code: JE
+  - entityDefinitionCode: country
+    payload:
+      code: JM
+  - entityDefinitionCode: country
+    payload:
+      code: JO
+  - entityDefinitionCode: country
+    payload:
+      code: JP
+  - entityDefinitionCode: country
+    payload:
+      code: KE
+  - entityDefinitionCode: country
+    payload:
+      code: KG
+  - entityDefinitionCode: country
+    payload:
+      code: KH
+  - entityDefinitionCode: country
+    payload:
+      code: KI
+  - entityDefinitionCode: country
+    payload:
+      code: KM
+  - entityDefinitionCode: country
+    payload:
+      code: KN
+  - entityDefinitionCode: country
+    payload:
+      code: KP
+  - entityDefinitionCode: country
+    payload:
+      code: KR
+  - entityDefinitionCode: country
+    payload:
+      code: KW
+  - entityDefinitionCode: country
+    payload:
+      code: KY
+  - entityDefinitionCode: country
+    payload:
+      code: KZ
+  - entityDefinitionCode: country
+    payload:
+      code: LA
+  - entityDefinitionCode: country
+    payload:
+      code: LB
+  - entityDefinitionCode: country
+    payload:
+      code: LC
+  - entityDefinitionCode: country
+    payload:
+      code: LI
+  - entityDefinitionCode: country
+    payload:
+      code: LK
+  - entityDefinitionCode: country
+    payload:
+      code: LR
+  - entityDefinitionCode: country
+    payload:
+      code: LS
+  - entityDefinitionCode: country
+    payload:
+      code: LT
+  - entityDefinitionCode: country
+    payload:
+      code: LU
+  - entityDefinitionCode: country
+    payload:
+      code: LV
+  - entityDefinitionCode: country
+    payload:
+      code: LY
+  - entityDefinitionCode: country
+    payload:
+      code: MA
+  - entityDefinitionCode: country
+    payload:
+      code: MC
+  - entityDefinitionCode: country
+    payload:
+      code: MD
+  - entityDefinitionCode: country
+    payload:
+      code: ME
+  - entityDefinitionCode: country
+    payload:
+      code: MF
+  - entityDefinitionCode: country
+    payload:
+      code: MG
+  - entityDefinitionCode: country
+    payload:
+      code: MH
+  - entityDefinitionCode: country
+    payload:
+      code: MK
+  - entityDefinitionCode: country
+    payload:
+      code: ML
+  - entityDefinitionCode: country
+    payload:
+      code: MM
+  - entityDefinitionCode: country
+    payload:
+      code: MN
+  - entityDefinitionCode: country
+    payload:
+      code: MO
+  - entityDefinitionCode: country
+    payload:
+      code: MP
+  - entityDefinitionCode: country
+    payload:
+      code: MQ
+  - entityDefinitionCode: country
+    payload:
+      code: MR
+  - entityDefinitionCode: country
+    payload:
+      code: MS
+  - entityDefinitionCode: country
+    payload:
+      code: MT
+  - entityDefinitionCode: country
+    payload:
+      code: MU
+  - entityDefinitionCode: country
+    payload:
+      code: MV
+  - entityDefinitionCode: country
+    payload:
+      code: MW
+  - entityDefinitionCode: country
+    payload:
+      code: MX
+  - entityDefinitionCode: country
+    payload:
+      code: MY
+  - entityDefinitionCode: country
+    payload:
+      code: MZ
+  - entityDefinitionCode: country
+    payload:
+      code: NA
+  - entityDefinitionCode: country
+    payload:
+      code: NC
+  - entityDefinitionCode: country
+    payload:
+      code: NE
+  - entityDefinitionCode: country
+    payload:
+      code: NF
+  - entityDefinitionCode: country
+    payload:
+      code: NG
+  - entityDefinitionCode: country
+    payload:
+      code: NI
+  - entityDefinitionCode: country
+    payload:
+      code: NL
+  - entityDefinitionCode: country
+    payload:
+      code: NO
+  - entityDefinitionCode: country
+    payload:
+      code: NP
+  - entityDefinitionCode: country
+    payload:
+      code: NR
+  - entityDefinitionCode: country
+    payload:
+      code: NU
+  - entityDefinitionCode: country
+    payload:
+      code: NZ
+  - entityDefinitionCode: country
+    payload:
+      code: OM
+  - entityDefinitionCode: country
+    payload:
+      code: PA
+  - entityDefinitionCode: country
+    payload:
+      code: PE
+  - entityDefinitionCode: country
+    payload:
+      code: PF
+  - entityDefinitionCode: country
+    payload:
+      code: PG
+  - entityDefinitionCode: country
+    payload:
+      code: PH
+  - entityDefinitionCode: country
+    payload:
+      code: PK
+  - entityDefinitionCode: country
+    payload:
+      code: PL
+  - entityDefinitionCode: country
+    payload:
+      code: PM
+  - entityDefinitionCode: country
+    payload:
+      code: PN
+  - entityDefinitionCode: country
+    payload:
+      code: PR
+  - entityDefinitionCode: country
+    payload:
+      code: PS
+  - entityDefinitionCode: country
+    payload:
+      code: PT
+  - entityDefinitionCode: country
+    payload:
+      code: PW
+  - entityDefinitionCode: country
+    payload:
+      code: PY
+  - entityDefinitionCode: country
+    payload:
+      code: QA
+  - entityDefinitionCode: country
+    payload:
+      code: RE
+  - entityDefinitionCode: country
+    payload:
+      code: RO
+  - entityDefinitionCode: country
+    payload:
+      code: RS
+  - entityDefinitionCode: country
+    payload:
+      code: RU
+  - entityDefinitionCode: country
+    payload:
+      code: RW
+  - entityDefinitionCode: country
+    payload:
+      code: SA
+  - entityDefinitionCode: country
+    payload:
+      code: SB
+  - entityDefinitionCode: country
+    payload:
+      code: SC
+  - entityDefinitionCode: country
+    payload:
+      code: SD
+  - entityDefinitionCode: country
+    payload:
+      code: SE
+  - entityDefinitionCode: country
+    payload:
+      code: SG
+  - entityDefinitionCode: country
+    payload:
+      code: SH
+  - entityDefinitionCode: country
+    payload:
+      code: SI
+  - entityDefinitionCode: country
+    payload:
+      code: SJ
+  - entityDefinitionCode: country
+    payload:
+      code: SK
+  - entityDefinitionCode: country
+    payload:
+      code: SL
+  - entityDefinitionCode: country
+    payload:
+      code: SM
+  - entityDefinitionCode: country
+    payload:
+      code: SN
+  - entityDefinitionCode: country
+    payload:
+      code: SO
+  - entityDefinitionCode: country
+    payload:
+      code: SR
+  - entityDefinitionCode: country
+    payload:
+      code: SS
+  - entityDefinitionCode: country
+    payload:
+      code: ST
+  - entityDefinitionCode: country
+    payload:
+      code: SV
+  - entityDefinitionCode: country
+    payload:
+      code: SX
+  - entityDefinitionCode: country
+    payload:
+      code: SY
+  - entityDefinitionCode: country
+    payload:
+      code: SZ
+  - entityDefinitionCode: country
+    payload:
+      code: TC
+  - entityDefinitionCode: country
+    payload:
+      code: TD
+  - entityDefinitionCode: country
+    payload:
+      code: TF
+  - entityDefinitionCode: country
+    payload:
+      code: TG
+  - entityDefinitionCode: country
+    payload:
+      code: TH
+  - entityDefinitionCode: country
+    payload:
+      code: TJ
+  - entityDefinitionCode: country
+    payload:
+      code: TK
+  - entityDefinitionCode: country
+    payload:
+      code: TL
+  - entityDefinitionCode: country
+    payload:
+      code: TM
+  - entityDefinitionCode: country
+    payload:
+      code: TN
+  - entityDefinitionCode: country
+    payload:
+      code: TO
+  - entityDefinitionCode: country
+    payload:
+      code: TR
+  - entityDefinitionCode: country
+    payload:
+      code: TT
+  - entityDefinitionCode: country
+    payload:
+      code: TV
+  - entityDefinitionCode: country
+    payload:
+      code: TW
+  - entityDefinitionCode: country
+    payload:
+      code: TZ
+  - entityDefinitionCode: country
+    payload:
+      code: UA
+  - entityDefinitionCode: country
+    payload:
+      code: UG
+  - entityDefinitionCode: country
+    payload:
+      code: UM
+  - entityDefinitionCode: country
+    payload:
+      code: US
+  - entityDefinitionCode: country
+    payload:
+      code: UY
+  - entityDefinitionCode: country
+    payload:
+      code: UZ
+  - entityDefinitionCode: country
+    payload:
+      code: VA
+  - entityDefinitionCode: country
+    payload:
+      code: VC
+  - entityDefinitionCode: country
+    payload:
+      code: VE
+  - entityDefinitionCode: country
+    payload:
+      code: VG
+  - entityDefinitionCode: country
+    payload:
+      code: VI
+  - entityDefinitionCode: country
+    payload:
+      code: VN
+  - entityDefinitionCode: country
+    payload:
+      code: VU
+  - entityDefinitionCode: country
+    payload:
+      code: WF
+  - entityDefinitionCode: country
+    payload:
+      code: WS
+  - entityDefinitionCode: country
+    payload:
+      code: YE
+  - entityDefinitionCode: country
+    payload:
+      code: YT
+  - entityDefinitionCode: country
+    payload:
+      code: ZA
+  - entityDefinitionCode: country
+    payload:
+      code: ZM
+  - entityDefinitionCode: country
+    payload:
+      code: ZW
+  - { entityDefinitionCode: mime-type, payload: { mimeType: application/pdf, extension: pdf, name: PDF document } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: application/json, extension: json, name: JSON } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: application/xml, extension: xml, name: XML } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: application/zip, extension: zip, name: ZIP archive } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: application/gzip, extension: gz, name: GZip archive } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: application/x-tar, extension: tar, name: TAR archive } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: application/msword, extension: doc, name: Word document (legacy) } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: application/vnd.openxmlformats-officedocument.wordprocessingml.document, extension: docx, name: Word document } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: application/vnd.ms-excel, extension: xls, name: Excel spreadsheet (legacy) } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, extension: xlsx, name: Excel spreadsheet } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: application/vnd.ms-powerpoint, extension: ppt, name: PowerPoint presentation (legacy) } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: application/vnd.openxmlformats-officedocument.presentationml.presentation, extension: pptx, name: PowerPoint presentation } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: application/vnd.oasis.opendocument.text, extension: odt, name: OpenDocument text } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: application/vnd.oasis.opendocument.spreadsheet, extension: ods, name: OpenDocument spreadsheet } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: application/rtf, extension: rtf, name: Rich text } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: application/octet-stream, extension: bin, name: Binary data } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: application/yaml, extension: yaml, name: YAML } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: application/geo+json, extension: geojson, name: GeoJSON } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: application/gpx+xml, extension: gpx, name: GPX track } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: application/vnd.google-earth.kml+xml, extension: kml, name: KML } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: text/plain, extension: txt, name: Plain text } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: text/csv, extension: csv, name: CSV } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: text/html, extension: html, name: HTML } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: text/css, extension: css, name: CSS } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: text/markdown, extension: md, name: Markdown } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: text/javascript, extension: js, name: JavaScript } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: text/calendar, extension: ics, name: iCalendar } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: message/rfc822, extension: eml, name: E-mail message } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: image/png, extension: png, name: PNG image } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: image/jpeg, extension: jpg, name: JPEG image } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: image/gif, extension: gif, name: GIF image } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: image/webp, extension: webp, name: WebP image } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: image/svg+xml, extension: svg, name: SVG image } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: image/bmp, extension: bmp, name: Bitmap image } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: image/tiff, extension: tif, name: TIFF image } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: image/vnd.microsoft.icon, extension: ico, name: Icon } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: audio/mpeg, extension: mp3, name: MP3 audio } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: audio/wav, extension: wav, name: WAV audio } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: audio/ogg, extension: ogg, name: Ogg audio } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: video/mp4, extension: mp4, name: MP4 video } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: video/webm, extension: webm, name: WebM video } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: video/quicktime, extension: mov, name: QuickTime video } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: font/woff, extension: woff, name: WOFF font } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: font/woff2, extension: woff2, name: WOFF2 font } }
+  - { entityDefinitionCode: mime-type, payload: { mimeType: font/ttf, extension: ttf, name: TrueType font } }

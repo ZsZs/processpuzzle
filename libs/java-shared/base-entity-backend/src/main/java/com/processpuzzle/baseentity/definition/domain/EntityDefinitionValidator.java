@@ -44,12 +44,51 @@ public class EntityDefinitionValidator {
         validateContextObject(definition, violations);
         validateAttributes(orgKey, definition, violations);
         validateIdentifiers(definition, violations);
+        validateValidity(definition, violations);
         validateLayout(definition, violations);
         validateEmbeddedComponentsUniqueness(definition, violations);
 
         if (!violations.isEmpty()) {
             throw new ValidationException(violations);
         }
+    }
+
+    /**
+     * A type whose records are valid for a period names DATE attributes for the period. {@code from} is required and must
+     * be part of an identifier, so each period of a series is a record of its own; the overlap of two periods is refused
+     * when records are written, which needs the records and not the definition.
+     */
+    private void validateValidity(BaseEntityDefinition definition, List<Violation> violations) {
+        String from = definition.getValidityFrom();
+        String to = definition.getValidityTo();
+        if (from == null && to == null) {
+            return;
+        }
+        if (from == null) {
+            violations.add(new Violation(null, "'%s' declares a validity to attribute but no from attribute.".formatted(definition.getCode())));
+            return;
+        }
+        if (!isDateAttribute(definition, from)) {
+            violations.add(new Violation(null, "'%s' validity from '%s' is not a single-valued DATE attribute of the type."
+                .formatted(definition.getCode(), from)));
+        }
+        if (to != null && !isDateAttribute(definition, to)) {
+            violations.add(new Violation(null, "'%s' validity to '%s' is not a single-valued DATE attribute of the type."
+                .formatted(definition.getCode(), to)));
+        }
+        if (from.equals(to)) {
+            violations.add(new Violation(null, "'%s' declares the same attribute '%s' as its validity from and to.".formatted(definition.getCode(), from)));
+        }
+        boolean keyed = definition.getIdentifiers() != null && definition.getIdentifiers().stream().anyMatch(key -> key != null && key.contains(from));
+        if (!keyed) {
+            violations.add(new Violation(null, "'%s' has validity, so one of its identifiers must include its from attribute '%s'."
+                .formatted(definition.getCode(), from)));
+        }
+    }
+
+    private static boolean isDateAttribute(BaseEntityDefinition definition, String code) {
+        return definition.getAttributes().stream()
+            .anyMatch(attribute -> code.equals(attribute.getCode()) && attribute.getValueKind() == ValueKind.DATE && !attribute.isMultiValued());
     }
 
     private void validateEmbeddedParent(BaseEntityDefinition definition, List<Violation> violations) {

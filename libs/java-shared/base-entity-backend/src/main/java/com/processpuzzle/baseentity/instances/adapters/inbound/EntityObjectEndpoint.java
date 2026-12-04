@@ -49,12 +49,14 @@ public class EntityObjectEndpoint implements BaseEntitiesApi {
         String rsql,
         String sort,
         Boolean includeRetired,
+        java.time.LocalDate asOf,
         Integer page,
         Integer size
     ) {
         Sort sortObj = SortParser.parse(sort);
         Pageable pageable = PageRequest.of(page != null ? page : 0, size != null ? size : 20, sortObj);
-        return ResponseEntity.ok(mapper.toPage(searchUseCase.search(orgKey, entityDefinitionCode, rsql, pageable, Boolean.TRUE.equals(includeRetired))));
+        return ResponseEntity.ok(mapper.toPage(searchUseCase.search(orgKey, entityDefinitionCode, rsql, pageable,
+            Boolean.TRUE.equals(includeRetired), asOf)));
     }
 
     @Override

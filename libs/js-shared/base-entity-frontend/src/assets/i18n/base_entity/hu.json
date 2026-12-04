@@ -335,5 +335,19 @@
     "replaced": "Lecserélve a generált szövegre.",
     "issue": "A generált szöveg lehet, hogy érvénytelen: {{issue}}",
     "undo": "Visszavonás"
+  },
+  "records": {
+    "export": "Rekordok exportálása",
+    "import": {
+      "button": "Rekordok importálása",
+      "title": "{{file}} importálása",
+      "created": "Létrehozva",
+      "updated": "Frissítve",
+      "already_present": "Már létezik",
+      "rejected": "Elutasítva",
+      "refused": "Egy rekord el van utasítva, ezért a fájl nem importálható. Javítsa ki, és próbálja újra.",
+      "cancel": "Mégse",
+      "confirm": "Importálás"
+    }
   }
 }

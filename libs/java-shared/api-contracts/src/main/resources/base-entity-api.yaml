@@ -295,6 +295,15 @@ paths:
           description: >
             Lists the retired objects of a shared type too. Honoured for the common's own members only; a member
             organization never sees retired objects listed.
+        - name: asOf
+          in: query
+          schema:
+            type: string
+            format: date
+          description: >
+            The date the objects must be valid on, for a type with validity (see EntityValidity). Defaults to today for such a
+            type; a type without validity ignores it. An object whose period does not contain the date is left out, so the
+            value a reference resolves to by id is still the one it stored.
         - $ref: '#/components/parameters/PageParam'
         - $ref: '#/components/parameters/SizeParam'
       responses:
@@ -1660,6 +1669,24 @@ components:
               format: uuid
               readOnly: true
 
+    EntityValidity:
+      type: object
+      description: >
+        Present on an entity type whose records are valid for a period, such as a tax rate or an exchange rate: a change is
+        made by ending the old record (setting its to-date) and adding a new one from the next day, so the old value is kept.
+        Both attributes are DATE attributes of the type; `from` is required and must be part of one of the type's identifiers
+        (so a new period of the same series is a new record), and two live records of the same series may not overlap. An
+        open-ended period has no `to`.
+      required: [from]
+      properties:
+        from:
+          type: string
+          description: Code of the DATE attribute holding the first day the record is valid.
+        to:
+          type: string
+          description: >
+            Code of the DATE attribute holding the last day the record is valid, inclusive. Empty: open-ended.
+
     EntitySharing:
       type: object
       description: >
@@ -1740,6 +1767,8 @@ components:
             meaningful for a stand-alone (not embedded) definition.
         sharing:
           $ref: '#/components/schemas/EntitySharing'
+        validity:
+          $ref: '#/components/schemas/EntityValidity'
         identifiers:
           type: array
           description: >

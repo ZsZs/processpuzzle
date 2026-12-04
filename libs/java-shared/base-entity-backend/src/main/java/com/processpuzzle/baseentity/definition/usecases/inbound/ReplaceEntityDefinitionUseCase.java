@@ -43,6 +43,8 @@ public class ReplaceEntityDefinitionUseCase {
         existing.setSharingVisibility(desiredState.getSharingVisibility());
         existing.setSharingVisibleWhen(desiredState.getSharingVisibleWhen());
         existing.setSharingFrom(desiredState.getSharingFrom());
+        existing.setValidityFrom(desiredState.getValidityFrom());
+        existing.setValidityTo(desiredState.getValidityTo());
         existing.setIdentifiers(desiredState.getIdentifiers());
         existing.setLayout(desiredState.getLayout());
         existing.setOrganizationId(desiredState.getOrganizationId());
