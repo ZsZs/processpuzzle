@@ -10,7 +10,7 @@ import { SIDENAV_CONTROL, SidenavControl } from './sidenav-control';
 import { SidenavToggleComponent } from './sidenav-toggle.component';
 
 describe('SidenavToggleComponent', () => {
-  async function render(control?: SidenavControl, small = false, navItems: NavMenuItem[] = []) {
+  async function render(control?: SidenavControl, small = false, navItems: NavMenuItem[] = [], showMenuOnSmallScreen = true) {
     const { fixture } = await setUpTranslocoTestBed(
       SidenavToggleComponent,
       { scope: 'widgets', translations: { en: {}, 'widgets/en': widgetsEn } },
@@ -23,6 +23,7 @@ describe('SidenavToggleComponent', () => {
         ],
       },
     );
+    fixture.componentRef.setInput('showMenuOnSmallScreen', showMenuOnSmallScreen);
     fixture.detectChanges();
     return fixture;
   }
@@ -63,6 +64,14 @@ describe('SidenavToggleComponent', () => {
   it('keeps the sidenav toggle on a small screen when no application navigation is available', async () => {
     const control = { available: signal(true), opened: signal(false), toggle: vi.fn() };
     const fixture = await render(control, true);
+
+    expect(fixture.nativeElement.querySelector('[test-id="sidenav-toggle"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="nav-menu-button"]')).toBeNull();
+  });
+
+  it('can keep the sidenav toggle on a small screen when application navigation exists', async () => {
+    const control = { available: signal(true), opened: signal(false), toggle: vi.fn() };
+    const fixture = await render(control, true, [{ id: 'home', label: 'Home', routePath: '/home' }], false);
 
     expect(fixture.nativeElement.querySelector('[test-id="sidenav-toggle"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('[data-testid="nav-menu-button"]')).toBeNull();
