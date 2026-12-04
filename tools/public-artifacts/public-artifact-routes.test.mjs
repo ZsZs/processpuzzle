@@ -10,6 +10,22 @@ async function workspaceFile(relativePath) {
   return readFile(path.join(workspaceRoot, relativePath), 'utf8');
 }
 
+function nginxLocation(config, name) {
+  const locationStart = config.indexOf(`location ${name} {`);
+  if (locationStart < 0) return undefined;
+  const bodyStart = config.indexOf('{', locationStart) + 1;
+  let depth = 1;
+
+  for (let index = bodyStart; index < config.length; index += 1) {
+    if (config[index] === '{') depth += 1;
+    if (config[index] === '}') {
+      depth -= 1;
+      if (depth === 0) return config.slice(bodyStart, index);
+    }
+  }
+  return undefined;
+}
+
 test('custom and Testbed development proxies target the public artifact bucket', async () => {
   const configs = [
     'apps/processpuzzle-custom-frontend/proxy.conf.json',
@@ -33,11 +49,10 @@ test('custom and Testbed Nginx routes proxy only reads and preserve the object-s
     'tools/docker/processpuzzle-custom-frontend/nginx.conf',
     'external/processpuzzle-core/tools/docker/processpuzzle-testbed-frontend/nginx.conf',
   ];
-  const routePattern = /location \/public-artifacts\/ \{([\s\S]*?)\n\s*\}/;
 
   for (const relativePath of configs) {
     const config = await workspaceFile(relativePath);
-    const route = config.match(routePattern)?.[1];
+    const route = nginxLocation(config, '/public-artifacts/');
     assert.ok(route, `${relativePath} must have a public-artifacts location`);
     assert.match(route, /limit_except GET HEAD\s*\{\s*deny all;/);
     assert.match(route, /rewrite \^\/public-artifacts\/\(\.\*\)\$ \/processpuzzle-public-artifacts\/\$1 break;/);

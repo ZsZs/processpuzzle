@@ -63,30 +63,46 @@ function safePath(path, where) {
   }
 }
 
-function validateArtifact(artifact, where) {
-  if (!isRecord(artifact)) throw new PublicArtifactError(`${where}: artifact must be an object`);
+function validateAllowedArtifactFields(artifact, where) {
   const allowed = new Set(['id', 'type', 'title', 'description', 'version', 'language', 'contentType', 'path', 'metadata']);
   for (const field of Object.keys(artifact)) {
     if (!allowed.has(field)) throw new PublicArtifactError(`${where}: unsupported field '${field}'`);
   }
+}
+
+function validateRequiredArtifactFields(artifact, where) {
   for (const field of ['id', 'type', 'title', 'version', 'contentType', 'path']) {
     if (typeof artifact[field] !== 'string' || artifact[field].trim() === '') {
       throw new PublicArtifactError(`${where}: '${field}' is required`);
     }
   }
+}
+
+function validateArtifactIdentity(artifact, where) {
   if (!IDENTIFIER.test(artifact.id)) throw new PublicArtifactError(`${where}: 'id' must be a lowercase safe identifier`);
   if (!IDENTIFIER.test(artifact.type)) throw new PublicArtifactError(`${where}: 'type' must be a lowercase safe identifier`);
   if (!VERSION.test(artifact.version) || artifact.version === '.' || artifact.version === '..') {
     throw new PublicArtifactError(`${where}: 'version' must be a safe path segment`);
   }
+  if (!MIME_TYPE.test(artifact.contentType)) throw new PublicArtifactError(`${where}: 'contentType' must be a MIME type`);
+}
+
+function validateOptionalArtifactFields(artifact, where) {
   if (artifact.description !== undefined && typeof artifact.description !== 'string') {
     throw new PublicArtifactError(`${where}: 'description' must be a string`);
   }
   if (artifact.language !== undefined && (typeof artifact.language !== 'string' || !LANGUAGE.test(artifact.language))) {
     throw new PublicArtifactError(`${where}: 'language' must be a BCP 47 language tag`);
   }
-  if (!MIME_TYPE.test(artifact.contentType)) throw new PublicArtifactError(`${where}: 'contentType' must be a MIME type`);
   validateMetadata(artifact.metadata, where);
+}
+
+function validateArtifact(artifact, where) {
+  if (!isRecord(artifact)) throw new PublicArtifactError(`${where}: artifact must be an object`);
+  validateAllowedArtifactFields(artifact, where);
+  validateRequiredArtifactFields(artifact, where);
+  validateArtifactIdentity(artifact, where);
+  validateOptionalArtifactFields(artifact, where);
   safePath(artifact.path, where);
   const expectedPath = `artifacts/${artifact.type}/${artifact.id}/${artifact.version}/${artifact.language ?? 'und'}/asset`;
   if (artifact.path !== expectedPath) throw new PublicArtifactError(`${where}: path must include its type, id, version, and language`);
@@ -161,12 +177,7 @@ function prepareArtifact(source, index) {
   return { artifact, bytes };
 }
 
-/**
- * Appends immutable artifacts, puts every new object first, and replaces the manifest last.
- * @param {{ artifacts: PublicArtifactSource[], storage: { getObject(key: string): Promise<Uint8Array | null>, putObject(key: string, bytes: Uint8Array, options: { contentType: string, cacheControl: string }): Promise<void> }, publishedAt?: string }} options
- * @returns {Promise<PublicArtifactCatalog>}
- */
-export async function publishPublicArtifacts({ artifacts, storage, publishedAt = new Date().toISOString() }) {
+function validatePublishRequest(artifacts, storage, publishedAt) {
   if (!Array.isArray(artifacts) || artifacts.length === 0) throw new PublicArtifactError('at least one artifact is required');
   if (!storage || typeof storage.getObject !== 'function' || typeof storage.putObject !== 'function') {
     throw new PublicArtifactError('storage must implement getObject and putObject');
@@ -174,7 +185,9 @@ export async function publishPublicArtifacts({ artifacts, storage, publishedAt =
   if (typeof publishedAt !== 'string' || Number.isNaN(Date.parse(publishedAt))) {
     throw new PublicArtifactError('publishedAt must be a date-time string');
   }
+}
 
+function prepareUniqueArtifacts(artifacts) {
   const prepared = artifacts.map(prepareArtifact);
   const incomingIdentities = new Set();
   for (const { artifact } of prepared) {
@@ -182,7 +195,10 @@ export async function publishPublicArtifacts({ artifacts, storage, publishedAt =
     if (incomingIdentities.has(identity)) throw new PublicArtifactError(`duplicate artifact identity '${artifact.type}/${artifact.id}'`);
     incomingIdentities.add(identity);
   }
+  return prepared;
+}
 
+async function loadExistingCatalog(storage) {
   const existingBytes = await storage.getObject('catalog.json');
   let existing = { catalogVersion: CATALOG_VERSION, artifacts: [] };
   if (existingBytes !== null) {
@@ -193,46 +209,72 @@ export async function publishPublicArtifacts({ artifacts, storage, publishedAt =
     }
   }
   validateCatalog(existing);
+  return existing;
+}
 
+async function verifyPublishedArtifact(item, published, storage, uploads) {
+  const { artifact, bytes } = item;
+  if (canonicalJson(published) !== canonicalJson(artifact)) {
+    throw new PublicArtifactError(`published version '${artifact.type}/${artifact.id}/${artifact.version}' is immutable`);
+  }
+  const storedBytes = await storage.getObject(artifact.path);
+  if (storedBytes !== null && !Buffer.from(storedBytes).equals(bytes)) {
+    throw new PublicArtifactError(`published object '${artifact.path}' no longer matches its immutable version`);
+  }
+  if (storedBytes === null) uploads.push(item);
+}
+
+async function addNewArtifact(item, storage, byIdentity, paths, additions, uploads) {
+  const { artifact, bytes } = item;
+  const pathOwner = paths.get(artifact.path);
+  if (pathOwner) throw new PublicArtifactError(`object path '${artifact.path}' is already assigned to another artifact`);
+  const storedBytes = await storage.getObject(artifact.path);
+  if (storedBytes !== null && !Buffer.from(storedBytes).equals(bytes)) {
+    throw new PublicArtifactError(`object path '${artifact.path}' already exists with different content`);
+  }
+  if (storedBytes === null) uploads.push(item);
+  additions.push(artifact);
+  byIdentity.set(identityOf(artifact), artifact);
+  paths.set(artifact.path, artifact);
+}
+
+async function collectCatalogUpdates(prepared, existing, storage) {
   const byIdentity = new Map(existing.artifacts.map((artifact) => [identityOf(artifact), artifact]));
   const paths = new Map(existing.artifacts.map((artifact) => [artifact.path, artifact]));
   const additions = [];
   const uploads = [];
 
   for (const item of prepared) {
-    const { artifact, bytes } = item;
-    const identity = identityOf(artifact);
-    const published = byIdentity.get(identity);
+    const published = byIdentity.get(identityOf(item.artifact));
     if (published) {
-      if (canonicalJson(published) !== canonicalJson(artifact)) {
-        throw new PublicArtifactError(`published version '${artifact.type}/${artifact.id}/${artifact.version}' is immutable`);
-      }
-      const storedBytes = await storage.getObject(artifact.path);
-      if (storedBytes !== null && !Buffer.from(storedBytes).equals(bytes)) {
-        throw new PublicArtifactError(`published object '${artifact.path}' no longer matches its immutable version`);
-      }
-      if (storedBytes === null) uploads.push(item);
+      await verifyPublishedArtifact(item, published, storage, uploads);
       continue;
     }
-
-    const pathOwner = paths.get(artifact.path);
-    if (pathOwner) throw new PublicArtifactError(`object path '${artifact.path}' is already assigned to another artifact`);
-    const storedBytes = await storage.getObject(artifact.path);
-    if (storedBytes !== null && !Buffer.from(storedBytes).equals(bytes)) {
-      throw new PublicArtifactError(`object path '${artifact.path}' already exists with different content`);
-    }
-    if (storedBytes === null) uploads.push(item);
-    additions.push(artifact);
-    byIdentity.set(identity, artifact);
-    paths.set(artifact.path, artifact);
+    await addNewArtifact(item, storage, byIdentity, paths, additions, uploads);
   }
+  return { additions, uploads };
+}
 
+async function uploadArtifactObjects(uploads, storage) {
   for (const { artifact, bytes } of uploads) {
     await storage.putObject(artifact.path, bytes, {
       contentType: artifact.contentType,
       cacheControl: 'public, max-age=31536000, immutable',
     });
   }
+}
+
+/**
+ * Appends immutable artifacts, puts every new object first, and replaces the manifest last.
+ * @param {{ artifacts: PublicArtifactSource[], storage: { getObject(key: string): Promise<Uint8Array | null>, putObject(key: string, bytes: Uint8Array, options: { contentType: string, cacheControl: string }): Promise<void> }, publishedAt?: string }} options
+ * @returns {Promise<PublicArtifactCatalog>}
+ */
+export async function publishPublicArtifacts({ artifacts, storage, publishedAt = new Date().toISOString() }) {
+  validatePublishRequest(artifacts, storage, publishedAt);
+  const prepared = prepareUniqueArtifacts(artifacts);
+  const existing = await loadExistingCatalog(storage);
+  const { additions, uploads } = await collectCatalogUpdates(prepared, existing, storage);
+  await uploadArtifactObjects(uploads, storage);
 
   const catalog = {
     catalogVersion: CATALOG_VERSION,

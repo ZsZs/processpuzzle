@@ -20,7 +20,7 @@ describe('TutorialViewerComponent', () => {
         provideTransloco({ config: { availableLangs: ['en'], defaultLang: 'en' } }),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: (name: string) => name === 'key' ? 'designer-basics' : null } } } },
         { provide: ObjectStoreService, useValue: {} },
-        { provide: RUNTIME_CONFIGURATION, useValue: { BASE_CONFIGURATION: { BACKEND_SERVICE_ROOT: 'http://tenant-api' } } },
+        { provide: RUNTIME_CONFIGURATION, useValue: { BASE_CONFIGURATION: { BACKEND_SERVICE_ROOT: 'https://tenant-api' } } },
       ],
     });
     http = TestBed.inject(HttpTestingController);

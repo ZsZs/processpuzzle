@@ -124,7 +124,7 @@ test('accepts open-ended artifact kinds and rejects non-JSON metadata', async ()
 test('MinIO storage confines signed requests to the public-artifact bucket and has no delete operation', async () => {
   const requests = [];
   const storage = new MinioPublicArtifactStorage({
-    endpoint: 'http://minio:9000',
+    endpoint: 'https://minio:9000',
     accessKey: 'publisher',
     secretKey: 'secret',
     fetchImpl: async (url, options) => {
@@ -141,7 +141,7 @@ test('MinIO storage confines signed requests to the public-artifact bucket and h
 
   assert.equal(requests.length, 2);
   assert.deepEqual(requests.map(({ options }) => options.method), ['GET', 'PUT']);
-  assert.ok(requests.every(({ url }) => url.startsWith('http://minio:9000/processpuzzle-public-artifacts/')));
+  assert.ok(requests.every(({ url }) => url.startsWith('https://minio:9000/processpuzzle-public-artifacts/')));
   assert.ok(requests.every(({ options }) => options.headers.authorization.startsWith('AWS4-HMAC-SHA256')));
   assert.equal(storage.deleteObject, undefined);
   await assert.rejects(storage.getObject('../private/object'), /unsafe relative object path/);

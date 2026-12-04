@@ -53,31 +53,47 @@ function isSafeObjectPath(path: unknown): path is string {
   return typeof path === 'string' && path.split('/').every((segment) => OBJECT_PATH_SEGMENT.test(segment));
 }
 
-function validateArtifact(value: unknown, where: string): PublicArtifact {
-  if (!isRecord(value)) throw new PublicArtifactCatalogError(`${where}: artifact must be an object`);
+function validateAllowedArtifactFields(value: RecordValue, where: string): void {
   const allowedFields = new Set(['id', 'type', 'title', 'description', 'version', 'language', 'contentType', 'path', 'metadata']);
   for (const field of Object.keys(value)) {
     if (!allowedFields.has(field)) throw new PublicArtifactCatalogError(`${where}: unsupported field '${field}'`);
   }
+}
+
+function validateRequiredArtifactFields(value: RecordValue, where: string): void {
   for (const field of ['id', 'type', 'title', 'version', 'contentType', 'path']) {
     if (typeof value[field] !== 'string' || value[field].trim() === '') {
       throw new PublicArtifactCatalogError(`${where}: '${field}' is required`);
     }
   }
+}
+
+function validateArtifactIdentity(value: RecordValue, where: string): void {
   if (!IDENTIFIER.test(value['id'] as string)) throw new PublicArtifactCatalogError(`${where}: 'id' must be a lowercase safe identifier`);
   if (!IDENTIFIER.test(value['type'] as string)) throw new PublicArtifactCatalogError(`${where}: 'type' must be a lowercase safe identifier`);
   if (!VERSION.test(value['version'] as string)) throw new PublicArtifactCatalogError(`${where}: 'version' must be a safe path segment`);
+  if (!MIME_TYPE.test(value['contentType'] as string)) throw new PublicArtifactCatalogError(`${where}: 'contentType' must be a MIME type`);
+  if (!isSafeObjectPath(value['path'])) throw new PublicArtifactCatalogError(`${where}: unsafe relative object path`);
+}
+
+function validateOptionalArtifactFields(value: RecordValue, where: string): void {
   if (value['description'] !== undefined && typeof value['description'] !== 'string') {
     throw new PublicArtifactCatalogError(`${where}: 'description' must be a string`);
   }
   if (value['language'] !== undefined && (typeof value['language'] !== 'string' || !LANGUAGE.test(value['language']))) {
     throw new PublicArtifactCatalogError(`${where}: 'language' must be a BCP 47 language tag`);
   }
-  if (!MIME_TYPE.test(value['contentType'] as string)) throw new PublicArtifactCatalogError(`${where}: 'contentType' must be a MIME type`);
-  if (!isSafeObjectPath(value['path'])) throw new PublicArtifactCatalogError(`${where}: unsafe relative object path`);
   if (value['metadata'] !== undefined && (!isRecord(value['metadata']) || !isJsonValue(value['metadata']))) {
     throw new PublicArtifactCatalogError(`${where}: 'metadata' must be a JSON object`);
   }
+}
+
+function validateArtifact(value: unknown, where: string): PublicArtifact {
+  if (!isRecord(value)) throw new PublicArtifactCatalogError(`${where}: artifact must be an object`);
+  validateAllowedArtifactFields(value, where);
+  validateRequiredArtifactFields(value, where);
+  validateArtifactIdentity(value, where);
+  validateOptionalArtifactFields(value, where);
 
   return {
     id: value['id'] as string,
