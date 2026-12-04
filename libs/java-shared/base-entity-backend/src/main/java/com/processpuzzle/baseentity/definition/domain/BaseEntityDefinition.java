@@ -140,6 +140,16 @@ public class BaseEntityDefinition extends Auditable {
     private String sharingFrom;
 
     /**
+     * The attribute holding the first day a record is valid, and the one holding its last day (null: open-ended). Set for a
+     * type whose records are valid for a period, such as a tax rate; null for any other type. See {@code EntityValidity}.
+     */
+    @Column(length = 100)
+    private String validityFrom;
+
+    @Column(length = 100)
+    private String validityTo;
+
+    /**
      * Natural keys: each entry names the attributes whose values together identify a record, unique among the
      * type's non-retired records. Empty when the type has none.
      */
@@ -228,6 +238,8 @@ public class BaseEntityDefinition extends Auditable {
         this.sharingVisibility = draft.sharingVisibility;
         this.sharingVisibleWhen = draft.sharingVisibleWhen == null ? new ArrayList<>() : new ArrayList<>(draft.sharingVisibleWhen);
         this.sharingFrom = draft.sharingFrom;
+        this.validityFrom = draft.validityFrom;
+        this.validityTo = draft.validityTo;
         this.identifiers = copyOf(draft.identifiers);
         this.layout = copyOf(draft.layout);
         java.util.Map<String, BaseEntityAttribute> current = new java.util.HashMap<>();

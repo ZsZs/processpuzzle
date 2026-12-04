@@ -28,6 +28,8 @@ export { DocumentInputPortFacade } from './lib/feature/document-input-port.facad
 export { DocumentOutputPortFacade } from './lib/feature/document-output-port.facade';
 export { BASE_DOCUMENT_ENTITY_FACADES, BASE_DOCUMENT_FACADE_PROVIDERS } from './lib/base-document.providers';
 export { BASE_DOCUMENT_ROUTES, ISSUED_DOCUMENT_ROUTES } from './lib/base-document.routes';
+// The signing page on its own, outside the designer: any signed-in user with a signature to give opens it.
+export { DocumentSignTabComponent } from './lib/feature/document-sign/document-sign-tab.component';
 export { ISSUED_DOCUMENT_ENTITY_NAME, IssuedDocument } from './lib/domain/issued-document/issued-document';
 export { createIssuedDocumentDescriptor } from './lib/domain/issued-document/issued-document.descriptors';
 export { IssuedDocumentMapper } from './lib/domain/issued-document/issued-document.mapper';

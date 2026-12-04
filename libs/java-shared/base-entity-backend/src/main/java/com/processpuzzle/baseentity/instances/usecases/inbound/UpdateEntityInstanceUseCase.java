@@ -79,6 +79,7 @@ public class UpdateEntityInstanceUseCase {
             entityObject.getPayload(), (linkedType, referencedId) -> scope.find(orgKey, linkedType, referencedId).map(EntityObject::getPayload));
         scope.requireFollowedUnchanged(orgKey, entityDefinitionCode, entityObject.getPayload(), effectivePayload);
         scope.requireUniqueKeys(orgKey, entityDefinitionCode, effectivePayload, entityObject.getId());
+        scope.requireNoOverlap(orgKey, entityDefinitionCode, effectivePayload, entityObject.getId());
 
         entityObject.setPayload(effectivePayload);
         EntityObject updated = repository.saveAndFlush(entityObject);

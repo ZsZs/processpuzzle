@@ -1,5 +1,6 @@
 package com.processpuzzle.baseentity.instances.domain;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -316,5 +317,71 @@ public class EntityObjectScope {
 
     public boolean existsAny(String orgKey, String entityDefinitionCode) {
         return repository.existsByOrgKeyAndEntityDefinitionCode(storageOrgKey(orgKey, entityDefinitionCode), entityDefinitionCode);
+    }
+
+    /** The validity of a type as {@code orgKey} sees it; empty for a type whose records are not valid for a period. */
+    public Optional<EntityDefinitionView.Validity> validityOf(String orgKey, String entityDefinitionCode) {
+        return definitions.findByCode(orgKey, entityDefinitionCode).map(EntityDefinitionView::validity);
+    }
+
+    /**
+     * Refuses a record of a validity type whose period overlaps a live record of the same series. The series is the values
+     * of the identifier that holds the from attribute, besides that attribute: two tax rates of one code may not both be
+     * valid on one day, but a rate of another code may. A record without a value for the series is not constrained, as
+     * for a natural key.
+     *
+     * @param ownId the record being written, which is not its own overlap; null for a new one
+     * @throws ConflictException naming the period
+     */
+    public void requireNoOverlap(String orgKey, String entityDefinitionCode, Map<String, Object> payload, UUID ownId) {
+        Optional<EntityDefinitionView> definition = definitions.findByCode(orgKey, entityDefinitionCode);
+        EntityDefinitionView.Validity validity = definition.map(EntityDefinitionView::validity).orElse(null);
+        if (validity == null) {
+            return;
+        }
+        ValidityPeriod own = periodOf(validity, payload);
+        List<String> series = seriesOf(definition.get().identifiers(), validity.from());
+        if (own == null || NaturalKey.valuesOf(payload, series).isEmpty()) {
+            return;
+        }
+        List<String> values = NaturalKey.valuesOf(payload, series).orElseThrow();
+        for (EntityObject other : findEvery(orgKey, entityDefinitionCode)) {
+            if (other.isRetired() || Objects.equals(other.getId(), ownId)
+                || NaturalKey.valuesOf(other.getPayload(), series).filter(values::equals).isEmpty()) {
+                continue;
+            }
+            ValidityPeriod theirs = periodOf(validity, other.getPayload());
+            if (theirs != null && own.overlaps(theirs)) {
+                throw new ConflictException("'%s' overlaps another period of %s from %s to %s".formatted(entityDefinitionCode,
+                    NaturalKey.describe(series, values), theirs.from(), theirs.to() == null ? "open-ended" : theirs.to()));
+            }
+        }
+    }
+
+    private static ValidityPeriod periodOf(EntityDefinitionView.Validity validity, Map<String, Object> payload) {
+        if (payload == null) {
+            return null;
+        }
+        Object to = validity.to() == null ? null : payload.get(validity.to());
+        return ValidityPeriod.of(payload.get(validity.from()), to);
+    }
+
+    /** The ids of the live records of a validity type whose period holds {@code day}, as {@code orgKey} sees them. */
+    public java.util.Set<UUID> idsValidOn(String orgKey, String entityDefinitionCode, EntityDefinitionView.Validity validity, LocalDate day) {
+        return findEvery(orgKey, entityDefinitionCode).stream()
+            .filter(object -> !object.isRetired())
+            .filter(object -> {
+                ValidityPeriod period = periodOf(validity, object.getPayload());
+                return period != null && period.contains(day);
+            })
+            .map(EntityObject::getId)
+            .collect(java.util.stream.Collectors.toSet());
+    }
+
+    /** The identifier that holds {@code from}, without {@code from}: what the periods of one series have in common. */
+    private static List<String> seriesOf(List<List<String>> identifiers, String from) {
+        return identifiers.stream().filter(key -> key.contains(from)).findFirst()
+            .map(key -> key.stream().filter(attribute -> !attribute.equals(from)).toList())
+            .orElse(List.of());
     }
 }

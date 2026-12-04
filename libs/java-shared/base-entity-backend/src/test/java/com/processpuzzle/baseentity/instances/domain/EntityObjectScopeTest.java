@@ -5,7 +5,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import com.processpuzzle.baseentity.common.ConflictException;
 import com.processpuzzle.baseentity.common.ForbiddenException;
+import com.processpuzzle.baseentity.instances.usecases.outbound.EntityDefinitionView;
 import com.processpuzzle.baseentity.instances.usecases.outbound.EntityDefinitionLookupPort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,6 +16,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -161,5 +164,112 @@ class EntityObjectScopeTest {
 
         assertThat(scope.referringOrgKeys(ORG, "asset")).containsExactly(ORG, "common");
         assertThat(scope.referringOrgKeys(ORG, "order")).containsExactly(ORG);
+    }
+
+    /** The validity of a type whose periods are the two attributes of a rate, one series per code. */
+    private static EntityDefinitionView rateDefinition() {
+        return new EntityDefinitionView("tax-rate", false, List.of(), null, null,
+            List.of(List.of("rateCode", "validFrom")), new EntityDefinitionView.Validity("validFrom", "validTo"));
+    }
+
+    private EntityObject rate(UUID rateId, String code, String from, String to) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("rateCode", code);
+        payload.put("validFrom", from);
+        if (to != null) {
+            payload.put("validTo", to);
+        }
+        return EntityObject.builder().id(rateId).orgKey(ORG).entityDefinitionCode("tax-rate").version(0L).payload(payload).build();
+    }
+
+    @Test
+    void validityOf_isThePeriodAttributesOfTheType() {
+        when(definitions.findByCode(ORG, "tax-rate")).thenReturn(Optional.of(rateDefinition()));
+
+        assertThat(scope.validityOf(ORG, "tax-rate")).contains(new EntityDefinitionView.Validity("validFrom", "validTo"));
+    }
+
+    @Test
+    void validityOf_isEmptyForATypeWithoutValidity() {
+        when(definitions.findByCode(ORG, "order")).thenReturn(Optional.of(new EntityDefinitionView("order", false, List.of())));
+
+        assertThat(scope.validityOf(ORG, "order")).isEmpty();
+    }
+
+    @Test
+    void requireNoOverlap_refusesAPeriodThatOverlapsALiveRecordOfTheSameSeries() {
+        when(definitions.findByCode(ORG, "tax-rate")).thenReturn(Optional.of(rateDefinition()));
+        when(repository.findAllByOrgKeyAndEntityDefinitionCode(ORG, "tax-rate"))
+            .thenReturn(List.of(rate(UUID.randomUUID(), "VAT", "2020-01-01", "2023-12-31")));
+        Map<String, Object> payload = Map.of("rateCode", "VAT", "validFrom", "2023-06-01");
+
+        assertThatThrownBy(() -> scope.requireNoOverlap(ORG, "tax-rate", payload, null))
+            .isInstanceOf(ConflictException.class)
+            .hasMessageContaining("overlaps")
+            .hasMessageContaining("2020-01-01");
+    }
+
+    @Test
+    void requireNoOverlap_letsAPeriodOverlapARecordOfAnotherSeries() {
+        when(definitions.findByCode(ORG, "tax-rate")).thenReturn(Optional.of(rateDefinition()));
+        when(repository.findAllByOrgKeyAndEntityDefinitionCode(ORG, "tax-rate"))
+            .thenReturn(List.of(rate(UUID.randomUUID(), "VAT", "2020-01-01", null)));
+        Map<String, Object> payload = Map.of("rateCode", "BOOK", "validFrom", "2021-01-01");
+
+        assertThatCode(() -> scope.requireNoOverlap(ORG, "tax-rate", payload, null)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void requireNoOverlap_letsAPeriodStartTheDayAfterAnotherEnds() {
+        when(definitions.findByCode(ORG, "tax-rate")).thenReturn(Optional.of(rateDefinition()));
+        when(repository.findAllByOrgKeyAndEntityDefinitionCode(ORG, "tax-rate"))
+            .thenReturn(List.of(rate(UUID.randomUUID(), "VAT", "2020-01-01", "2023-12-31")));
+        Map<String, Object> payload = Map.of("rateCode", "VAT", "validFrom", "2024-01-01");
+
+        assertThatCode(() -> scope.requireNoOverlap(ORG, "tax-rate", payload, null)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void requireNoOverlap_doesNotCountTheRecordBeingWritten() {
+        when(definitions.findByCode(ORG, "tax-rate")).thenReturn(Optional.of(rateDefinition()));
+        when(repository.findAllByOrgKeyAndEntityDefinitionCode(ORG, "tax-rate"))
+            .thenReturn(List.of(rate(id, "VAT", "2020-01-01", "2023-12-31")));
+        Map<String, Object> payload = Map.of("rateCode", "VAT", "validFrom", "2020-01-01", "validTo", "2023-06-30");
+
+        assertThatCode(() -> scope.requireNoOverlap(ORG, "tax-rate", payload, id)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void requireNoOverlap_ignoresARetiredRecord() {
+        EntityObject retired = rate(UUID.randomUUID(), "VAT", "2020-01-01", null);
+        retired.setRetiredAt(java.time.Instant.now());
+        when(definitions.findByCode(ORG, "tax-rate")).thenReturn(Optional.of(rateDefinition()));
+        when(repository.findAllByOrgKeyAndEntityDefinitionCode(ORG, "tax-rate")).thenReturn(List.of(retired));
+        Map<String, Object> payload = Map.of("rateCode", "VAT", "validFrom", "2021-01-01");
+
+        assertThatCode(() -> scope.requireNoOverlap(ORG, "tax-rate", payload, null)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void requireNoOverlap_leavesATypeWithoutValidityAlone() {
+        scope.requireNoOverlap(ORG, "order", Map.of("rateCode", "VAT"), null);
+
+        verify(repository, never()).findAllByOrgKeyAndEntityDefinitionCode(ORG, "order");
+    }
+
+    @Test
+    void idsValidOn_isTheLiveRecordsWhosePeriodHoldsTheDay() {
+        UUID current = UUID.randomUUID();
+        UUID past = UUID.randomUUID();
+        UUID retiredId = UUID.randomUUID();
+        EntityObject retired = rate(retiredId, "VAT", "2024-01-01", null);
+        retired.setRetiredAt(java.time.Instant.now());
+        when(repository.findAllByOrgKeyAndEntityDefinitionCode(ORG, "tax-rate")).thenReturn(List.of(
+            rate(current, "VAT", "2024-01-01", null),
+            rate(past, "VAT", "2020-01-01", "2023-12-31"),
+            retired));
+
+        assertThat(scope.idsValidOn(ORG, "tax-rate", new EntityDefinitionView.Validity("validFrom", "validTo"),
+            java.time.LocalDate.parse("2025-06-01"))).containsExactly(current);
     }
 }

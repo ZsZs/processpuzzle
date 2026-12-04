@@ -65,6 +65,7 @@ export { ModuleLauncherComponent } from './module-launcher/module-launcher.compo
 export { CopyrightComponent } from './copyright/copyright.component';
 export { EntityFormComponent } from './entity-form/entity-form.component';
 export { EntityTableComponent } from './entity-table/entity-table.component';
+export { VideoPlayerComponent } from './video-player/video-player.component';
 export type { EntityTableColumn, EntityTableTotal } from './entity-table/entity-table.component';
 export { formatValue, VALUE_FORMATS, valueAtPath } from './value-format/value-format';
 export type { ValueFormat } from './value-format/value-format';

@@ -1,5 +1,6 @@
 package com.processpuzzle.app.adapter.inbound;
 
+import com.processpuzzle.app.usecase.port.MimeTypeCatalog;
 import com.processpuzzle.app.AppTestFixtures;
 import com.processpuzzle.app.domain.AppAssetRepository;
 import com.processpuzzle.app.domain.AppDefinitionTranslation;
@@ -183,7 +184,7 @@ class StarterBundleExtrasImportTest {
                 new DeleteAppDefinition(appRepository, appRelease, appTextRelease, sweeper, guard), appRepository,
                 new AppDefinitionExporter(appRepository, mapper));
         assets = new AssetImportParticipant(new UploadModuleAsset(moduleRepository, moduleAssetRepository, objects, sweeper, guard),
-                new UploadAppAsset(appRepository, appAssetRepository, objects, sweeper, guard),
+                new UploadAppAsset(appRepository, appAssetRepository, objects, sweeper, guard, MimeTypeCatalog.NONE),
                 moduleAssetRepository, appAssetRepository, moduleRepository, appRepository, moduleRelease, appRelease, sweeper,
                 new AssetExporter(moduleAssetRepository, appAssetRepository, objects));
         ModuleTranslationLanguages translationLanguages = new ModuleTranslationLanguages(languages, tenants);

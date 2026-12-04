@@ -8,6 +8,7 @@ import com.processpuzzle.app.usecase.exception.AppNotPublishedException;
 import com.processpuzzle.app.usecase.exception.AppAssetNotFoundException;
 import com.processpuzzle.app.usecase.exception.ModuleAssetNotFoundException;
 import com.processpuzzle.app.usecase.exception.ModuleAssetRejectedException;
+import com.processpuzzle.app.usecase.exception.UnsupportedMimeTypeException;
 import com.processpuzzle.app.usecase.exception.ModuleAssetStoreUnavailableException;
 import com.processpuzzle.app.usecase.exception.ModuleDefinitionAlreadyExistsException;
 import com.processpuzzle.app.usecase.exception.ModuleDefinitionInvalidException;
@@ -91,6 +92,11 @@ public class AppApiExceptionHandler {
     public ResponseEntity<ErrorResponse> handleModuleInvalid(ModuleDefinitionInvalidException ex) {
         return error(HttpStatus.BAD_REQUEST, firstErrorId(ex.getProblems(), "module.validation.failed"),
                 detailOf(ex.getProblems(), ex.getMessage()));
+    }
+
+    @ExceptionHandler(UnsupportedMimeTypeException.class)
+    public ResponseEntity<ErrorResponse> handleUnsupportedMimeType(UnsupportedMimeTypeException ex) {
+        return error(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "app.asset.unsupported_mime_type", ex.getMessage());
     }
 
     @ExceptionHandler(ModuleAssetRejectedException.class)

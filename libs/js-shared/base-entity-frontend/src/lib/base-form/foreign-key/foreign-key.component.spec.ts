@@ -1,3 +1,4 @@
+import { FormControl } from '@angular/forms';
 import { InjectionToken } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -94,6 +95,24 @@ describe('ForeignKeyComponent', () => {
     });
   });
 
+  it('forwards the day of the record to the list, so the choices are the records valid on it.', async () => {
+    const config = createForeignKeyConfig();
+    config.asOfAttribute = 'invoiceDate';
+    const { component } = await setupFormControlTest(ForeignKeyComponent, config, testEntity);
+    const foreignKeyComponent = component as ForeignKeyComponent<TestEntity>;
+    foreignKeyComponent.formGroup.addControl('invoiceDate', new FormControl('2025-06-01', { nonNullable: true }));
+    const formNavigator = TestBed.inject(BaseFormNavigatorSingletonStore);
+    vi.spyOn(formNavigator, 'determineCurrentUrl').mockReturnValue('/test-entity/1/details');
+    vi.spyOn(formNavigator, 'navigateToRelatedList').mockResolvedValue(undefined);
+
+    foreignKeyComponent.navigateToRelatedList();
+
+    expect(formNavigator.navigateToRelatedList).toHaveBeenCalledWith('TestEntityComponent', '/test-entity/1/details', {
+      command: NavigatorCommand.SELECT_OR_CREATE,
+      attrName: config.attrName,
+      asOf: '2025-06-01',
+    });
+  });
   it('stores only the selected entity ID from SELECT_OR_CREATE response payload addressed by attrName.', async () => {
     const config = createForeignKeyConfig();
     const { fixture, component } = await setupFormControlTest(ForeignKeyComponent, config, testEntity, provideLinkedFacade(linkedComponentDescriptor()));
