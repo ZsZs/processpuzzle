@@ -5,6 +5,8 @@ import com.processpuzzle.app.domain.AppAssetRepository;
 import com.processpuzzle.app.domain.AppDefinitionRepository;
 import com.processpuzzle.app.usecase.exception.AppDefinitionNotFoundException;
 import com.processpuzzle.app.usecase.exception.ModuleAssetRejectedException;
+import com.processpuzzle.app.usecase.exception.UnsupportedMimeTypeException;
+import com.processpuzzle.app.usecase.port.MimeTypeCatalog;
 import com.processpuzzle.app.usecase.exception.ModuleAssetStoreUnavailableException;
 import com.processpuzzle.app.usecase.port.ModuleAssetStore;
 import com.processpuzzle.app.usecase.service.ModuleAssetPaths;
@@ -33,14 +35,16 @@ public class UploadAppAsset {
     private final ObjectProvider<ModuleAssetStore> store;
     private final ModuleAssetSweeper sweeper;
     private final OrganizationGuard guard;
+    private final MimeTypeCatalog mimeTypes;
 
     public UploadAppAsset(AppDefinitionRepository apps, AppAssetRepository assets, ObjectProvider<ModuleAssetStore> store,
-                          ModuleAssetSweeper sweeper, OrganizationGuard guard) {
+                          ModuleAssetSweeper sweeper, OrganizationGuard guard, MimeTypeCatalog mimeTypes) {
         this.apps = apps;
         this.assets = assets;
         this.store = store;
         this.sweeper = sweeper;
         this.guard = guard;
+        this.mimeTypes = mimeTypes;
     }
 
     /**
@@ -70,6 +74,9 @@ public class UploadAppAsset {
         }
         String sha256 = UploadModuleAsset.sha256Of(content);
         String mimeType = UploadModuleAsset.mimeTypeOf(contentType, target);
+        if (!mimeTypes.accepts(mimeType)) {
+            throw new UnsupportedMimeTypeException(mimeType);
+        }
         objects.put(orgKey, sha256, content, mimeType);
         AppAsset asset = existing.orElseGet(() -> new AppAsset(orgKey, appId, Channel.DRAFT, target, sha256, mimeType, content.length));
         String replaced = existing.map(AppAsset::getSha256).orElse(null);

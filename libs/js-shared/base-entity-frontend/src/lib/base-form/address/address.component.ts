@@ -16,6 +16,7 @@ import { addressFormatOf, formatAddress } from './address-formats';
 import { AddressGeocoder } from './address-geocoder';
 import { DEFAULT_MAP_PROVIDER, googleMapsUrl, mapEmbedUrl } from './address-map';
 import { countryOfLanguageTag, countryOptions } from './countries';
+import { CountryCatalog } from './country-catalog';
 import { ADDRESS_LINE_FIELDS, addressOf, GeoPoint, geoPointOf, isAddressEmpty, LocationSource, PostalAddress } from './postal-address';
 
 type AddressFields = {
@@ -197,7 +198,8 @@ export class AddressComponent<Entity extends BaseEntity> extends BaseFormControl
   private geocodedFor = '';
 
   readonly format = computed(() => addressFormatOf(this.country()));
-  readonly countries = computed(() => countryOptions(this.activeLang()));
+  private readonly countryCatalog = inject(CountryCatalog);
+  readonly countries = computed(() => countryOptions(this.activeLang(), this.countryCatalog.codes()));
   readonly mapUrl = computed<string | undefined>(() => {
     const point = this.location();
     return point ? mapEmbedUrl(this.config().mapProvider ?? DEFAULT_MAP_PROVIDER, point) : undefined;
@@ -211,6 +213,7 @@ export class AddressComponent<Entity extends BaseEntity> extends BaseFormControl
 
   constructor() {
     super();
+    this.countryCatalog.load();
     // Assigned rather than bound: `[src]` on an iframe demands a SafeResourceUrl, i.e. switching Angular's
     // sanitization off. The URL needs none — `mapEmbedUrl` builds it from two finite numbers and a constant host.
     effect(() => {

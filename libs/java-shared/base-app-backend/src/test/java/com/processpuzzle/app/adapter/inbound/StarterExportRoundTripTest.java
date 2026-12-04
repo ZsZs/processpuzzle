@@ -1,5 +1,6 @@
 package com.processpuzzle.app.adapter.inbound;
 
+import com.processpuzzle.app.usecase.port.MimeTypeCatalog;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -189,7 +190,7 @@ class StarterExportRoundTripTest {
                 new DeleteAppDefinition(appRepository, appRelease, appTextRelease, sweeper, guard), appRepository,
                 new AppDefinitionExporter(appRepository, mapper));
         assets = new AssetImportParticipant(new UploadModuleAsset(moduleRepository, moduleAssetRepository, objects, sweeper, guard),
-                new UploadAppAsset(appRepository, appAssetRepository, objects, sweeper, guard),
+                new UploadAppAsset(appRepository, appAssetRepository, objects, sweeper, guard, MimeTypeCatalog.NONE),
                 moduleAssetRepository, appAssetRepository, moduleRepository, appRepository, moduleRelease, appRelease, sweeper,
                 new AssetExporter(moduleAssetRepository, appAssetRepository, objects));
         ModuleTranslationLanguages translationLanguages = new ModuleTranslationLanguages(languages, tenants);

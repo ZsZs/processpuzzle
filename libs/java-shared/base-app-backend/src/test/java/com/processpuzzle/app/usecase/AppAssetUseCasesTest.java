@@ -1,5 +1,7 @@
 package com.processpuzzle.app.usecase;
 
+import com.processpuzzle.app.usecase.port.MimeTypeCatalog;
+import com.processpuzzle.app.usecase.exception.UnsupportedMimeTypeException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -28,6 +30,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
@@ -109,7 +112,7 @@ class AppAssetUseCasesTest {
 
     private void wire(ModuleAssetStore store, OrganizationGuard guard) {
         var provider = providerOf(store);
-        upload = new UploadAppAsset(apps, assets, provider, sweeper, guard);
+        upload = new UploadAppAsset(apps, assets, provider, sweeper, guard, MimeTypeCatalog.NONE);
         list = new ListAppAssets(apps, assets, guard);
         content = new GetAppAssetContent(apps, assets, provider, guard);
         delete = new DeleteAppAsset(assets, sweeper, guard);
@@ -139,6 +142,30 @@ class AppAssetUseCasesTest {
         assertThat(memory.objects).containsOnlyKeys(ORG + "/" + summary.sha256());
         assertThat(assets.findByOrgKeyAndAppIdAndChannelAndPath(ORG, APP, Channel.DRAFT, "cards/plan-race.svg")).isPresent();
         assertThat(assets.findByOrgKeyAndChannel(ORG, Channel.RELEASED)).isEmpty();
+    }
+
+    @Test
+    void aMediaTypeTheListDoesNotAcceptIsRefusedAndNothingIsStored() {
+        var strict = new UploadAppAsset(apps, assets, providerOf(memory), sweeper, AppTestFixtures.permissiveGuard(), accepting("image/png"));
+
+        assertThatThrownBy(() -> strict.execute(ORG, APP, "logo.svg", "logo.svg", "image/svg+xml", new byte[] {1}))
+            .isInstanceOf(UnsupportedMimeTypeException.class)
+            .hasMessageContaining("image/svg+xml");
+        assertThat(assets.findByOrgKeyAndAppIdAndChannelAndPath(ORG, APP, Channel.DRAFT, "logo.svg")).isEmpty();
+    }
+
+    @Test
+    void aMediaTypeTheListAcceptsIsStored_whateverItsCase() {
+        var strict = new UploadAppAsset(apps, assets, providerOf(memory), sweeper, AppTestFixtures.permissiveGuard(), accepting("image/svg+xml"));
+
+        var summary = strict.execute(ORG, APP, "logo.svg", "logo.svg", "Image/SVG+XML", new byte[] {1});
+
+        assertThat(summary.mimeType()).isEqualTo("image/svg+xml");
+    }
+
+    private static MimeTypeCatalog accepting(String... mimeTypes) {
+        Set<String> accepted = Set.of(mimeTypes);
+        return () -> accepted;
     }
 
     @Test
