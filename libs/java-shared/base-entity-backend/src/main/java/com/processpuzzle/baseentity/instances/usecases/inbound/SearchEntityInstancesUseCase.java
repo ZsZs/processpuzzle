@@ -4,6 +4,9 @@ import com.processpuzzle.baseentity.instances.domain.EntityObject;
 import com.processpuzzle.baseentity.instances.domain.EntityObjectRepository;
 import com.processpuzzle.baseentity.instances.domain.EntityObjectScope;
 import com.processpuzzle.baseentity.instances.usecases.outbound.RsqlToInstanceSpecificationPort;
+import java.time.LocalDate;
+import java.util.Set;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Predicate;
@@ -29,14 +32,37 @@ public class SearchEntityInstancesUseCase {
     /** @param includeRetired the retired objects of a shared type too — for the common's members reinstating one */
     @Transactional(readOnly = true)
     public Page<EntityObject> search(String orgKey, String entityDefinitionCode, String rsql, Pageable pageable, boolean includeRetired) {
+        return search(orgKey, entityDefinitionCode, rsql, pageable, includeRetired, null);
+    }
+
+    /**
+     * @param asOf the day the records must be valid on, for a type with validity; null means today. Ignored for any other type.
+     */
+    @Transactional(readOnly = true)
+    public Page<EntityObject> search(String orgKey, String entityDefinitionCode, String rsql, Pageable pageable, boolean includeRetired,
+                                     LocalDate asOf) {
         String storageOrgKey = scope.storageOrgKey(orgKey, entityDefinitionCode);
         Specification<EntityObject> specification = rsqlSpecificationPort
             .toSpecification(orgKey, rsql, entityDefinitionCode)
             .and((root, query, cb) -> cb.equal(root.get("orgKey"), storageOrgKey))
             .and((root, query, cb) -> cb.equal(root.get("entityDefinitionCode"), entityDefinitionCode))
             .and(retiredFilter(orgKey, storageOrgKey, includeRetired))
-            .and(restrictionFilter(orgKey, entityDefinitionCode));
+            .and(restrictionFilter(orgKey, entityDefinitionCode))
+            .and(validityFilter(orgKey, entityDefinitionCode, asOf));
         return repository.findAll(specification, pageable);
+    }
+
+    /**
+     * A type whose records are valid for a period lists the records whose period holds the day asked for, today when none
+     * is. The periods are read in the application rather than in SQL, so the filter does not depend on the database's JSON
+     * functions: a validity type's records are loaded to find those valid on the day, which is cheap for the reference data
+     * such types hold.
+     */
+    private Specification<EntityObject> validityFilter(String orgKey, String entityDefinitionCode, LocalDate asOf) {
+        return (root, query, cb) -> scope.validityOf(orgKey, entityDefinitionCode).map(validity -> {
+            Set<UUID> valid = scope.idsValidOn(orgKey, entityDefinitionCode, validity, asOf == null ? LocalDate.now() : asOf);
+            return valid.isEmpty() ? cb.disjunction() : root.get("id").in(valid);
+        }).orElseGet(cb::conjunction);
     }
 
     /**

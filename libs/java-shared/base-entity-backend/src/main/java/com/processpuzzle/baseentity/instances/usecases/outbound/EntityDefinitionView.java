@@ -9,14 +9,26 @@ import java.util.List;
  * @param identifiers    the natural keys: attribute codes whose values together are unique among the non-retired objects
  */
 public record EntityDefinitionView(String code, boolean embedded, List<EntityAttributeView> attributes, String titleAttribute, String name,
-                                   List<List<String>> identifiers) {
+                                   List<List<String>> identifiers, Validity validity) {
+
+    /**
+     * The attributes that give a record its period: {@code from} holds its first day, {@code to} its last (null: open-ended).
+     * Null on the view of a type whose records are not valid for a period.
+     */
+    public record Validity(String from, String to) {
+    }
 
     public EntityDefinitionView {
         identifiers = identifiers == null ? List.of() : List.copyOf(identifiers);
     }
 
+    public EntityDefinitionView(String code, boolean embedded, List<EntityAttributeView> attributes, String titleAttribute, String name,
+                                List<List<String>> identifiers) {
+        this(code, embedded, attributes, titleAttribute, name, identifiers, null);
+    }
+
     public EntityDefinitionView(String code, boolean embedded, List<EntityAttributeView> attributes, String titleAttribute, String name) {
-        this(code, embedded, attributes, titleAttribute, name, List.of());
+        this(code, embedded, attributes, titleAttribute, name, List.of(), null);
     }
 
     public EntityDefinitionView(String code, boolean embedded, List<EntityAttributeView> attributes) {

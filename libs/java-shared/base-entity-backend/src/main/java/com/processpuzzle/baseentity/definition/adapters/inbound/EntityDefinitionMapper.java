@@ -46,6 +46,8 @@ public class EntityDefinitionMapper {
             .sharingVisibility(sharingVisibility(input.getSharing()))
             .sharingFrom(input.getSharing() == null ? null : input.getSharing().getFrom())
             .sharingVisibleWhen(visibleWhenStates(input.getSharing()))
+            .validityFrom(input.getValidity() == null ? null : input.getValidity().getFrom())
+            .validityTo(input.getValidity() == null ? null : input.getValidity().getTo())
             .build();
 
         if (input.getAttributes() != null) {
@@ -149,6 +151,12 @@ public class EntityDefinitionMapper {
                 sharing.setVisibleWhen(visibleWhen);
             }
             model.setSharing(sharing);
+        }
+        if (definition.getValidityFrom() != null) {
+            com.processpuzzle.baseentity.model.EntityValidity validity = new com.processpuzzle.baseentity.model.EntityValidity();
+            validity.setFrom(definition.getValidityFrom());
+            validity.setTo(definition.getValidityTo());
+            model.setValidity(validity);
         }
         model.setOrganizationId(definition.getOrganizationId());
         model.setIdentifiers(definition.getIdentifiers() == null || definition.getIdentifiers().isEmpty() ? null : definition.getIdentifiers());

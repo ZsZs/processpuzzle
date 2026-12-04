@@ -51,6 +51,7 @@ public class CreateEntityInstanceUseCase {
         payload = EntitySnapshots.withSnapshots(payload, definitionLookupPort.snapshotsOf(orgKey, entityDefinitionCode), null,
             (linkedType, id) -> scope.find(orgKey, linkedType, id).map(EntityObject::getPayload));
         scope.requireUniqueKeys(orgKey, entityDefinitionCode, payload, null);
+        scope.requireNoOverlap(orgKey, entityDefinitionCode, payload, null);
 
         EntityObject created = repository.saveAndFlush(EntityObject.builder()
             .orgKey(scope.requireWritable(orgKey, entityDefinitionCode))
