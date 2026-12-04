@@ -15,7 +15,8 @@ const DOCUMENT_SIGN_SEGMENT = 'sign';
 
 /**
  * Where the signing page of a document is, for an application that mounts it outside the designer (a signer need not design).
- * Provided by the host; without it the link follows the document's registered route, which lies under the designer.
+ * Provided by the host, as a path without parameters: the document is passed as the `documentId` query parameter. Without it
+ * the link follows the document's registered route, which lies under the designer.
  */
 export const DASHBOARD_DOCUMENT_SIGN_BASE = new InjectionToken<string>('DASHBOARD_DOCUMENT_SIGN_BASE');
 
@@ -60,7 +61,9 @@ export class DashboardLinkResolver {
     const subjectType = subject?.entityType;
     const subjectId = subject?.entityId;
     if (!subjectType || !subjectId || !this.signLink(definition, instance, subject)) return undefined;
-    return { subjectType, subjectId };
+    // A host's signing page takes the document as a query parameter: a route parameter is not allowed in its paths.
+    const documentId = this.documentSignBase ? instance?.entityId : undefined;
+    return documentId ? { subjectType, subjectId, documentId } : { subjectType, subjectId };
   }
 
   toolLink(toolDefinitionId: string): string | undefined {
@@ -87,7 +90,8 @@ export class DashboardLinkResolver {
   private signLink(definition: ArtifactDefinition | undefined, instance: ArtifactInstance | undefined, subject?: RunSubject): string | undefined {
     if (!instance?.entityId || !subject?.entityType || !subject.entityId) return undefined;
     if ((instance.type ?? definition?.artifactType) !== ArtifactType.DOCUMENT) return undefined;
-    const base = this.documentSignBase ?? this.routes.basePath(DOCUMENT_ENTITY_NAME);
+    if (this.documentSignBase) return this.documentSignBase;
+    const base = this.routes.basePath(DOCUMENT_ENTITY_NAME);
     return base ? `${base}/${instance.entityId}/${DOCUMENT_SIGN_SEGMENT}` : undefined;
   }
 
