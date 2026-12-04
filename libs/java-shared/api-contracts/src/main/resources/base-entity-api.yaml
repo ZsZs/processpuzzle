@@ -1583,6 +1583,11 @@ components:
             Entity definition code this attribute points at. Required when
             formControlType is FOREIGN_KEY (parent reference for a non-embedded
             component) or EMBEDDED_COMPONENTS (child definition carried inline).
+        asOfAttribute:
+          type: string
+          description: >
+            For a reference to a type with validity: the code of a single-valued DATE attribute of this type, whose value is the
+            day a picked record must be valid on (an invoice's date picks the tax rate in force then). Empty: the records valid today.
         snapshotFields:
           type: array
           description: >

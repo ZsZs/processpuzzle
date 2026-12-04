@@ -107,6 +107,7 @@ public class EntityDefinitionMapper {
             .enumValues(input.getEnumValues())
             .dateFormat(toDomain(input.getDateFormat()))
             .linkedEntityType(input.getLinkedEntityType())
+            .asOfAttribute(input.getAsOfAttribute())
             .snapshotFields(input.getSnapshotFields() == null ? java.util.List.of() : java.util.List.copyOf(input.getSnapshotFields()))
             .isLinkToDetails(Boolean.TRUE.equals(input.getIsLinkToDetails()))
             .hideInTable(Boolean.TRUE.equals(input.getHideInTable()))
@@ -190,6 +191,7 @@ public class EntityDefinitionMapper {
         model.setEnumValues(attribute.getEnumValues());
         model.setDateFormat(toModel(attribute.getDateFormat()));
         model.setLinkedEntityType(attribute.getLinkedEntityType());
+        model.setAsOfAttribute(attribute.getAsOfAttribute());
         // Null when there is none: a definition saved before the field existed has null here, and an empty list would
         // change its fingerprint (canonical JSON omits nulls but writes []).
         model.setSnapshotFields(attribute.getSnapshotFields() == null || attribute.getSnapshotFields().isEmpty()

@@ -754,4 +754,30 @@ class EntityDefinitionValidatorTest {
     void validate_aPeriodNeedsItsFromInAnIdentifier_soEachPeriodIsARecord() {
         assertRefused(rateWithValidity("validFrom", "validTo", List.of(List.of("rateCode")), ValueKind.DATE), "must include its from attribute");
     }
+
+    /** A reference that picks the records valid on the day of an attribute of the same record. */
+    private static BaseEntityDefinition invoiceReferencing(String linkedEntityType, String asOfAttribute) {
+        BaseEntityAttribute invoiceDate = BaseEntityAttribute.builder().code("invoiceDate").name("Invoice Date")
+                .valueKind(ValueKind.DATE).formControlType(FormControlType.DATE)
+                .dateFormat(new DateFormat(DateStyle.SHORT, TimeStyle.NONE)).build();
+        BaseEntityAttribute taxRate = BaseEntityAttribute.builder().code("taxRate").name("Tax Rate")
+                .valueKind(ValueKind.REFERENCE).formControlType(FormControlType.LOOKUP)
+                .linkedEntityType(linkedEntityType).asOfAttribute(asOfAttribute).build();
+        return BaseEntityDefinition.builder().code("invoice").name("Invoice").attributes(List.of(invoiceDate, taxRate)).build();
+    }
+
+    @Test
+    void validate_aReferenceMayPickOnTheDayOfADateAttributeOfItsType() {
+        validator.validate(invoiceReferencing("tax-rate", "invoiceDate"));
+    }
+
+    @Test
+    void validate_aReferenceCannotPickOnTheDayOfAnAttributeThatIsNotADate() {
+        assertRefused(invoiceReferencing("tax-rate", "taxRate"), "not a single-valued DATE attribute");
+    }
+
+    @Test
+    void validate_aDayIsOnlyMeaningfulOnAReferenceToAType() {
+        assertRefused(invoiceReferencing(null, "invoiceDate"), "links to no type");
+    }
 }

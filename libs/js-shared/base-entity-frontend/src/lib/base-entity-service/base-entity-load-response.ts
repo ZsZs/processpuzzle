@@ -53,6 +53,8 @@ export interface BaseEntityQueryCondition {
   allPages?: boolean;
   /** Also list the retired records of a shared type — the backend honours it for the owner of a record and for the common's own members. */
   includeRetired?: boolean;
+  /** The day (ISO, `2026-07-01`) the records must be valid on, for a type with validity; the server reads today when none is given. */
+  asOf?: string;
 }
 
 export interface BaseEntityLoadResponse<Entity extends BaseEntity> {

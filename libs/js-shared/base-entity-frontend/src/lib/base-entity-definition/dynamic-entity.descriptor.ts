@@ -191,6 +191,7 @@ function attrDescriptorOf(attribute: EntityAttributeDefinition, lookup: Definiti
 
   const linkedEntityName = attribute.linkedEntityType ? lookup(attribute.linkedEntityType)?.name : undefined;
   if (linkedEntityName) attrDescriptor.linkedEntityType = linkedEntityName;
+  if (attribute.asOfAttribute) attrDescriptor.asOfAttribute = attribute.asOfAttribute;
 
   if (attrDescriptor.formControlType === FormControlType.EMBEDDED_COMPONENTS) {
     attrDescriptor.referenceIdField = referenceIdFieldOf(attribute, lookup);

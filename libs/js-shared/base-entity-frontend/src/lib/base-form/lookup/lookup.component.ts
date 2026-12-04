@@ -94,6 +94,11 @@ export class LookupComponent<Entity extends BaseEntity> extends BaseFormControlC
 
   ngOnInit(): void {
     this.loadLookupTable();
+    // A lookup whose day is another attribute of the record reloads when that day changes: the rates valid then differ.
+    const asOfAttribute = this.config().asOfAttribute;
+    if (asOfAttribute) {
+      this.formGroup?.get(asOfAttribute)?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.loadLookupTable());
+    }
     this.displayControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((displayValue) => {
       this.filterText.set(displayValue ?? '');
       if (displayValue === '') {
@@ -180,6 +185,14 @@ export class LookupComponent<Entity extends BaseEntity> extends BaseFormControlC
       return;
     }
 
-    lookupStore.load({});
+    const asOf = this.asOfValue();
+    lookupStore.load(asOf ? { asOf } : {});
+  }
+
+  /** The day the picked records must be valid on: the value of the attribute the configuration names, when it holds a date. */
+  private asOfValue(): string | undefined {
+    const attribute = this.config().asOfAttribute;
+    const value: unknown = attribute ? this.formGroup?.get(attribute)?.value : undefined;
+    return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
   }
 }
