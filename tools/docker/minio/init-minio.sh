@@ -108,6 +108,39 @@ POLICY
   echo "Starter publisher account '${PUBLISHER_USER}' reconciled."
 fi
 
+# ── Shared public artifact catalog ────────────────────────────────────────────
+# ProcessPuzzle-published assets are intentionally public-read. The optional publisher can read and
+# write this bucket only; it has no list or delete permission, and application routes are read-only.
+PUBLIC_ARTIFACTS_BUCKET="processpuzzle-public-artifacts"
+if ! mc ls "${MINIO_ALIAS}/${PUBLIC_ARTIFACTS_BUCKET}" > /dev/null 2>&1; then
+  echo "Creating bucket '${PUBLIC_ARTIFACTS_BUCKET}'..."
+  mc mb "${MINIO_ALIAS}/${PUBLIC_ARTIFACTS_BUCKET}"
+fi
+mc anonymous set download "${MINIO_ALIAS}/${PUBLIC_ARTIFACTS_BUCKET}"
+echo "Bucket '${PUBLIC_ARTIFACTS_BUCKET}' is public-read."
+
+if [ -n "${MINIO_PUBLIC_ARTIFACT_PUBLISHER_PASSWORD:-}" ]; then
+  PUBLISHER_USER="${MINIO_PUBLIC_ARTIFACT_PUBLISHER_USER:-public-artifact-publisher}"
+  cat > /tmp/public-artifact-publisher-policy.json <<POLICY
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": ["s3:ListBucket"],
+      "Resource": ["arn:aws:s3:::${PUBLIC_ARTIFACTS_BUCKET}"] },
+    { "Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject"],
+      "Resource": ["arn:aws:s3:::${PUBLIC_ARTIFACTS_BUCKET}/*"] }
+  ]
+}
+POLICY
+  mc admin policy create "${MINIO_ALIAS}" public-artifact-publisher /tmp/public-artifact-publisher-policy.json
+  if mc admin user info "${MINIO_ALIAS}" "${PUBLISHER_USER}" > /dev/null 2>&1; then
+    mc admin user remove "${MINIO_ALIAS}" "${PUBLISHER_USER}"
+  fi
+  mc admin user add "${MINIO_ALIAS}" "${PUBLISHER_USER}" "${MINIO_PUBLIC_ARTIFACT_PUBLISHER_PASSWORD}"
+  mc admin policy attach "${MINIO_ALIAS}" public-artifact-publisher --user "${PUBLISHER_USER}"
+  echo "Public artifact publisher account '${PUBLISHER_USER}' reconciled."
+fi
+
 # ── Reconcile the dedicated Spring Boot service account ───────────────────────
 # `mc admin user add` refuses an existing access key, which left a persisted user on
 # its old password after MINIO_SERVICE_PASSWORD was rotated. Recreate it so this

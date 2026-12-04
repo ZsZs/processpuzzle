@@ -401,6 +401,11 @@ services:
       # unset means no publisher account, as in local and ci, which never publish starters.
       MINIO_STARTER_PUBLISHER_USER: ${MINIO_STARTER_PUBLISHER_USER:-starter-publisher}
       MINIO_STARTER_PUBLISHER_PASSWORD: ${MINIO_STARTER_PUBLISHER_PASSWORD:-}
+
+      # Public artifact publisher (CI), read/write access to processpuzzle-public-artifacts only.
+      # Optional: unset means no publisher account, as in local and ci unless artifacts are published.
+      MINIO_PUBLIC_ARTIFACT_PUBLISHER_USER: ${MINIO_PUBLIC_ARTIFACT_PUBLISHER_USER:-public-artifact-publisher}
+      MINIO_PUBLIC_ARTIFACT_PUBLISHER_PASSWORD: ${MINIO_PUBLIC_ARTIFACT_PUBLISHER_PASSWORD:-}
     volumes:
       - minio-data:/data
     networks:
