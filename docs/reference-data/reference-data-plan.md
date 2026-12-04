@@ -59,6 +59,8 @@ existing REFERENCE/LOOKUP control. The ADDRESS control keeps its static list as 
 3. **Import / export UI** — component in base-entity-frontend, wired into the common's generated application; CSV support.
 4. **Consumers** — ADDRESS country from the platform type, `AppAsset` mime type validated against it; docs, testbed demo.
 
-## 4. Open points
-- Who is the first maintainer login of `platform-common` (same open point as §12.5 of the commons concept).
-- Translated names (`Intl.DisplayNames` today): store one `name` plus optional per-locale attribute, or translate in the UI.
+## 4. Decisions (2026-12-04)
+- **First maintainer:** platform-admin. The platform common's first `org-admin` login is provisioned by platform-admin
+  (biz repo), which also answers §12.5 of the commons concept for this common.
+- **Translated names:** translated in the UI. Country names come from `Intl.DisplayNames` keyed by the ISO code, so the
+  `country` type stores codes and dates only; no per-locale attributes. Mime-type names are not translated.
