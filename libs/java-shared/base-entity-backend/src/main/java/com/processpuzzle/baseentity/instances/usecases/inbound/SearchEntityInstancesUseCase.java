@@ -5,6 +5,7 @@ import com.processpuzzle.baseentity.instances.domain.EntityObjectRepository;
 import com.processpuzzle.baseentity.instances.domain.EntityObjectScope;
 import com.processpuzzle.baseentity.instances.usecases.outbound.RsqlToInstanceSpecificationPort;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -24,13 +25,11 @@ public class SearchEntityInstancesUseCase {
     private final EntityObjectScope scope;
     private final RsqlToInstanceSpecificationPort rsqlSpecificationPort;
 
-    @Transactional(readOnly = true)
     public Page<EntityObject> search(String orgKey, String entityDefinitionCode, String rsql, Pageable pageable) {
         return search(orgKey, entityDefinitionCode, rsql, pageable, false);
     }
 
     /** @param includeRetired the retired objects of a shared type too — for the common's members reinstating one */
-    @Transactional(readOnly = true)
     public Page<EntityObject> search(String orgKey, String entityDefinitionCode, String rsql, Pageable pageable, boolean includeRetired) {
         return search(orgKey, entityDefinitionCode, rsql, pageable, includeRetired, null);
     }
@@ -60,7 +59,7 @@ public class SearchEntityInstancesUseCase {
      */
     private Specification<EntityObject> validityFilter(String orgKey, String entityDefinitionCode, LocalDate asOf) {
         return (root, query, cb) -> scope.validityOf(orgKey, entityDefinitionCode).map(validity -> {
-            Set<UUID> valid = scope.idsValidOn(orgKey, entityDefinitionCode, validity, asOf == null ? LocalDate.now() : asOf);
+            Set<UUID> valid = scope.idsValidOn(orgKey, entityDefinitionCode, validity, asOf == null ? LocalDate.now(ZoneId.systemDefault()) : asOf);
             return valid.isEmpty() ? cb.disjunction() : root.get("id").in(valid);
         }).orElseGet(cb::conjunction);
     }
