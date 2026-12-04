@@ -19,6 +19,7 @@
   </ng-container>
   <span class="toolbar-spacer"></span>
   <div class="toolbar-actions" [ngClass]="layoutService.layoutClass()" *transloco="let t">
+    <input #recordsFile type="file" accept=".yaml,.yml" hidden data-testid="records-file" (change)="onImportRecordsFile($event)" />
     @if (isSmallDevice()) {
       <button test-id="menu-button" mat-icon-button [matMenuTriggerFor]="actionsMenu" [attr.aria-label]="t('base_entity.toolbar.actions_menu')" [matTooltip]="t('base_entity.toolbar.actions_menu')"><mat-icon>more_vert</mat-icon></button>
       <mat-menu #actionsMenu="matMenu" xPosition="before">
@@ -26,6 +27,10 @@
         <button [attr.data-testid]="entityDescriptor().createTestId('new')" mat-menu-item [disabled]="!isNewEnabled()" (click)="onAddEntity()"><mat-icon>add</mat-icon> New</button>
         <button [attr.data-testid]="entityDescriptor().createTestId('delete')" mat-menu-item [disabled]="!isDeleteEnabled()" (click)="onDeleteEntities()"><mat-icon>delete</mat-icon> Delete</button>
         <button [attr.data-testid]="entityDescriptor().createTestId('pdf-export')" mat-menu-item [disabled]="!isPdfExportEnabled() || isExporting()" (click)="onExportPdf()"><mat-icon>picture_as_pdf</mat-icon> {{ t('base_entity.pdf_export.button') }}</button>
+        @if (canTransferRecords()) {
+          <button [attr.data-testid]="entityDescriptor().createTestId('export-records')" mat-menu-item (click)="onExportRecords()"><mat-icon>download</mat-icon> {{ t('base_entity.records.export') }}</button>
+          <button [attr.data-testid]="entityDescriptor().createTestId('import-records')" mat-menu-item (click)="recordsFile.click()"><mat-icon>upload</mat-icon> {{ t('base_entity.records.import.button') }}</button>
+        }
       </mat-menu>
     } @else if (compact()) {
       <button [attr.data-testid]="entityDescriptor().createTestId('edit')" mat-icon-button [disabled]="!isEditEnabled()" aria-label="Edit" [matTooltip]="t('base_entity.toolbar.edit_tooltip')" (click)="onEditEntity()"><mat-icon>edit</mat-icon></button>
@@ -41,6 +46,10 @@
     }
     @if (!isSmallDevice() && isPdfExportEnabled()) {
       <button [attr.data-testid]="entityDescriptor().createTestId('pdf-export')" mat-button [disabled]="isExporting()" [matTooltip]="t('base_entity.pdf_export.tooltip')" (click)="onExportPdf()"><mat-icon>picture_as_pdf</mat-icon> {{ t('base_entity.pdf_export.button') }}</button>
+    }
+    @if (!isSmallDevice() && canTransferRecords()) {
+      <button [attr.data-testid]="entityDescriptor().createTestId('export-records')" mat-button (click)="onExportRecords()"><mat-icon>download</mat-icon> {{ t('base_entity.records.export') }}</button>
+      <button [attr.data-testid]="entityDescriptor().createTestId('import-records')" mat-button (click)="recordsFile.click()"><mat-icon>upload</mat-icon> {{ t('base_entity.records.import.button') }}</button>
     }
   </div>
 </mat-toolbar>

@@ -78,6 +78,8 @@ export interface BaseEntityDescriptorOptions {
    * is about inheritance, and from the preview mode, which is a host's decision about definitions built at run time.
    */
   isReadOnly?: boolean;
+  /** The code of the entity definition behind a metadata-defined type; set by the dynamic descriptor. */
+  entityDefinitionCode?: string;
   /**
    * False for an entity whose rows come into being some other way than the generic New — the users of an
    * organization, who are invited. The toolbar then does not offer New, while edit and delete stay as they
@@ -137,6 +139,8 @@ export class BaseEntityDescriptor {
   parentEntity: string | undefined;
   readonly isAbstract: boolean;
   readonly isReadOnly: boolean;
+  /** The code of the entity definition behind a metadata-defined type; undefined for a hand-written one. Records import and export by it. */
+  readonly entityDefinitionCode: string | undefined;
   readonly isCreatable: boolean;
   readonly isEditable: ((entity: BaseEntity) => boolean) | undefined;
   readonly isDeletable: ((entity: BaseEntity) => boolean) | undefined;
@@ -158,6 +162,7 @@ export class BaseEntityDescriptor {
     titleKey,
     isAbstract,
     isReadOnly,
+    entityDefinitionCode,
     isCreatable,
     isEditable,
     isDeletable,
@@ -178,6 +183,7 @@ export class BaseEntityDescriptor {
     this.titleKey = titleKey;
     this.isAbstract = isAbstract ?? false;
     this.isReadOnly = isReadOnly ?? false;
+    this.entityDefinitionCode = entityDefinitionCode;
     this.isCreatable = isCreatable ?? true;
     this.isEditable = isEditable;
     this.isDeletable = isDeletable;

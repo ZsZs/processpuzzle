@@ -7,7 +7,10 @@ import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltip } from '@angular/material/tooltip';
-import { firstValueFrom } from 'rxjs';
+import { filter, firstValueFrom, switchMap } from 'rxjs';
+import { NGXLogger } from 'ngx-logging-kit';
+import { BaseEntityRecordsService, RecordsImportReport } from '../base-entity-records/base-entity-records.service';
+import { RecordsImportDialog, RecordsImportDialogData } from '../base-entity-records/records-import.dialog';
 import { BaseEntity } from '../base-entity/base-entity';
 import { BaseEntityDescriptor } from '../base-entity/base-entity.descriptor';
 import { MatFormField, MatSuffix } from '@angular/material/form-field';
@@ -87,6 +90,16 @@ export class BaseEntityToolbarComponent<Entity extends BaseEntity> implements On
   private readonly pdfExportService = inject(PdfExportService);
   private readonly translocoService = inject(TranslocoService);
   private readonly previewMode = inject(EntityPreviewMode);
+  private readonly records = inject(BaseEntityRecordsService);
+  private readonly logger = inject(NGXLogger);
+  /**
+   * Whether the type's records can be exported and imported: a metadata-defined type the user may write. A hand-written type,
+   * or a type of a common, has none. Administration rights are checked by the server, which answers 403 otherwise.
+   */
+  protected readonly canTransferRecords = computed(() => {
+    const descriptor = this.entityDescriptor();
+    return !!descriptor.entityDefinitionCode && !descriptor.isReadOnly;
+  });
   store!: BaseEntityStoreApi<Entity>;
   /** A preview of draft definitions over live objects: they may be opened, not created or deleted. */
   isReadOnly = computed(() => this.entityDescriptor().isReadOnly || this.previewMode.isReadOnly(this.entityDescriptor().entityName));
@@ -144,6 +157,52 @@ export class BaseEntityToolbarComponent<Entity extends BaseEntity> implements On
   /** The row's key as its store knows it: an embedded row is keyed by its `referenceIdField`, which is not always `id`. */
   private keyOf(entity: Entity): string | undefined {
     return this.store.keyOf?.(entity) ?? entity.id;
+  }
+
+  /** Downloads the type's records as the YAML file the backend writes for it. */
+  onExportRecords(): void {
+    const code = this.entityDescriptor().entityDefinitionCode;
+    if (!code) return;
+    this.records.exportRecords(code).subscribe({
+      next: (blob) => this.downloadFile(blob, `${code}.yaml`),
+      error: (error) => this.logger.warn('Records export failed', { code, error }),
+    });
+  }
+
+  /**
+   * Imports a records file the user chose: a dry run first, shown in a dialog, and the load itself only once the user confirms
+   * it. A kept import tells the list of the type to reload.
+   */
+  onImportRecordsFile(event: Event): void {
+    const code = this.entityDescriptor().entityDefinitionCode;
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!code || !file) return;
+    this.records
+      .importRecords(file, { mode: 'add', dryRun: true })
+      .pipe(
+        switchMap((report: RecordsImportReport) =>
+          this.dialog
+            .open<RecordsImportDialog, RecordsImportDialogData, boolean>(RecordsImportDialog, { data: { report, fileName: file.name } })
+            .afterClosed(),
+        ),
+        filter((confirmed) => confirmed === true),
+        switchMap(() => this.records.importRecords(file, { mode: 'add', dryRun: false })),
+      )
+      .subscribe({
+        next: () => this.records.notifyImported(code),
+        error: (error) => this.logger.warn('Records import failed', { code, error }),
+      });
+  }
+
+  private downloadFile(blob: Blob, fileName: string): void {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
   async onExportPdf(): Promise<void> {

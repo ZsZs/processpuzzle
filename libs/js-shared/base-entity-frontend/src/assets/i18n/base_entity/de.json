@@ -335,5 +335,19 @@
     "replaced": "Durch den erzeugten Text ersetzt.",
     "issue": "Der erzeugte Text ist möglicherweise ungültig: {{issue}}",
     "undo": "Rückgängig"
+  },
+  "records": {
+    "export": "Datensätze exportieren",
+    "import": {
+      "button": "Datensätze importieren",
+      "title": "{{file}} importieren",
+      "created": "Angelegt",
+      "updated": "Aktualisiert",
+      "already_present": "Bereits vorhanden",
+      "rejected": "Abgelehnt",
+      "refused": "Ein Datensatz wird abgelehnt, daher kann die Datei nicht importiert werden. Korrigieren Sie ihn und versuchen Sie es erneut.",
+      "cancel": "Abbrechen",
+      "confirm": "Importieren"
+    }
   }
 }

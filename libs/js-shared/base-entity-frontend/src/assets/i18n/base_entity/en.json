@@ -335,5 +335,19 @@
     "replaced": "Replaced with the generated text.",
     "issue": "The generated text may not be valid: {{issue}}",
     "undo": "Undo"
+  },
+  "records": {
+    "export": "Export records",
+    "import": {
+      "button": "Import records",
+      "title": "Import {{file}}",
+      "created": "Created",
+      "updated": "Updated",
+      "already_present": "Already present",
+      "rejected": "Refused",
+      "refused": "A record is refused, so the file cannot be imported. Correct it and try again.",
+      "cancel": "Cancel",
+      "confirm": "Import"
+    }
   }
 }
