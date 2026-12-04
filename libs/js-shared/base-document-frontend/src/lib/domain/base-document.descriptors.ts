@@ -88,6 +88,14 @@ function createDocumentAttrDescriptors(): AbstractAttrDescriptor[] {
   return [container];
 }
 
+/** A foreign-key attribute that selects a base document and marks its label as a document. */
+export function createDocumentReferenceAttrDescriptor(attrName: string, label = 'Document'): BaseEntityAttrDescriptor {
+  const descriptor = new BaseEntityAttrDescriptor(attrName, FormControlType.FOREIGN_KEY, label);
+  descriptor.linkedEntityType = DOCUMENT_ENTITY_NAME;
+  descriptor.linkedEntityIcon = 'article';
+  return descriptor;
+}
+
 export function createDocumentDescriptor(): BaseEntityDescriptor {
   return new BaseEntityDescriptor({
     entityName: DOCUMENT_ENTITY_NAME,

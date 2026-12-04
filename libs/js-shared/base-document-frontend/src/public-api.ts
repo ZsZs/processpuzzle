@@ -17,7 +17,7 @@ export {
 } from './lib/domain/base-document';
 export type { AttributeVisibility, DocumentBlock, DocumentProperties, DocumentSignature, DocumentSignatureSubject, DocumentTranslation, DocumentTranslationSummary } from './lib/domain/base-document';
 export { CONTENT_BOOK_ENTITY_NAME, DOCUMENT_ENTITY_NAME, DOCUMENT_INPUT_PORT_ENTITY_NAME, DOCUMENT_OUTPUT_PORT_ENTITY_NAME } from './lib/domain/document-entity-names';
-export { createDocumentDescriptor } from './lib/domain/base-document.descriptors';
+export { createDocumentDescriptor, createDocumentReferenceAttrDescriptor } from './lib/domain/base-document.descriptors';
 export { createDocumentInputPortDescriptor, createDocumentOutputPortDescriptor, DOCUMENT_PORT_ID_FIELD } from './lib/domain/document-port.descriptors';
 export { BaseDocumentMapper } from './lib/domain/base-document.mapper';
 export { BaseDocumentService } from './lib/domain/base-document.service';
