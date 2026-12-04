@@ -101,8 +101,8 @@ public class ReferenceDataLoader {
         }
         // Snapshot before creating any record: asking per record would see the first one and skip the rest.
         Set<String> alreadySeeded = typesWithRecords(document);
-        for (EntityObjectInput record : document.entities()) {
-            createRecord(record, fileName, alreadySeeded);
+        for (EntityObjectInput entry : document.entities()) {
+            createRecord(entry, fileName, alreadySeeded);
         }
         LOG.info("Loaded reference data from {} into '{}': {} definition(s), {} record(s) offered",
                 fileName, ORG_KEY, document.entityDefinitions().size(), document.entities().size());
@@ -110,9 +110,9 @@ public class ReferenceDataLoader {
 
     private Set<String> typesWithRecords(DefaultEntitiesDocument document) {
         Set<String> codes = new LinkedHashSet<>();
-        for (EntityObjectInput record : document.entities()) {
-            if (record != null && record.getEntityDefinitionCode() != null) {
-                codes.add(record.getEntityDefinitionCode());
+        for (EntityObjectInput entry : document.entities()) {
+            if (entry != null && entry.getEntityDefinitionCode() != null) {
+                codes.add(entry.getEntityDefinitionCode());
             }
         }
         codes.removeIf(code -> !objectScope.existsAny(ORG_KEY, code));
@@ -143,7 +143,7 @@ public class ReferenceDataLoader {
     }
 
     private void createRecord(EntityObjectInput input, String fileName, Set<String> alreadySeeded) {
-        if (input == null || input.getEntityDefinitionCode() == null || input.getPayload() == null) {
+        if (input == null || input.getEntityDefinitionCode() == null || input.getPayload() == null || input.getPayload().isEmpty()) {
             LOG.warn("Skipping a reference data record in {}: missing definition code or payload.", fileName);
             return;
         }
