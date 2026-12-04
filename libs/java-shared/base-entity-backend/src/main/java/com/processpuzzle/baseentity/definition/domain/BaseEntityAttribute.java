@@ -103,6 +103,13 @@ public class BaseEntityAttribute {
     private String linkedEntityType;
 
     /**
+     * For a reference to a type with validity: the code of a single-valued DATE attribute of this type, whose value is the day
+     * a picked record must be valid on. Null: the records valid today.
+     */
+    @Column(length = 100)
+    private String asOfAttribute;
+
+    /**
      * For a REFERENCE to a linked type: the attributes of the referenced record copied, under the key
      * {@code <attribute>$snapshot}, into the referencing record when it is written. Empty means no snapshot.
      */
@@ -204,6 +211,7 @@ public class BaseEntityAttribute {
         this.enumValues = source.enumValues == null ? null : new java.util.ArrayList<>(source.enumValues);
         this.dateFormat = source.dateFormat;
         this.linkedEntityType = source.linkedEntityType;
+        this.asOfAttribute = source.asOfAttribute;
         this.snapshotFields = source.snapshotFields == null ? new java.util.ArrayList<>() : new java.util.ArrayList<>(source.snapshotFields);
         this.isLinkToDetails = source.isLinkToDetails;
         this.hideInTable = source.hideInTable;

@@ -139,6 +139,7 @@ export class BaseEntityAttrDescriptor extends AbstractAttrDescriptor {
   component?: Type<unknown>;
   private _label?: string;
   private _linkedEntityType?: string;
+  private _asOfAttribute?: string;
 
   constructor(attrName: string, formControlType: FormControlType, label?: string, selectables?: SelectablesInput, isLinkToDetails?: boolean, options?: object) {
     super(attrName, formControlType);
@@ -173,6 +174,15 @@ export class BaseEntityAttrDescriptor extends AbstractAttrDescriptor {
 
   set linkedEntityType(linkedEntityType: string | undefined) {
     this._linkedEntityType = linkedEntityType;
+  }
+
+  /** Code of a DATE attribute of the same record whose value is the day a picked record must be valid on; undefined: today. */
+  get asOfAttribute(): string | undefined {
+    return this._asOfAttribute;
+  }
+
+  set asOfAttribute(asOfAttribute: string | undefined) {
+    this._asOfAttribute = asOfAttribute;
   }
 
   // endregion

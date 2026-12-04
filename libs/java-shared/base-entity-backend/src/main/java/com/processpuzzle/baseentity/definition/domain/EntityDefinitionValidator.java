@@ -45,6 +45,7 @@ public class EntityDefinitionValidator {
         validateAttributes(orgKey, definition, violations);
         validateIdentifiers(definition, violations);
         validateValidity(definition, violations);
+        validateAsOf(definition, violations);
         validateLayout(definition, violations);
         validateEmbeddedComponentsUniqueness(definition, violations);
 
@@ -83,6 +84,26 @@ public class EntityDefinitionValidator {
         if (!keyed) {
             violations.add(new Violation(null, "'%s' has validity, so one of its identifiers must include its from attribute '%s'."
                 .formatted(definition.getCode(), from)));
+        }
+    }
+
+    /**
+     * A reference picks the records valid on the day of another attribute of its own type, so that attribute must be a
+     * single-valued DATE, and the setting only means something on an attribute that links to a type.
+     */
+    private void validateAsOf(BaseEntityDefinition definition, List<Violation> violations) {
+        for (BaseEntityAttribute attribute : definition.getAttributes()) {
+            String asOf = attribute.getAsOfAttribute();
+            if (asOf == null) {
+                continue;
+            }
+            if (attribute.getLinkedEntityType() == null) {
+                violations.add(new Violation(attribute.getCode(), "'%s' names asOfAttribute '%s', but links to no type."
+                    .formatted(attribute.getCode(), asOf)));
+            } else if (!isDateAttribute(definition, asOf)) {
+                violations.add(new Violation(attribute.getCode(), "'%s' asOfAttribute '%s' is not a single-valued DATE attribute of the type."
+                    .formatted(attribute.getCode(), asOf)));
+            }
         }
     }
 

@@ -182,9 +182,13 @@ export class ArtifactFieldsetPO {
     return this.page.locator('mat-snack-bar-container');
   }
 
-  /** The central error handler's snackbar — the one carrying the server's `errorText`, as opposed to the control's own wording. */
-  private errorNotification(): Locator {
-    return this.page.locator('mat-snack-bar-container.error-snackbar');
+  /**
+   * The central error handler's snackbar that carries `text`. Chosen by its text rather than by position: a dismissed
+   * snackbar stays in the DOM for its exit animation, with the same class, and it may be one the step is not about.
+   * `.last()` keeps the locator strict-safe if more than one still carries the text.
+   */
+  private errorNotification(text: string): Locator {
+    return this.page.locator('mat-snack-bar-container.error-snackbar').filter({ hasText: text }).last();
   }
 
   private notificationDismissButton(): Locator {
@@ -280,7 +284,7 @@ export class ArtifactFieldsetPO {
       await this.uploadButton().click();
 
       await expect(this.notification()).toBeVisible(this.expectOptions());
-      await expect(this.errorNotification()).toContainText(errorText, this.expectOptions());
+      await expect(this.errorNotification(errorText)).toContainText(errorText, this.expectOptions());
       // The selection survives, so the user can retry without picking the file again.
       await expect(this.fileInput()).toBeVisible(this.expectOptions());
       await expect(this.uploadButton()).toBeEnabled(this.expectOptions());

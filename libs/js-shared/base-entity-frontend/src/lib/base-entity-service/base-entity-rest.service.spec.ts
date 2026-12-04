@@ -66,6 +66,15 @@ describe('BaseEntityService', () => {
     controller.verify();
   });
 
+  it('findByQuery() asks for the records valid on a day only when given one', () => {
+    baseEntityService.findByQuery({ ...queryCondition, asOf: '2025-06-01' }).subscribe(() => undefined);
+    expect(controller.expectOne((request) => request.url.includes('message/123/node')).request.urlWithParams).toContain('asOf=2025-06-01');
+
+    baseEntityService.findByQuery(queryCondition).subscribe(() => undefined);
+    expect(controller.expectOne((request) => request.url.includes('message/123/node')).request.urlWithParams).not.toContain('asOf');
+    controller.verify();
+  });
+
   it('findByQuery() maps response body to array of entities if no page specified.', () => {
     let actualEntities: Array<TestEntity> | undefined;
     baseEntityService.findByQuery(queryCondition).subscribe((entities) => {
