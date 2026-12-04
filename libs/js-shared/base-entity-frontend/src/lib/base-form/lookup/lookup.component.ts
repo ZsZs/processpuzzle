@@ -10,6 +10,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
 import { MatIconButton } from '@angular/material/button';
 import { EntityLabelPipe } from '../../i18n/entity-label.pipe';
+import { asOfDay } from '../as-of-day';
 
 interface LookupStore {
   entities?: () => LookupTable[];
@@ -185,14 +186,7 @@ export class LookupComponent<Entity extends BaseEntity> extends BaseFormControlC
       return;
     }
 
-    const asOf = this.asOfValue();
+    const asOf = asOfDay(this.config().asOfAttribute, this.formGroup);
     lookupStore.load(asOf ? { asOf } : {});
-  }
-
-  /** The day the picked records must be valid on: the value of the attribute the configuration names, when it holds a date. */
-  private asOfValue(): string | undefined {
-    const attribute = this.config().asOfAttribute;
-    const value: unknown = attribute ? this.formGroup?.get(attribute)?.value : undefined;
-    return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
   }
 }
