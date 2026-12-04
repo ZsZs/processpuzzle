@@ -16,6 +16,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -200,8 +201,9 @@ class EntityObjectScopeTest {
         when(definitions.findByCode(ORG, "tax-rate")).thenReturn(Optional.of(rateDefinition()));
         when(repository.findAllByOrgKeyAndEntityDefinitionCode(ORG, "tax-rate"))
             .thenReturn(List.of(rate(UUID.randomUUID(), "VAT", "2020-01-01", "2023-12-31")));
+        Map<String, Object> payload = Map.of("rateCode", "VAT", "validFrom", "2023-06-01");
 
-        assertThatThrownBy(() -> scope.requireNoOverlap(ORG, "tax-rate", Map.of("rateCode", "VAT", "validFrom", "2023-06-01"), null))
+        assertThatThrownBy(() -> scope.requireNoOverlap(ORG, "tax-rate", payload, null))
             .isInstanceOf(ConflictException.class)
             .hasMessageContaining("overlaps")
             .hasMessageContaining("2020-01-01");
@@ -212,8 +214,9 @@ class EntityObjectScopeTest {
         when(definitions.findByCode(ORG, "tax-rate")).thenReturn(Optional.of(rateDefinition()));
         when(repository.findAllByOrgKeyAndEntityDefinitionCode(ORG, "tax-rate"))
             .thenReturn(List.of(rate(UUID.randomUUID(), "VAT", "2020-01-01", null)));
+        Map<String, Object> payload = Map.of("rateCode", "BOOK", "validFrom", "2021-01-01");
 
-        scope.requireNoOverlap(ORG, "tax-rate", Map.of("rateCode", "BOOK", "validFrom", "2021-01-01"), null);
+        assertThatCode(() -> scope.requireNoOverlap(ORG, "tax-rate", payload, null)).doesNotThrowAnyException();
     }
 
     @Test
@@ -221,8 +224,9 @@ class EntityObjectScopeTest {
         when(definitions.findByCode(ORG, "tax-rate")).thenReturn(Optional.of(rateDefinition()));
         when(repository.findAllByOrgKeyAndEntityDefinitionCode(ORG, "tax-rate"))
             .thenReturn(List.of(rate(UUID.randomUUID(), "VAT", "2020-01-01", "2023-12-31")));
+        Map<String, Object> payload = Map.of("rateCode", "VAT", "validFrom", "2024-01-01");
 
-        scope.requireNoOverlap(ORG, "tax-rate", Map.of("rateCode", "VAT", "validFrom", "2024-01-01"), null);
+        assertThatCode(() -> scope.requireNoOverlap(ORG, "tax-rate", payload, null)).doesNotThrowAnyException();
     }
 
     @Test
@@ -230,8 +234,9 @@ class EntityObjectScopeTest {
         when(definitions.findByCode(ORG, "tax-rate")).thenReturn(Optional.of(rateDefinition()));
         when(repository.findAllByOrgKeyAndEntityDefinitionCode(ORG, "tax-rate"))
             .thenReturn(List.of(rate(id, "VAT", "2020-01-01", "2023-12-31")));
+        Map<String, Object> payload = Map.of("rateCode", "VAT", "validFrom", "2020-01-01", "validTo", "2023-06-30");
 
-        scope.requireNoOverlap(ORG, "tax-rate", Map.of("rateCode", "VAT", "validFrom", "2020-01-01", "validTo", "2023-06-30"), id);
+        assertThatCode(() -> scope.requireNoOverlap(ORG, "tax-rate", payload, id)).doesNotThrowAnyException();
     }
 
     @Test
@@ -240,8 +245,9 @@ class EntityObjectScopeTest {
         retired.setRetiredAt(java.time.Instant.now());
         when(definitions.findByCode(ORG, "tax-rate")).thenReturn(Optional.of(rateDefinition()));
         when(repository.findAllByOrgKeyAndEntityDefinitionCode(ORG, "tax-rate")).thenReturn(List.of(retired));
+        Map<String, Object> payload = Map.of("rateCode", "VAT", "validFrom", "2021-01-01");
 
-        scope.requireNoOverlap(ORG, "tax-rate", Map.of("rateCode", "VAT", "validFrom", "2021-01-01"), null);
+        assertThatCode(() -> scope.requireNoOverlap(ORG, "tax-rate", payload, null)).doesNotThrowAnyException();
     }
 
     @Test

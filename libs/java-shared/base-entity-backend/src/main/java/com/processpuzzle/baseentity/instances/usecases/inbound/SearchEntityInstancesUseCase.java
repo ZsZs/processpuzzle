@@ -15,7 +15,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 @Component
 @RequiredArgsConstructor
@@ -37,7 +36,6 @@ public class SearchEntityInstancesUseCase {
     /**
      * @param asOf the day the records must be valid on, for a type with validity; null means today. Ignored for any other type.
      */
-    @Transactional(readOnly = true)
     public Page<EntityObject> search(String orgKey, String entityDefinitionCode, String rsql, Pageable pageable, boolean includeRetired,
                                      LocalDate asOf) {
         String storageOrgKey = scope.storageOrgKey(orgKey, entityDefinitionCode);

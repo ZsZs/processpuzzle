@@ -56,7 +56,7 @@ class SearchEntityInstancesUseCaseTest {
     @BeforeEach
     void setUp() {
         search = new SearchEntityInstancesUseCase(repository, scope, rsql);
-        when(rsql.toSpecification(anyString(), any(), anyString())).thenReturn((root, query, cb) -> null);
+        when(rsql.toSpecification(anyString(), any(), anyString())).thenReturn((r, q, c) -> null);
         when(scope.storageOrgKey(ORG, CODE)).thenReturn(ORG);
     }
 

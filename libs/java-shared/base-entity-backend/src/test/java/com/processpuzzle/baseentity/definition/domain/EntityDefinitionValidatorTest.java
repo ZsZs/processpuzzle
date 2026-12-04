@@ -710,12 +710,18 @@ class EntityDefinitionValidatorTest {
                 .validityFrom(from).validityTo(to).build();
     }
 
+    private static final List<List<String>> KEYED_BY_FROM = List.of(List.of("rateCode", "validFrom"));
+
     /** A refusal that names the violation with this message; the exception itself says only that the payload failed. */
     private static ThrowingConsumer<Throwable> withViolation(String message) {
         return ex -> assertThat(((ValidationException) ex).getViolations()).anySatisfy(v -> assertThat(v.message()).contains(message));
     }
 
-    private static final List<List<String>> KEYED_BY_FROM = List.of(List.of("rateCode", "validFrom"));
+    private void assertRefused(BaseEntityDefinition definition, String message) {
+        assertThatThrownBy(() -> validator.validate(definition))
+                .isInstanceOf(ValidationException.class)
+                .satisfies(withViolation(message));
+    }
 
     @Test
     void validate_aPeriodOfDateAttributesWhoseFromIsAnIdentifier_passes() {
@@ -725,39 +731,27 @@ class EntityDefinitionValidatorTest {
 
     @Test
     void validate_aPeriodWithoutAFrom_isRefused() {
-        assertThatThrownBy(() -> validator.validate(rateWithValidity(null, "validTo", KEYED_BY_FROM, ValueKind.DATE)))
-                .isInstanceOf(ValidationException.class)
-                .satisfies(withViolation("no from attribute"));
+        assertRefused(rateWithValidity(null, "validTo", KEYED_BY_FROM, ValueKind.DATE), "no from attribute");
     }
 
     @Test
     void validate_aPeriodAttributeThatIsNotADate_isRefused() {
-        assertThatThrownBy(() -> validator.validate(rateWithValidity("validFrom", "validTo", KEYED_BY_FROM, ValueKind.TEXT)))
-                .isInstanceOf(ValidationException.class)
-                .satisfies(withViolation("not a single-valued DATE attribute"));
+        assertRefused(rateWithValidity("validFrom", "validTo", KEYED_BY_FROM, ValueKind.TEXT), "not a single-valued DATE attribute");
     }
 
     @Test
     void validate_aPeriodNamingAnAttributeTheTypeDoesNotHave_isRefused() {
-        assertThatThrownBy(() -> validator.validate(rateWithValidity("startsOn", "validTo", KEYED_BY_FROM, ValueKind.DATE)))
-                .isInstanceOf(ValidationException.class)
-                .satisfies(withViolation("validity from 'startsOn'"));
-        assertThatThrownBy(() -> validator.validate(rateWithValidity("validFrom", "endsOn", KEYED_BY_FROM, ValueKind.DATE)))
-                .isInstanceOf(ValidationException.class)
-                .satisfies(withViolation("validity to 'endsOn'"));
+        assertRefused(rateWithValidity("startsOn", "validTo", KEYED_BY_FROM, ValueKind.DATE), "validity from 'startsOn'");
+        assertRefused(rateWithValidity("validFrom", "endsOn", KEYED_BY_FROM, ValueKind.DATE), "validity to 'endsOn'");
     }
 
     @Test
     void validate_aPeriodWhoseFromAndToAreTheSameAttribute_isRefused() {
-        assertThatThrownBy(() -> validator.validate(rateWithValidity("validFrom", "validFrom", KEYED_BY_FROM, ValueKind.DATE)))
-                .isInstanceOf(ValidationException.class)
-                .satisfies(withViolation("the same attribute"));
+        assertRefused(rateWithValidity("validFrom", "validFrom", KEYED_BY_FROM, ValueKind.DATE), "the same attribute");
     }
 
     @Test
     void validate_aPeriodNeedsItsFromInAnIdentifier_soEachPeriodIsARecord() {
-        assertThatThrownBy(() -> validator.validate(rateWithValidity("validFrom", "validTo", List.of(List.of("rateCode")), ValueKind.DATE)))
-                .isInstanceOf(ValidationException.class)
-                .satisfies(withViolation("must include its from attribute"));
+        assertRefused(rateWithValidity("validFrom", "validTo", List.of(List.of("rateCode")), ValueKind.DATE), "must include its from attribute");
     }
 }
