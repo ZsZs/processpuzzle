@@ -1,4 +1,4 @@
-import { Component, effect, ElementRef, inject, Injector, Input, OnChanges, signal, SimpleChanges } from '@angular/core';
+import { Component, DestroyRef, effect, ElementRef, inject, Injector, Input, OnChanges, signal, SimpleChanges } from '@angular/core';
 import {
   ConnectionValidationContext,
   initializeModel,
@@ -216,6 +216,20 @@ export class WorkflowDiagramComponent implements OnChanges {
   model = initializeModel({ nodes: [], edges: [] }, this.injector);
 
   constructor() {
+    // A canvas created in a hidden tab has no box to measure. When it first gets one, the model is built again, which
+    // makes ng-diagram measure it while it is visible.
+    if (typeof ResizeObserver !== 'undefined') {
+      let shown = false;
+      const observer = new ResizeObserver((entries) => {
+        const box = entries[0]?.contentRect;
+        if (!box || box.width === 0 || box.height === 0) return;
+        if (shown) return;
+        shown = true;
+        if (this.graph) this.buildModel();
+      });
+      observer.observe(this.host.nativeElement);
+      inject(DestroyRef).onDestroy(() => observer.disconnect());
+    }
     // The right-click reports viewport coordinates and the menu is placed inside this box, so the offset is
     // computed here — once per open, rather than measuring the box on every change detection.
     effect(() => {
@@ -243,6 +257,16 @@ export class WorkflowDiagramComponent implements OnChanges {
     // A reload replaces the graph, so whatever was selected in the previous one no longer exists.
     this.selection.clear();
 
+    this.buildModel();
+  }
+
+  /**
+   * Builds the model from the graph and the saved arrangement. Called on every input change, and again when the canvas
+   * first becomes visible: ng-diagram measures what it is given at creation, and a canvas created inside a hidden tab
+   * is measured as nothing — its ports are then never measured, so no transition can be drawn.
+   */
+  private buildModel(): void {
+    const viewport = this.viewportToKeep();
     if (!this.graph) {
       this.model = initializeModel({ nodes: [], edges: [] }, this.injector);
       return;
