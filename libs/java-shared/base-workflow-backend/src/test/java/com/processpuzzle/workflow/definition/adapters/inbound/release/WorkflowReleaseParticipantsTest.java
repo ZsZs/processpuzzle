@@ -312,6 +312,17 @@ class WorkflowReleaseParticipantsTest {
         assertThat(workflows.check(ORG, null)).isEmpty();
     }
 
+    /** A draft saved before its tasks were drawn is kept, but a release does not take it: a workflow with no task is refused. */
+    @Test
+    void refusesAWorkflowWithoutTasks() {
+        save(workflowRepository, workflow("drawn-later"));
+
+        assertThat(workflows.check(ORG, null)).singleElement().satisfies(problem -> {
+            assertThat(problem.severity()).isEqualTo(ReleaseProblem.Severity.ERROR);
+            assertThat(problem.errorId()).isEqualTo("workflow.release.noTasks");
+        });
+    }
+
     /**
      * A throw of InvoiceIssued needs its invoiceNumber: with nothing before it producing one it is refused, with only a
      * task before it — whose completion might — it is a warning, and naming it in the throw's mapping settles it.
@@ -320,6 +331,7 @@ class WorkflowReleaseParticipantsTest {
     void checksThatAThrowCanFillItsEventsRequiredParameters() {
         save(taskRepository, TaskDefinition.builder().orgKey(ORG).id("issue").name("Issue").build());
         Workflow invoicing = workflow("invoicing");
+        invoicing.setTasks(List.of(TaskUse.builder().taskDefinitionId("issue").build()));
         invoicing.setEvents(List.of(EventUse.builder().id("invoice-issued").eventDefinitionId("InvoiceIssued")
                 .direction(EventDirection.THROW).build()));
         save(workflowRepository, invoicing);
