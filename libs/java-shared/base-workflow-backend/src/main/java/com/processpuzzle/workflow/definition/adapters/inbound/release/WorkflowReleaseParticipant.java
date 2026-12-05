@@ -191,6 +191,7 @@ public class WorkflowReleaseParticipant extends DefinitionReleaseParticipant<Wor
                 .toList());
         problems.addAll(unhandledTransitions(orgKey, drafts.values()));
         problems.addAll(unfilledThrowParameters(orgKey, drafts.values()));
+        problems.addAll(withoutTasks(drafts.values()));
         return problems;
     }
 
@@ -230,6 +231,16 @@ public class WorkflowReleaseParticipant extends DefinitionReleaseParticipant<Wor
                     throwOf + ", which only a task's completion before it could supply. If it does not, the run holds the throw.");
         };
         return problem.about(shortfall.eventUseId(), null);
+    }
+
+    /** A draft saved before its tasks were drawn stays a draft: a workflow with no task has nothing to run, so it is not released. */
+    private List<ReleaseProblem> withoutTasks(Collection<Workflow> drafts) {
+        return drafts.stream()
+                .filter(workflow -> workflow.getTasks() == null || workflow.getTasks().isEmpty())
+                .map(workflow -> ReleaseProblem.error(kind(), workflow.getId(), "workflow.release.noTasks",
+                        "Workflow '%s' has no tasks yet: draw them in the modeler before it is released."
+                                .formatted(nameOf(workflow.getName(), workflow.getId()))))
+                .toList();
     }
 
     /**
