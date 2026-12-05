@@ -40,6 +40,30 @@ import { AUTHENTICATION_SERVICE, authMatcher } from '@processpuzzle/auth';
 import { inject } from '@angular/core';
 import { provideTranslocoScope } from '@jsverse/transloco';
 
+/** The lazily loaded pages of one library section: a shell with an Overview and a Samples tab. */
+type LazyPage = NonNullable<Route['loadComponent']>;
+interface SectionPages {
+  shell: LazyPage;
+  overview: LazyPage;
+  samples: LazyPage;
+}
+
+/** A titled section of the testbed, opening on its overview; the shell, the tabs and the menu key all share its name. */
+function tabbedSection(name: string, title: string, icon: string, pages: SectionPages): Route {
+  return {
+    path: name,
+    title,
+    data: { icon, menuTitle: name },
+    loadComponent: pages.shell,
+    providers: [LayoutService],
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'overview' },
+      { path: 'overview', loadComponent: pages.overview },
+      { path: 'samples', loadComponent: pages.samples },
+    ],
+  };
+}
+
 export const appRoutes: Route[] = [
   {
     path: 'home',
@@ -313,30 +337,16 @@ export const appRoutes: Route[] = [
       },
     ],
   },
-  {
-    path: 'base-replay',
-    title: 'ProcessPuzzle Testbed - Base Replay',
-    data: { icon: 'play_circle', menuTitle: 'base-replay' },
-    loadComponent: () => import('./content/base-replay/base-replay.component').then((comp) => comp.BaseReplayComponent),
-    providers: [LayoutService],
-    children: [
-      { path: '', pathMatch: 'full', redirectTo: 'overview' },
-      { path: 'overview', loadComponent: () => import('./content/base-replay/overview.component').then((comp) => comp.OverviewComponent) },
-      { path: 'samples', loadComponent: () => import('./content/base-replay/samples.component').then((comp) => comp.SamplesComponent) },
-    ],
-  },
-  {
-    path: 'base-calendar',
-    title: 'ProcessPuzzle Testbed - Base Calendar',
-    data: { icon: 'calendar_month', menuTitle: 'base-calendar' },
-    loadComponent: () => import('./content/base-calendar/base-calendar.component').then((comp) => comp.BaseCalendarComponent),
-    providers: [LayoutService],
-    children: [
-      { path: '', pathMatch: 'full', redirectTo: 'overview' },
-      { path: 'overview', loadComponent: () => import('./content/base-calendar/overview.component').then((comp) => comp.OverviewComponent) },
-      { path: 'samples', loadComponent: () => import('./content/base-calendar/samples.component').then((comp) => comp.SamplesComponent) },
-    ],
-  },
+  tabbedSection('base-replay', 'ProcessPuzzle Testbed - Base Replay', 'play_circle', {
+    shell: () => import('./content/base-replay/base-replay.component').then((comp) => comp.BaseReplayComponent),
+    overview: () => import('./content/base-replay/overview.component').then((comp) => comp.OverviewComponent),
+    samples: () => import('./content/base-replay/samples.component').then((comp) => comp.SamplesComponent),
+  }),
+  tabbedSection('base-calendar', 'ProcessPuzzle Testbed - Base Calendar', 'calendar_month', {
+    shell: () => import('./content/base-calendar/base-calendar.component').then((comp) => comp.BaseCalendarComponent),
+    overview: () => import('./content/base-calendar/overview.component').then((comp) => comp.OverviewComponent),
+    samples: () => import('./content/base-calendar/samples.component').then((comp) => comp.SamplesComponent),
+  }),
   {
     path: 'base-calculation',
     title: 'ProcessPuzzle Testbed - Base Calculation',
