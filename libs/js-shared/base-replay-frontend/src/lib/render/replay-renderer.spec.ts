@@ -138,7 +138,7 @@ describe('ReplayRenderer', () => {
     expect(renderer.sampleOf('nope')).toBeUndefined();
   });
 
-  it('fits the present actors, jumping or easing until settled', () => {
+  it('fits the whole scene, jumping or easing until settled', () => {
     renderer.fit(false);
     const jumped = renderer.getView();
     expect(jumped.scale).toBeGreaterThan(0);
@@ -147,7 +147,8 @@ describe('ReplayRenderer', () => {
     expect(renderer.getMode()).toBe('fit');
     for (let i = 0; i < 200 && renderer.getMode() === 'fit'; i++) renderer.frame();
     expect(renderer.getMode()).toBe('free');
-    expect(renderer.getView().scale).not.toBe(jumped.scale);
+    // The whole scene does not depend on the moment, so the fit is the same at every time.
+    expect(renderer.getView().scale).toBeCloseTo(jumped.scale, 6);
   });
 
   it('follows an actor and lets the user zoom but not pan', () => {
