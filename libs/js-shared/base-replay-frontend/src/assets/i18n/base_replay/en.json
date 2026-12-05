@@ -17,5 +17,14 @@
     "time": "Time",
     "scrubber": "Position in the replay",
     "events": "Events"
+  },
+  "compare": {
+    "heading": "Comparison of the selected object and the one compared with it",
+    "hint": "Shift-click a second object to compare it with the selected one.",
+    "distance": "Distance",
+    "bearing": "Bearing from the selected object",
+    "speed": "Speed",
+    "along": "Ahead along the reference",
+    "across": "Across the reference, to the right"
   }
 }

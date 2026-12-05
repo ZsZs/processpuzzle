@@ -3,6 +3,7 @@ import { Bounds, Point2, ReplayScene } from '../domain/scene.types';
 import { ActorSample, emptySample, TrackCursor, sampleTrack } from '../domain/track';
 import { easeView, fitBounds, OrientationMode, panBy, upBearingFor, ViewState, Viewport, worldToScreen, zoomAt } from '../domain/view';
 import { BUILTIN_GLYPHS, builtinLayers } from './builtin-layers';
+import { TileCache } from './tile-layers';
 import { ReplayFrame, ReplayGlyph, ReplayLayer } from './replay-layer';
 
 /** Samples further apart than this many median intervals (at least {@link MIN_GAP_MS}) are drawn as a guess. */
@@ -20,6 +21,8 @@ export interface ReplayRendererOptions {
   layers?: readonly ReplayLayer[];
   glyphs?: readonly ReplayGlyph[];
   trailSeconds?: number;
+  /** A map background under the scene: tile URL template with `{z}`, `{x}`, `{y}`, and the attribution it requires. Needs a geo scene. */
+  background?: { urlTemplate: string; attribution: string };
   /** Runs the loop outside Angular's zone: `ngZone.runOutsideAngular`. */
   runOutside?: <T>(fn: () => T) => T;
   requestFrame?: (callback: () => void) => number;
@@ -52,6 +55,7 @@ export class ReplayRenderer {
   private followId?: string;
   private selectedId?: string;
   private highlightIds: ReadonlySet<string> = new Set();
+  private compareId?: string;
   private trailMs: number;
   private directionSeriesId?: string;
   private dirty = true;
@@ -63,7 +67,12 @@ export class ReplayRenderer {
     if (!context) throw new Error('A 2D canvas context is not available.');
     this.ctx = context;
     const glyphs = new Map<string, ReplayGlyph>([...BUILTIN_GLYPHS, ...(options.glyphs ?? [])].map((g) => [g.id, g]));
-    const merged = new Map<string, ReplayLayer>([...builtinLayers(glyphs), ...(options.layers ?? [])].map((l) => [l.id, l]));
+    const origin = options.scene.origin;
+    const background =
+      options.background && origin
+        ? { urlTemplate: options.background.urlTemplate, attribution: options.background.attribution, origin, cache: new TileCache(() => this.invalidate()) }
+        : undefined;
+    const merged = new Map<string, ReplayLayer>([...builtinLayers(glyphs, background), ...(options.layers ?? [])].map((l) => [l.id, l]));
     this.layers = [...merged.values()].sort((a, b) => a.order - b.order);
     const { actors } = options.scene;
     this.samples = actors.map(() => emptySample());
@@ -175,6 +184,12 @@ export class ReplayRenderer {
     this.invalidate();
   }
 
+  /** The actor compared with the selected one, or none. */
+  setCompare(actorId: string | undefined): void {
+    this.compareId = actorId;
+    this.invalidate();
+  }
+
   setTrailSeconds(seconds: number): void {
     this.trailMs = Math.max(0, seconds) * 1000;
     this.invalidate();
@@ -252,6 +267,8 @@ export class ReplayRenderer {
       samples: this.samples,
       selectedId: this.selectedId,
       highlightIds: this.highlightIds,
+      compareId: this.compareId,
+      pixelRatio: this.dpr,
       trailMs: this.trailMs,
       directionSeriesId: this.directionSeriesId,
       toScreen: (x, y, out) => worldToScreen(view, viewport, x, y, out),

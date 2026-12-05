@@ -17,5 +17,14 @@
     "time": "Zeit",
     "scrubber": "Position in der Wiedergabe",
     "events": "Ereignisse"
+  },
+  "compare": {
+    "heading": "Vergleich des ausgewählten Objekts mit dem zweiten",
+    "hint": "Umschalt-Klick auf ein zweites Objekt, um es mit dem ausgewählten zu vergleichen.",
+    "distance": "Abstand",
+    "bearing": "Peilung vom ausgewählten Objekt",
+    "speed": "Geschwindigkeit",
+    "along": "Voraus entlang der Bezugsrichtung",
+    "across": "Quer zur Bezugsrichtung, nach rechts"
   }
 }

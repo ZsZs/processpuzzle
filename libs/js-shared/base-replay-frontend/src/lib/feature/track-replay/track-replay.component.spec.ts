@@ -11,6 +11,33 @@ import { EVENT_HIGHLIGHT_MS, ReplayEventSelection, TrackReplayComponent } from '
 
 const START = Date.UTC(2026, 5, 1, 10);
 
+/** Lets the fixture render and its async loads finish. */
+async function settle(fixture: ComponentFixture<TrackReplayComponent>) {
+  for (let i = 0; i < 3; i++) {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+  fixture.detectChanges();
+}
+
+/** Replaces the browser's image with one that records the URLs it is asked to load and never answers. */
+function recordImageRequests(): string[] {
+  const sources: string[] = [];
+  vi.stubGlobal(
+    'Image',
+    class {
+      crossOrigin = '';
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(value: string) {
+        sources.push(value);
+      }
+    },
+  );
+  return sources;
+}
+
+
 function track(id: string, intervalMs = 1000, count = 61) {
   return { id, label: id.toUpperCase(), points: Array.from({ length: count }, (_, i) => ({ t: START + i * intervalMs, x: i * 2, y: 0 })) };
 }
@@ -28,20 +55,12 @@ describe('TrackReplayComponent', () => {
     return element;
   };
 
-  async function settle() {
-    for (let i = 0; i < 3; i++) {
-      fixture.detectChanges();
-      await fixture.whenStable();
-    }
-    fixture.detectChanges();
-  }
-
   async function create(inputs: Record<string, unknown> = {}, extraProviders: object[] = []) {
     TestBed.configureTestingModule({ imports: [TrackReplayComponent], providers: [provideTranslocoTesting({ translations: replayTranslations() }), ...extraProviders] });
     fixture = TestBed.createComponent(TrackReplayComponent);
     const defaults = { frame: 'planar', actors: [track('a'), track('b')], events: [{ id: 'e1', t: START + 30_000, kind: 'pass', label: 'Pass', actorIds: ['a'] }], ...inputs };
     for (const [name, value] of Object.entries(defaults)) fixture.componentRef.setInput(name, value);
-    await settle();
+    await settle(fixture);
   }
 
   function pointer(type: string, init: MouseEventInit = {}) {
@@ -85,7 +104,7 @@ describe('TrackReplayComponent', () => {
     await create();
     expect(find('replay-coarse')).toBeNull();
     fixture.componentRef.setInput('actors', [track('slow', 60_000, 5)]);
-    await settle();
+    await settle(fixture);
     expect(find('replay-coarse')).not.toBeNull();
   });
 
@@ -103,7 +122,7 @@ describe('TrackReplayComponent', () => {
     fixture.componentInstance.actorSelected.subscribe((id) => selected.push(id));
     pointer('pointerdown', { clientX: 0, clientY: 0 });
     pointer('pointerup', { clientX: 0, clientY: 0 });
-    await settle();
+    await settle(fixture);
     expect(selected).toHaveLength(1);
     expect(need<HTMLButtonElement>('replay-follow').disabled).toBe(false);
   });
@@ -112,14 +131,14 @@ describe('TrackReplayComponent', () => {
     await create();
     pointer('pointerdown', { clientX: 0, clientY: 0 });
     pointer('pointerup', { clientX: 0, clientY: 0 });
-    await settle();
+    await settle(fixture);
     need('replay-follow').click();
-    await settle();
+    await settle(fixture);
     expect(need('replay-follow').getAttribute('aria-pressed')).toBe('true');
     pointer('pointerdown', { clientX: 0, clientY: 0 });
     pointer('pointermove', { clientX: 20, clientY: 20 });
     pointer('pointerup', { clientX: 20, clientY: 20 });
-    await settle();
+    await settle(fixture);
     expect(need('replay-follow').getAttribute('aria-pressed')).toBe('false');
   });
 
@@ -133,7 +152,7 @@ describe('TrackReplayComponent', () => {
     expect(selected).toEqual([]);
     pointer('pointerdown', { clientX: 500, clientY: 500 });
     pointer('pointerup', { clientX: 500, clientY: 500 });
-    await settle();
+    await settle(fixture);
     expect(need<HTMLButtonElement>('replay-follow').disabled).toBe(true);
   });
 
@@ -159,10 +178,10 @@ describe('TrackReplayComponent', () => {
     await create();
     const times: number[] = [];
     fixture.componentInstance.timeChanged.subscribe((t) => times.push(t));
-    await settle();
+    await settle(fixture);
     expect(times).toEqual([]);
     fixture.componentRef.setInput('seekTo', new Date(START + 20_000).toISOString());
-    await settle();
+    await settle(fixture);
     expect(component().clock.now()).toBe(START + 20_000);
     expect(times).toEqual([START + 20_000]);
   });
@@ -171,7 +190,7 @@ describe('TrackReplayComponent', () => {
     await create({ scope: 'one' });
     component().clock.seek(START + 10_000);
     fixture.componentRef.setInput('actors', [track('c')]);
-    await settle();
+    await settle(fixture);
     expect(component().clock.now()).toBe(START);
   });
 
@@ -180,5 +199,74 @@ describe('TrackReplayComponent', () => {
     component().clock.play();
     fixture.destroy();
     expect(component().clock.playing()).toBe(false);
+  });
+});
+
+describe('TrackReplayComponent comparison and map background', () => {
+  let fixture: ComponentFixture<TrackReplayComponent>;
+  let rec: ReturnType<typeof fakeContext>;
+
+  const find = <T extends HTMLElement>(id: string) => fixture.nativeElement.querySelector(`[data-testid="${id}"]`) as T | null;
+
+  beforeEach(() => {
+    rec = fakeContext();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(rec.ctx as never);
+    TestBed.configureTestingModule({ imports: [TrackReplayComponent], providers: [provideTranslocoTesting({ translations: replayTranslations() })] });
+    fixture = TestBed.createComponent(TrackReplayComponent);
+    fixture.componentRef.setInput('frame', 'planar');
+    fixture.componentRef.setInput('actors', [track('a'), track('b')]);
+    fixture.componentRef.setInput('events', []);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('hints at a comparison once one object is selected, and reads both objects once two are chosen', async () => {
+    await settle(fixture);
+    expect(find('replay-compare')).toBeNull();
+    (fixture.componentInstance as unknown as { selectedId: { set: (v: string) => void } }).selectedId.set('a');
+    await settle(fixture);
+    expect(find('replay-compare-hint')).not.toBeNull();
+    (fixture.componentInstance as unknown as { compareId: { set: (v: string) => void } }).compareId.set('b');
+    await settle(fixture);
+    expect(find('replay-compare-hint')).toBeNull();
+    expect(find('replay-compare')?.textContent).toContain('Distance');
+    expect(find('replay-compare')?.textContent).toContain('m/s');
+    // Planar actors have no reference series here, so the along/across rows are absent.
+    expect(find('replay-compare-along')).toBeNull();
+  });
+
+  it('shows the along and across separation when a reference series is present', async () => {
+    fixture.componentRef.setInput('series', [{ t: START, direction: 0, magnitude: 1 }]);
+    fixture.componentRef.setInput('orientationSeries', '');
+    await settle(fixture);
+    (fixture.componentInstance as unknown as { selectedId: { set: (v: string) => void }; compareId: { set: (v: string) => void } }).selectedId.set('a');
+    (fixture.componentInstance as unknown as { compareId: { set: (v: string) => void } }).compareId.set('b');
+    await settle(fixture);
+    expect(find('replay-compare-along')).not.toBeNull();
+  });
+
+  it('asks for map tiles from the tile URL when the background is tiles, and not otherwise', async () => {
+    const sources = recordImageRequests();
+    fixture.componentRef.setInput('frame', 'geo');
+    fixture.componentRef.setInput('actors', [
+      { id: 'g', points: [{ t: START, lat: 46.95, lon: 17.89 }, { t: START + 60_000, lat: 46.951, lon: 17.891 }] },
+    ]);
+    fixture.componentRef.setInput('background', 'tiles');
+    await settle(fixture);
+    expect(sources.length).toBeGreaterThan(0);
+    expect(sources.every((url) => url.startsWith('https://tile.openstreetmap.org/'))).toBe(true);
+  });
+
+  it('requests no tiles with the default background', async () => {
+    const sources = recordImageRequests();
+    fixture.componentRef.setInput('frame', 'geo');
+    fixture.componentRef.setInput('actors', [
+      { id: 'g', points: [{ t: START, lat: 46.95, lon: 17.89 }, { t: START + 60_000, lat: 46.951, lon: 17.891 }] },
+    ]);
+    await settle(fixture);
+    expect(sources).toEqual([]);
   });
 });

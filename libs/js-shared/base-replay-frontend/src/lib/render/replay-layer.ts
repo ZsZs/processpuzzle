@@ -13,6 +13,10 @@ export interface ReplayFrame {
   readonly samples: readonly ActorSample[];
   readonly selectedId?: string;
   readonly highlightIds: ReadonlySet<string>;
+  /** The actor the user compares with the selected one; none when not comparing. */
+  readonly compareId?: string;
+  /** Device pixels per CSS pixel; the layers that set their own transform scale by it. */
+  readonly pixelRatio: number;
   readonly trailMs: number;
   /** The series whose value the direction arrow shows; the first series when absent. */
   readonly directionSeriesId?: string;

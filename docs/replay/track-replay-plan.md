@@ -201,3 +201,21 @@ Gaps, to close before phase 4: the widget is verified with a fake canvas and DOM
 `ReplayDataService` paging and the widget's pointer handling are covered only by unit tests; no Sonar project yet;
 `provideTranslocoTesting` specs use the library's own English keys, so a missing key shows up only in the browser.
 
+**Phase 4 (2026-12-05)**, uncommitted on the same branch:
+
+- Map background: `tile-math` (zoom from the view scale, covering tiles, and the canvas matrix that places a tile
+  image under the view, rotation included), `TileCache` (requests a tile once, keeps failed tiles failed, evicts
+  least recently used past 256), and `tilesLayer` (order 0) with `attributionLayer` (order 70). Enabled by the widget's
+  `background: tiles`, `tileUrl` and `tileAttribution` props; off by default, so nothing is fetched unless asked.
+- Two-actor compare: `compareAt` (distance, bearing, both speeds, and along/across a reference axis from the orientation
+  series) and `compareLayer` (order 30, a dashed line to the compared actor). Shift-click on a second object sets it; a
+  plain click selects and clears the comparison. The readout is a DOM list updated from the clock's published time.
+- Deviations from §4: a tile that is still loading leaves its place empty instead of drawing a parent tile, so a slow
+  server shows the background, not a blurred guess. Map tiles use OpenStreetMap by default for development only, as the
+  plan said; an application in production names its own provider.
+- Checks: 131 replay specs, lint clean; testbed 175 specs; the pre-push checks pass. The tile alignment is tested
+  against the projection (a tile image lands where its metres are, unrotated and rotated).
+
+Not done: a browser check. Tile alignment and the shift-click path are verified in unit specs only; the pointer
+selection is covered in jsdom only by its readout, not by a real click on a real canvas.
+

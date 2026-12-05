@@ -1,7 +1,9 @@
 import { sampleSeries, sourceBearing } from '../domain/series';
 import { bracketIndex } from '../domain/track';
 import { screenAngleDeg } from '../domain/view';
+import { LatLon } from '../domain/scene.types';
 import { GlyphStyle, ReplayGlyph, ReplayLayer } from './replay-layer';
+import { attributionLayer, compareLayer, TileCache, tilesLayer } from './tile-layers';
 
 const DEG = Math.PI / 180;
 export const GLYPH_SIZE_PX = 14;
@@ -223,6 +225,17 @@ export function directionLayer(): ReplayLayer {
   };
 }
 
-export function builtinLayers(glyphs: ReadonlyMap<string, ReplayGlyph>): ReplayLayer[] {
-  return [featuresLayer(), trailsLayer(), actorsLayer(glyphs), labelsLayer(), directionLayer()];
+/** A map background: the tile template, what the provider requires shown, the scene's origin and the image cache. */
+export interface TileBackground {
+  readonly urlTemplate: string;
+  readonly attribution: string;
+  readonly origin: LatLon;
+  readonly cache: TileCache;
+}
+
+/** The built-in layers; the map tiles and their attribution only when there is a background to draw. */
+export function builtinLayers(glyphs: ReadonlyMap<string, ReplayGlyph>, background?: TileBackground): ReplayLayer[] {
+  const layers = [featuresLayer(), trailsLayer(), compareLayer(), actorsLayer(glyphs), labelsLayer(), directionLayer()];
+  if (!background) return layers;
+  return [tilesLayer(background.urlTemplate, background.origin, background.cache), attributionLayer(background.attribution), ...layers];
 }

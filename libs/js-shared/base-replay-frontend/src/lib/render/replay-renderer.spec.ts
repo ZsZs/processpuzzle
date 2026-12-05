@@ -59,7 +59,7 @@ describe('ReplayRenderer', () => {
   it('draws every built-in layer once, isolated by save and restore', () => {
     renderer.render(10_000);
     expect(rec.count('save') - rec.count('restore')).toBe(0);
-    expect(renderer.layerIds()).toEqual(['features', 'trails', 'actors', 'labels', 'direction']);
+    expect(renderer.layerIds()).toEqual(['features', 'trails', 'compare', 'actors', 'labels', 'direction']);
     // Actor a and its label, but b is not on the scene before 50 s.
     expect(rec.calls.filter((c) => c.name === 'fillText').map((c) => c.args[0])).toEqual(expect.arrayContaining(['M', 'A']));
     expect(rec.calls.filter((c) => c.name === 'fillText').map((c) => c.args[0])).not.toContain('B');
@@ -90,7 +90,7 @@ describe('ReplayRenderer', () => {
     expect(rec.calls.filter((c) => c.name === 'fillText').map((c) => c.args[0])).not.toContain('A');
     const draw = vi.fn();
     create({ layers: [{ id: 'actors', order: 5, draw }, { id: 'extra', order: 99, draw }] });
-    expect(renderer.layerIds()).toEqual(['actors', 'features', 'trails', 'labels', 'direction', 'extra']);
+    expect(renderer.layerIds()).toEqual(['actors', 'features', 'trails', 'compare', 'labels', 'direction', 'extra']);
     renderer.render(0);
     expect(draw).toHaveBeenCalledTimes(2);
     expect(draw.mock.calls[0][1].samples).toHaveLength(2);

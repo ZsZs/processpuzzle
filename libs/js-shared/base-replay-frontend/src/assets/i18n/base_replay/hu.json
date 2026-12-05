@@ -17,5 +17,14 @@
     "time": "Idő",
     "scrubber": "Pozíció a visszajátszásban",
     "events": "Események"
+  },
+  "compare": {
+    "heading": "A kijelölt és a vele összehasonlított objektum",
+    "hint": "Shift-tel kattintson egy második objektumra, hogy összehasonlítsa a kijelölttel.",
+    "distance": "Távolság",
+    "bearing": "Irány a kijelölt objektumtól",
+    "speed": "Sebesség",
+    "along": "Előre a referencia mentén",
+    "across": "A referenciára merőlegesen, jobbra"
   }
 }

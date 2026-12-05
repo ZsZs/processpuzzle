@@ -8,6 +8,8 @@ import { ActorMapping, EventMapping, FeatureMapping, SeriesMapping } from '../..
 import { ReplayDataService } from '../../domain/replay-data.service';
 import { ReplayClock } from '../../domain/replay-clock';
 import { EventSeverity, ReplayEvent, ReplayScene } from '../../domain/scene.types';
+import { compareAt, CompareReadout } from '../../domain/compare';
+import { sampleSeries, sourceBearing } from '../../domain/series';
 import { OrientationMode } from '../../domain/view';
 import { REPLAY_GLYPHS, REPLAY_LAYERS } from '../../render/replay-layer';
 import { ReplayRenderer } from '../../render/replay-renderer';
@@ -29,6 +31,13 @@ export interface ReplayEventSelection {
 export const EVENT_HIGHLIGHT_MS = 5000;
 const DRAG_THRESHOLD_PX = 3;
 const WHEEL_SENSITIVITY = 0.0015;
+/**
+ * The map tiles a background of `tiles` uses unless the page names its own. OpenStreetMap's public server is for
+ * development: its usage policy forbids heavy use, so an application in production names its own provider.
+ */
+export const DEFAULT_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+export const DEFAULT_TILE_ATTRIBUTION = '© OpenStreetMap contributors';
+
 /** Median sampling intervals above this are called coarse in the data-quality hint. */
 export const COARSE_INTERVAL_MS = 10_000;
 
@@ -71,6 +80,25 @@ type Status = 'loading' | 'ready' | 'empty' | 'error';
       @if (status() === 'ready' && scene(); as current) {
         <pp-replay-controls [clock]="clock" [timeZero]="current.timeZero" [speeds]="speedList()" [canFollow]="!!selectedId()" [following]="following()" (fit)="fit()" (followToggle)="toggleFollow()" />
         <pp-replay-timeline [events]="current.events" [start]="current.start" [end]="current.end" (eventSelected)="selectEvent($event)" />
+        @if (selectedId() && !compareId()) {
+          <p class="pp-replay__note" data-testid="replay-compare-hint">{{ 'base_replay.compare.hint' | transloco }}</p>
+        }
+        @if (compareReadout(); as readout) {
+          <dl class="pp-replay__compare" data-testid="replay-compare" [attr.aria-label]="'base_replay.compare.heading' | transloco">
+            <dt>{{ 'base_replay.compare.distance' | transloco }}</dt>
+            <dd>{{ format(readout.distance) }} m</dd>
+            <dt>{{ 'base_replay.compare.bearing' | transloco }}</dt>
+            <dd>{{ format(readout.bearing) }}°</dd>
+            <dt>{{ 'base_replay.compare.speed' | transloco }}</dt>
+            <dd>{{ format(readout.speedA) }} / {{ format(readout.speedB) }} m/s</dd>
+            @if (readout.along !== undefined) {
+              <dt>{{ 'base_replay.compare.along' | transloco }}</dt>
+              <dd data-testid="replay-compare-along">{{ format(readout.along) }} m</dd>
+              <dt>{{ 'base_replay.compare.across' | transloco }}</dt>
+              <dd>{{ format(readout.across) }} m</dd>
+            }
+          </dl>
+        }
         @if (coarse()) {
           <p class="pp-replay__note" data-testid="replay-coarse">{{ 'base_replay.coarse' | transloco }}</p>
         }
@@ -103,6 +131,19 @@ type Status = 'loading' | 'ready' | 'empty' | 'error';
     .pp-replay__note {
       margin: 0.25rem 0;
       font-size: 0.85em;
+    }
+    .pp-replay__compare {
+      display: grid;
+      grid-template-columns: max-content auto;
+      gap: 0.1rem 0.75rem;
+      margin: 0.25rem 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .pp-replay__compare dt {
+      font-weight: 600;
+    }
+    .pp-replay__compare dd {
+      margin: 0;
     }
   `,
 })
@@ -139,6 +180,11 @@ export class TrackReplayComponent {
   /** Selecting an event seeks to this many seconds before it. */
   readonly eventLeadSeconds = input<number>(10);
   readonly height = input<string>('480px');
+  /** `none` (the default), or `tiles` for a map under the course, which fetches tiles from `tileUrl`. Geo frames only. */
+  readonly background = input<'none' | 'tiles'>('none');
+  readonly tileUrl = input<string>(DEFAULT_TILE_URL);
+  /** Shown on the map whenever tiles are, as the tile provider requires. */
+  readonly tileAttribution = input<string>(DEFAULT_TILE_ATTRIBUTION);
   /** A time to seek to, epoch ms or ISO text: for a container that links the replay to something else. */
   readonly seekTo = input<number | string | undefined>(undefined);
   /** Ids of actors to highlight. */
@@ -155,10 +201,21 @@ export class TrackReplayComponent {
   protected readonly scene = signal<ReplayScene | undefined>(undefined);
   protected readonly selectedId = signal<string | undefined>(undefined);
   protected readonly following = signal(false);
+  /** The actor compared with the selected one, chosen by shift-click. */
+  protected readonly compareId = signal<string | undefined>(undefined);
   /** The designer edits the speeds as text tags, so they may arrive as strings; a value that is not a positive number is dropped. */
   protected readonly speedList = computed(() => {
     const speeds = this.speeds().map(Number).filter((speed) => speed > 0);
     return speeds.length ? speeds : [1, 5, 15, 30, 60];
+  });
+  /** The comparison at the clock's time. Reads the clock's published time, so it follows playback about ten times a second. */
+  protected readonly compareReadout = computed<CompareReadout | undefined>(() => {
+    const scene = this.scene();
+    const a = this.selectedId();
+    const b = this.compareId();
+    if (!scene || !a || !b) return undefined;
+    const time = this.clock.time();
+    return compareAt(scene, a, b, time, this.referenceBearing(scene, time));
   });
   protected readonly coarse = computed(() => (this.scene()?.actors ?? []).some((actor) => actor.medianIntervalMs > COARSE_INTERVAL_MS));
 
@@ -202,6 +259,7 @@ export class TrackReplayComponent {
       )
       .subscribe((scene) => {
         this.selectedId.set(undefined);
+        this.compareId.set(undefined);
         this.following.set(false);
         this.scene.set(scene);
         this.status.set(scene.issues.some((issue) => issue.code === 'empty-scene') ? 'empty' : 'ready');
@@ -226,6 +284,7 @@ export class TrackReplayComponent {
       if (renderer) this.applyLayers(renderer, this.layers());
     });
     effect(() => this.renderer()?.select(this.selectedId()));
+    effect(() => this.renderer()?.setCompare(this.compareId()));
     effect(() => this.renderer()?.highlight(this.highlight()));
     effect(() => {
       const target = this.seekTo();
@@ -259,6 +318,18 @@ export class TrackReplayComponent {
     this.following.set(follow);
   }
 
+  /** The bearing the reference points to: the series the orientation uses, where its quantity comes from. */
+  private referenceBearing(scene: ReplayScene, time: number): number | undefined {
+    const series = scene.series.find((candidate) => candidate.id === this.orientationSeries()) ?? scene.series[0];
+    if (!series) return undefined;
+    return sourceBearing(series, sampleSeries(series, time).direction);
+  }
+
+  /** A number for the readout, or a dash when there is none. */
+  protected format(value: number | undefined): string {
+    return value === undefined || !Number.isFinite(value) ? '—' : value.toFixed(1);
+  }
+
   protected selectEvent(event: ReplayEvent): void {
     const scene = this.scene();
     if (!scene) return;
@@ -281,6 +352,7 @@ export class TrackReplayComponent {
       glyphs: this.extraGlyphs,
       trailSeconds: this.trailSeconds(),
       runOutside: (fn) => this.zone.runOutsideAngular(fn),
+      background: this.background() === 'tiles' && scene.origin ? { urlTemplate: this.tileUrl(), attribution: this.tileAttribution() } : undefined,
     });
     const measure = () => {
       const box = (element.parentElement ?? element).getBoundingClientRect();
@@ -339,7 +411,12 @@ export class TrackReplayComponent {
       if (!wasClick) return;
       const point = local(event);
       const hit = renderer.hitTest(point.x, point.y);
+      if (event.shiftKey && hit && this.selectedId() && hit !== this.selectedId()) {
+        this.compareId.set(hit);
+        return;
+      }
       this.selectedId.set(hit);
+      this.compareId.set(undefined);
       if (hit) this.actorSelected.emit(hit);
     };
     const wheel = (event: WheelEvent) => {

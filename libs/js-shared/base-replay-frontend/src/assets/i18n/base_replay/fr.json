@@ -17,5 +17,14 @@
     "time": "Temps",
     "scrubber": "Position dans la relecture",
     "events": "Événements"
+  },
+  "compare": {
+    "heading": "Comparaison de l'objet sélectionné avec celui comparé",
+    "hint": "Maj + clic sur un second objet pour le comparer à l'objet sélectionné.",
+    "distance": "Distance",
+    "bearing": "Relèvement depuis l'objet sélectionné",
+    "speed": "Vitesse",
+    "along": "En avant le long de la référence",
+    "across": "En travers de la référence, à droite"
   }
 }

@@ -1128,6 +1128,21 @@ widgetDefinitions:
           type: string
           title: Height
           description: A CSS length such as 640px; 480px when left empty.
+        background:
+          type: string
+          enum:
+            - none
+            - tiles
+          title: Background
+          description: none draws the course alone; tiles draws a map under it, for a geo frame. none when left empty.
+        tileUrl:
+          type: string
+          title: Tile URL
+          description: A tile address template with {z}, {x} and {y}; the OpenStreetMap server when left empty, which is for development only.
+        tileAttribution:
+          type: string
+          title: Tile attribution
+          description: The credit the tile provider requires, shown on the map; the OpenStreetMap credit when left empty.
         seekTo:
           type: string
           title: Seek to

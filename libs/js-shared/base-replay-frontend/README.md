@@ -53,6 +53,6 @@ Scope `base_replay`, registered with `alias: 'base_replay'` (see `BASE_REPLAY_TR
 
 ## Status
 
-Viewer, data, controls, timeline and the widget are built. Still to come: the map tile background, the two-actor compare
-readout and a planned test suite in a browser. The plan and its phases are in
+The viewer, the data layer, the controls, the timeline, the map background (`background: tiles`), the two-actor
+compare and the widget are built. Still to come: a check in a real browser. The plan and its phases are in
 [docs/replay/track-replay-plan.md](../../../docs/replay/track-replay-plan.md).
