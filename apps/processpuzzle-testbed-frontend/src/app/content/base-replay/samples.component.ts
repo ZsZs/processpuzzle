@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { TranslocoDirective } from '@jsverse/transloco';
 import { TRACK_REPLAY_WIDGET } from '@processpuzzle/base-replay';
 import { HostedWidget, WidgetHostComponent } from '@processpuzzle/widgets';
 import { syntheticReplayProps } from './replay-sample';
@@ -10,11 +11,15 @@ import { syntheticReplayProps } from './replay-sample';
 @Component({
   selector: 'base-replay-samples',
   standalone: true,
-  imports: [WidgetHostComponent],
+  imports: [TranslocoDirective, WidgetHostComponent],
   template: `
-    <section class="samples">
-      <pp-widget-host data-testid="replay-sample" [widget]="widget" />
-    </section>
+    <ng-container *transloco="let t; prefix: 'base-replay'">
+      <section class="samples">
+        <p>{{ t('samples_desc_1') }}</p>
+        <p>{{ t('samples_desc_2') }}</p>
+        <pp-widget-host data-testid="replay-sample" [widget]="widget" />
+      </section>
+    </ng-container>
   `,
   styles: `
     .samples {

@@ -9,6 +9,9 @@ import { AUTHENTICATION_SERVICE } from '@processpuzzle/auth';
 import { BASE_APP_ROUTES } from '@processpuzzle/base-app';
 import { BaseCalendarComponent } from './content/base-calendar/base-calendar.component';
 import { OverviewComponent as CalendarOverviewComponent } from './content/base-calendar/overview.component';
+import { BaseReplayComponent } from './content/base-replay/base-replay.component';
+import { OverviewComponent as ReplayOverviewComponent } from './content/base-replay/overview.component';
+import { SamplesComponent as ReplaySamplesComponent } from './content/base-replay/samples.component';
 import { SamplesComponent as CalendarSamplesComponent } from './content/base-calendar/samples.component';
 
 /**
@@ -104,10 +107,21 @@ describe('appRoutes — the Base Calendar page', () => {
 
 describe('appRoutes — the Base Replay page', () => {
   const page = appRoutes.find((route) => route.path === 'base-replay') as Route;
+  const load = (route: Route | undefined) => (route?.loadComponent as () => Promise<unknown>)();
+  const tab = (path: string) => page.children?.find((route) => route.path === path);
 
-  it('loads the page lazily, so the replay renderer stays out of the initial bundle', async () => {
-    const component = await (page.loadComponent as () => Promise<unknown>)();
-    expect(component).toBeDefined();
+  it('loads the page and both of its tabs lazily, so the replay renderer stays out of the initial bundle', async () => {
+    expect(await load(page)).toBe(BaseReplayComponent);
+    expect(await load(tab('overview'))).toBe(ReplayOverviewComponent);
+    expect(await load(tab('samples'))).toBe(ReplaySamplesComponent);
+  });
+
+  it('opens on the overview', () => {
+    expect(tab('')).toMatchObject({ pathMatch: 'full', redirectTo: 'overview' });
+  });
+
+  it('is titled and carries the icon and menu key of the navigation', () => {
     expect(page.title).toBe('ProcessPuzzle Testbed - Base Replay');
+    expect(page.data).toMatchObject({ icon: 'play_circle', menuTitle: 'base-replay' });
   });
 });
