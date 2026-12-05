@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DiagramEdgeLayout, DiagramNodeLayout, DiagramViewport, NodeSize, Point, WorkflowDiagram } from '../../../domain/modeler/models/workflow-diagram';
 import { WORKFLOW_LANE_TYPE, WORKFLOW_NODE_TYPE, WORKFLOW_RELATION_EDGE_TYPE, WorkflowGraph, WorkflowNode } from '../../../domain/modeler/workflow-graph';
 import { provideTranslocoTesting } from '@processpuzzle/test-util';
@@ -452,6 +452,105 @@ describe('WorkflowDiagramComponent', () => {
       select(['lane:clerk']);
 
       expect(selection.selectedElementIsLane()).toBe(true);
+    });
+  });
+
+  /**
+   * A canvas in a hidden tab has no box, so ng-diagram measures nothing at creation. The component rebuilds its
+   * model once the box first has a size. jsdom has no ResizeObserver, so the test stubs one and fires it by hand.
+   */
+  describe('when the canvas first becomes visible', () => {
+    type ResizeCallback = (entries: { target: Element; contentRect: { width: number; height: number } }[]) => void;
+    /** Every observer the page creates — ng-diagram and Angular observe too — each with the element it watches. */
+    interface Registration {
+      target: Element;
+      callback: ResizeCallback;
+      disconnected: boolean;
+    }
+    let registrations: Registration[] = [];
+    const original = globalThis.ResizeObserver;
+
+    beforeEach(() => {
+      registrations = [];
+      globalThis.ResizeObserver = class {
+        private mine: Registration[] = [];
+        constructor(private readonly callback: ResizeCallback) {}
+        observe(target: Element): void {
+          const registration = { target, callback: this.callback, disconnected: false };
+          this.mine.push(registration);
+          registrations.push(registration);
+        }
+        unobserve(target: Element): void {
+          this.mine = this.mine.filter((registration) => registration.target !== target);
+        }
+        disconnect(): void {
+          this.mine.forEach((registration) => (registration.disconnected = true));
+        }
+      } as unknown as typeof ResizeObserver;
+      // The outer setup built the canvas before the stub was installed; build it again so its constructor sees the stub.
+      fixture = TestBed.createComponent(WorkflowDiagramComponent);
+      component = fixture.componentInstance;
+    });
+
+    afterEach(() => {
+      globalThis.ResizeObserver = original;
+    });
+
+    /** Reports a box to the observer that watches this canvas — the one this component registered. */
+    const canvasRegistrations = () => registrations.filter((registration) => registration.target === (fixture.nativeElement as Element));
+    const show = (width: number, height: number) => {
+      const host = fixture.nativeElement as Element;
+      for (const registration of canvasRegistrations()) registration.callback([{ target: host, contentRect: { width, height } }]);
+    };
+
+    it('rebuilds the model once the canvas gets a box', () => {
+      fixture.componentRef.setInput('graph', graph);
+      fixture.detectChanges();
+      const before = component.model;
+
+      show(800, 400);
+
+      expect(component.model).not.toBe(before);
+      expect(component.model.getNodes().map((node) => node.id)).toEqual(['role:clerk', 'artifact:order-entity']);
+    });
+
+    it('ignores a zero-sized box, which is the hidden state', () => {
+      fixture.componentRef.setInput('graph', graph);
+      fixture.detectChanges();
+      const before = component.model;
+
+      show(0, 0);
+
+      expect(component.model).toBe(before);
+    });
+
+    it('rebuilds only on the first visible box', () => {
+      fixture.componentRef.setInput('graph', graph);
+      fixture.detectChanges();
+      show(800, 400);
+      const shown = component.model;
+
+      show(900, 500);
+
+      expect(component.model).toBe(shown);
+    });
+
+    it('does nothing when there is no graph yet', () => {
+      fixture.detectChanges();
+      const before = component.model;
+
+      show(800, 400);
+
+      expect(component.model).toBe(before);
+    });
+
+    it('disconnects the observer when the canvas is destroyed', () => {
+      fixture.detectChanges();
+
+      fixture.destroy();
+
+      expect(canvasRegistrations().every((registration) => registration.disconnected)).toBe(true);
+      expect(canvasRegistrations().length).toBeGreaterThan(0);
     });
   });
 });
