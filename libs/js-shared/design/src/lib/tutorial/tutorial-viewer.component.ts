@@ -1,31 +1,43 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
-import { VIDEO_PLAYER_WIDGET, WidgetHostComponent, WidgetInstance } from '@processpuzzle/widgets';
-
-/** The entity the designer's tutorials are published to: one row per tutorial and language. */
-export const TUTORIAL_ENTITY = 'processpuzzle-tutorial';
+import { TranslocoService } from '@jsverse/transloco';
+import { EMPTY_PUBLIC_ARTIFACT_CATALOG, findPublicArtifact, PublicArtifactCatalogService, resolvePublicArtifactUrl } from '@processpuzzle/public-artifacts';
+import { VideoPlayerComponent } from '@processpuzzle/widgets';
 
 /**
- * Mounts the video-player widget on the route a designer card's menu opens, for the tutorial named by the route. The
- * widget does the reading and the playing; this only says which rows it reads.
+ * Loads the public video artifact named by a designer tutorial route and renders it with the shared video player.
  */
 @Component({
   selector: 'pp-tutorial-viewer',
   standalone: true,
-  imports: [WidgetHostComponent],
-  template: `<pp-widget-host [widget]="widget" />`,
+  imports: [VideoPlayerComponent],
+  template: `<pp-video-player [directSource]="true" [sourceUri]="sourceUri()" [sourceText]="sourceText()" [sourceLoading]="loading()" />`,
 })
 export class TutorialViewerComponent {
   private readonly tutorialKey = inject(ActivatedRoute).snapshot.paramMap.get('key') ?? '';
-
-  protected readonly widget = new WidgetInstance({
-    id: 'tutorial',
-    type: VIDEO_PLAYER_WIDGET,
-    props: {
-      entityName: TUTORIAL_ENTITY,
-      query: `name==${this.tutorialKey}`,
-      attribute: 'video',
-      textAttribute: 'text',
-    },
+  private readonly catalogService = inject(PublicArtifactCatalogService);
+  private readonly transloco = inject(TranslocoService);
+  private readonly catalog = signal(EMPTY_PUBLIC_ARTIFACT_CATALOG);
+  private readonly language = toSignal(this.transloco.langChanges$, { initialValue: this.transloco.getActiveLang() });
+  readonly loading = signal(true);
+  private readonly artifact = computed(() => findPublicArtifact(this.catalog(), 'video', this.tutorialKey, this.language()));
+  readonly sourceUri = computed(() => {
+    const artifact = this.artifact();
+    return artifact ? resolvePublicArtifactUrl(artifact.path) : null;
   });
+  readonly sourceText = computed(() => {
+    const transcript = this.artifact()?.metadata?.['transcript'];
+    return typeof transcript === 'string' ? transcript : '';
+  });
+
+  constructor() {
+    this.catalogService.loadCatalog().subscribe({
+      next: (catalog) => {
+        this.catalog.set(catalog);
+        this.loading.set(false);
+      },
+      error: () => this.loading.set(false),
+    });
+  }
 }

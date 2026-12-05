@@ -1,9 +1,9 @@
 /**
  * The ISO 3166-1 alpha-2 country codes an `ADDRESS` attribute offers.
  *
- * A static list rather than a seeded entity: the codes are a standard, not tenant data, and the browser
- * already knows every country's name in every language through `Intl.DisplayNames` — so the lookup needs no
- * backend, works the same against REST and json-server, and is translated for free.
+ * The built-in list: the codes an address offers until the platform's `country` records are read (see `CountryCatalog`), and
+ * the codes a country tag is matched against. The browser knows every country's name in every language through
+ * `Intl.DisplayNames`, so names are translated for free whichever list the codes come from.
  */
 export const COUNTRY_CODES: readonly string[] = [
   'AD',
@@ -275,13 +275,13 @@ export function countryName(code: string, language: string): string {
  * Every country, named in `language` and sorted the way a reader of that language expects. A language the
  * runtime rejects gets the codes themselves, in code order.
  */
-export function countryOptions(language: string): CountryOption[] {
+export function countryOptions(language: string, codes: readonly string[] = COUNTRY_CODES): CountryOption[] {
   try {
     const names = new Intl.DisplayNames([language, 'en'], { type: 'region' });
     const collator = new Intl.Collator([language, 'en']);
-    return COUNTRY_CODES.map((code) => ({ code, name: names.of(code) ?? code })).sort((left, right) => collator.compare(left.name, right.name));
+    return codes.map((code) => ({ code, name: names.of(code) ?? code })).sort((left, right) => collator.compare(left.name, right.name));
   } catch {
-    return COUNTRY_CODES.map((code) => ({ code, name: code }));
+    return codes.map((code) => ({ code, name: code }));
   }
 }
 

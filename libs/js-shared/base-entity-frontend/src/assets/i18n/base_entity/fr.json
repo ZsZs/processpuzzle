@@ -335,5 +335,19 @@
     "replaced": "Remplacé par le texte généré.",
     "issue": "Le texte généré n'est peut-être pas valide : {{issue}}",
     "undo": "Annuler"
+  },
+  "records": {
+    "export": "Exporter les enregistrements",
+    "import": {
+      "button": "Importer les enregistrements",
+      "title": "Importer {{file}}",
+      "created": "Créés",
+      "updated": "Mis à jour",
+      "already_present": "Déjà présents",
+      "rejected": "Refusés",
+      "refused": "Un enregistrement est refusé, le fichier ne peut donc pas être importé. Corrigez-le et réessayez.",
+      "cancel": "Annuler",
+      "confirm": "Importer"
+    }
   }
 }

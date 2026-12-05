@@ -7,6 +7,7 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { MatIcon } from '@angular/material/icon';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { NavigatorCommand } from '../../base-form-navigator/navigation-payload';
+import { asOfDay } from '../as-of-day';
 import { ForeignKeyLabels } from './foreign-key-labels';
 
 @Component({
@@ -111,6 +112,7 @@ export class ForeignKeyComponent<Entity extends BaseEntity> extends BaseFormCont
     this.formNavigator.navigateToRelatedList(this.linkedEntityName(), this.formNavigator.determineCurrentUrl(), {
       command: NavigatorCommand.SELECT_OR_CREATE,
       attrName: this.config().attrName,
+      asOf: asOfDay(this.config().asOfAttribute, this.formGroup),
     });
   }
   // endregion

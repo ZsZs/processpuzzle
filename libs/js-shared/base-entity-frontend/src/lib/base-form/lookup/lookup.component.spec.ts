@@ -1,5 +1,6 @@
 import { InjectionToken, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { FormControl } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 import { describe, expect, it, vi } from 'vitest';
 import { FormControlType } from '../../base-entity/abstact-attr.descriptor';
@@ -115,5 +116,43 @@ describe('LookupComponent', () => {
     lookupComponent.navigateToRelated();
 
     expect(formNavigator.navigateToRelated).toHaveBeenCalledWith('ProjectStatus', '2', '/test-entity/source-id/details');
+  });
+
+  describe('the day of a lookup with validity', () => {
+    async function setupWithDateAttribute(initialDay: string) {
+      const config = createLookupConfig();
+      config.asOfAttribute = 'invoiceDate';
+      const lookupStore = createLookupStore();
+      const { component } = await setupFormControlTest(LookupComponent, config, new TestEntity('source-id', 'Source entity'), provideLookupFacade(lookupStore));
+      const lookup = component as LookupComponent<TestEntity>;
+      const day = new FormControl(initialDay, { nonNullable: true });
+      lookup.formGroup.addControl('invoiceDate', day);
+      lookupStore.load.mockClear();
+      lookup.ngOnInit();
+      return { lookupStore, day };
+    }
+
+    it('loads the records valid on the day the named attribute holds.', async () => {
+      const { lookupStore } = await setupWithDateAttribute('2025-06-01');
+
+      expect(lookupStore.load).toHaveBeenCalledWith({ asOf: '2025-06-01' });
+    });
+
+    it('loads them again when that day changes.', async () => {
+      const { lookupStore, day } = await setupWithDateAttribute('2025-06-01');
+
+      day.setValue('2024-01-01');
+
+      expect(lookupStore.load).toHaveBeenLastCalledWith({ asOf: '2024-01-01' });
+    });
+
+    it('loads every record, server-side defaults apply, while the day is not yet a date.', async () => {
+      const { lookupStore, day } = await setupWithDateAttribute('');
+
+      expect(lookupStore.load).toHaveBeenCalledWith({});
+
+      day.setValue('not a date');
+      expect(lookupStore.load).toHaveBeenLastCalledWith({});
+    });
   });
 });

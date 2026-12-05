@@ -35,6 +35,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -208,7 +209,7 @@ class EntityObjectEndpointTest {
                 .build();
         Page<EntityObject> page = new PageImpl<>(List.of(entity));
 
-        when(searchUseCase.search(eq("test-org"), eq("partner"), eq("name==ACME"), any(Pageable.class), eq(false)))
+        when(searchUseCase.search(eq("test-org"), eq("partner"), eq("name==ACME"), any(Pageable.class), eq(false), isNull()))
                 .thenReturn(page);
 
         mockMvc.perform(get("/organizations/test-org/entities/{entityDefinitionCode}", "partner")

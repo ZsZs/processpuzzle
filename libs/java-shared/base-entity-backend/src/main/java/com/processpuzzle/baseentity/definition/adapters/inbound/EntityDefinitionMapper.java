@@ -46,6 +46,8 @@ public class EntityDefinitionMapper {
             .sharingVisibility(sharingVisibility(input.getSharing()))
             .sharingFrom(input.getSharing() == null ? null : input.getSharing().getFrom())
             .sharingVisibleWhen(visibleWhenStates(input.getSharing()))
+            .validityFrom(input.getValidity() == null ? null : input.getValidity().getFrom())
+            .validityTo(input.getValidity() == null ? null : input.getValidity().getTo())
             .build();
 
         if (input.getAttributes() != null) {
@@ -105,6 +107,7 @@ public class EntityDefinitionMapper {
             .enumValues(input.getEnumValues())
             .dateFormat(toDomain(input.getDateFormat()))
             .linkedEntityType(input.getLinkedEntityType())
+            .asOfAttribute(input.getAsOfAttribute())
             .snapshotFields(input.getSnapshotFields() == null ? java.util.List.of() : java.util.List.copyOf(input.getSnapshotFields()))
             .isLinkToDetails(Boolean.TRUE.equals(input.getIsLinkToDetails()))
             .hideInTable(Boolean.TRUE.equals(input.getHideInTable()))
@@ -150,6 +153,12 @@ public class EntityDefinitionMapper {
             }
             model.setSharing(sharing);
         }
+        if (definition.getValidityFrom() != null) {
+            com.processpuzzle.baseentity.model.EntityValidity validity = new com.processpuzzle.baseentity.model.EntityValidity();
+            validity.setFrom(definition.getValidityFrom());
+            validity.setTo(definition.getValidityTo());
+            model.setValidity(validity);
+        }
         model.setOrganizationId(definition.getOrganizationId());
         model.setIdentifiers(definition.getIdentifiers() == null || definition.getIdentifiers().isEmpty() ? null : definition.getIdentifiers());
         model.setLayout(definition.getLayout() == null || definition.getLayout().isEmpty() ? null : definition.getLayout());
@@ -182,6 +191,7 @@ public class EntityDefinitionMapper {
         model.setEnumValues(attribute.getEnumValues());
         model.setDateFormat(toModel(attribute.getDateFormat()));
         model.setLinkedEntityType(attribute.getLinkedEntityType());
+        model.setAsOfAttribute(attribute.getAsOfAttribute());
         // Null when there is none: a definition saved before the field existed has null here, and an empty list would
         // change its fingerprint (canonical JSON omits nulls but writes []).
         model.setSnapshotFields(attribute.getSnapshotFields() == null || attribute.getSnapshotFields().isEmpty()

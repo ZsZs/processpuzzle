@@ -10,6 +10,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
 import { MatIconButton } from '@angular/material/button';
 import { EntityLabelPipe } from '../../i18n/entity-label.pipe';
+import { asOfDay } from '../as-of-day';
 
 interface LookupStore {
   entities?: () => LookupTable[];
@@ -94,6 +95,11 @@ export class LookupComponent<Entity extends BaseEntity> extends BaseFormControlC
 
   ngOnInit(): void {
     this.loadLookupTable();
+    // A lookup whose day is another attribute of the record reloads when that day changes: the rates valid then differ.
+    const asOfAttribute = this.config().asOfAttribute;
+    if (asOfAttribute) {
+      this.formGroup?.get(asOfAttribute)?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.loadLookupTable());
+    }
     this.displayControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((displayValue) => {
       this.filterText.set(displayValue ?? '');
       if (displayValue === '') {
@@ -180,6 +186,7 @@ export class LookupComponent<Entity extends BaseEntity> extends BaseFormControlC
       return;
     }
 
-    lookupStore.load({});
+    const asOf = asOfDay(this.config().asOfAttribute, this.formGroup);
+    lookupStore.load(asOf ? { asOf } : {});
   }
 }

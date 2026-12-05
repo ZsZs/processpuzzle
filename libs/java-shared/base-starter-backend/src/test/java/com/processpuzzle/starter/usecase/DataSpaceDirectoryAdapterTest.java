@@ -23,7 +23,7 @@ class DataSpaceDirectoryAdapterTest {
     void member_isInTheCommonOfItsStarter() {
         when(dataSpaces.findCommonKeysOf("club")).thenReturn(List.of("starter-common"));
 
-        assertThat(directory.commonsOf("club")).containsExactly("starter-common");
+        assertThat(directory.commonsOf("club")).containsExactly("platform-common", "starter-common");
     }
 
     /** An organization may install several starters, so it is a member of the common of each, in key order. */
@@ -31,28 +31,28 @@ class DataSpaceDirectoryAdapterTest {
     void member_isInTheCommonOfEveryStarterItInstalled() {
         when(dataSpaces.findCommonKeysOf("club")).thenReturn(List.of("billing-common", "starter-common"));
 
-        assertThat(directory.commonsOf("club")).containsExactly("billing-common", "starter-common");
+        assertThat(directory.commonsOf("club")).containsExactly("billing-common", "platform-common", "starter-common");
     }
 
     @Test
-    void organizationWithoutAStarterWithACommon_hasNone() {
+    void organizationWithoutAStarterWithACommon_isMemberOnlyOfThePlatformCommon() {
         when(dataSpaces.findCommonKeysOf("club")).thenReturn(List.of());
 
-        assertThat(directory.commonsOf("club")).isEmpty();
+        assertThat(directory.commonsOf("club")).containsExactly("platform-common");
     }
 
     @Test
-    void theCommonItself_isNotItsOwnMember() {
+    void theCommonItself_isNotItsOwnMember_andNotThePlatformCommonsMember() {
         when(dataSpaces.findCommonKeysOf("starter-common")).thenReturn(List.of("starter-common"));
 
-        assertThat(directory.commonsOf("starter-common")).isEmpty();
+        assertThat(directory.commonsOf("starter-common")).containsExactly("platform-common");
     }
 
     @Test
     void aCommonThatInstalledAnotherStartersCommonIsStillNotItsOwnMember() {
         when(dataSpaces.findCommonKeysOf("starter-common")).thenReturn(List.of("billing-common", "starter-common"));
 
-        assertThat(directory.commonsOf("starter-common")).containsExactly("billing-common");
+        assertThat(directory.commonsOf("starter-common")).containsExactly("billing-common", "platform-common");
     }
 
     @Test
@@ -61,6 +61,18 @@ class DataSpaceDirectoryAdapterTest {
 
         assertThat(directory.isCommon("starter-common")).isTrue();
         assertThat(directory.isCommon("club")).isFalse();
+    }
+
+    @Test
+    void platformCommon_isACommonWithoutAnInstalledStarter() {
+        assertThat(directory.isCommon("platform-common")).isTrue();
+    }
+
+    @Test
+    void platformCommon_isNotAMemberOfItself() {
+        when(dataSpaces.findCommonKeysOf("platform-common")).thenReturn(List.of());
+
+        assertThat(directory.commonsOf("platform-common")).isEmpty();
     }
 
     @Test

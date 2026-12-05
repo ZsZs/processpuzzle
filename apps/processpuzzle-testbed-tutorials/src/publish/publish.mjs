@@ -1,96 +1,65 @@
 #!/usr/bin/env node
 /**
- * Publishes the recorded tutorials: for every <tutorial>/<language> under tmp/out, uploads the MP4 to the object store
- * and creates or updates that language's row of the `processpuzzle-tutorial` entity. The video-player widget reads those rows.
+ * Publishes recorded tutorials as public catalog artifacts, without writing tenant tutorial entities.
  *
- *   TUTORIAL_BASE_URL=http://localhost:9090 ENVIRONMENT=ci node apps/processpuzzle-testbed-tutorials/src/publish/publish.mjs [tutorial-name]
- *
- * Like the recorder, this talks to the backend as the testbed allows anonymous calls; it writes nothing else.
+ *   PUBLIC_ARTIFACTS_MINIO_URL=http://localhost:7000 \
+ *   PUBLIC_ARTIFACTS_ACCESS_KEY=public-artifact-publisher \
+ *   PUBLIC_ARTIFACTS_SECRET_KEY=<publisher-password> \
+ *   node apps/processpuzzle-testbed-tutorials/src/publish/publish.mjs [tutorial-name]
  */
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MinioPublicArtifactStorage, publishPublicArtifacts } from '../../../../tools/public-artifacts/publish-public-artifacts.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(here, '..', '..', 'tmp', 'out');
-const BASE = (process.env.TUTORIAL_BASE_URL ?? 'http://localhost:9090').replace(/\/?$/, '/');
-const ENVIRONMENT = process.env.ENVIRONMENT ?? 'ci';
-const ENTITY = 'processpuzzle-tutorial';
-
-async function runtimeConfig(file) {
-  const response = await fetch(new URL(`run-time-conf/${file}`, BASE));
-  return response.ok ? ((await response.json())?.BASE_CONFIGURATION ?? {}) : {};
-}
-
-/** The roots as the frontend reads them: config.common.json overlaid by config.<ENVIRONMENT>.json. */
-async function roots() {
-  const config = { ...(await runtimeConfig('config.common.json')), ...(await runtimeConfig(`config.${ENVIRONMENT}.json`)) };
-  const absolute = (root) => new URL(root, BASE).toString().replace(/\/$/, '');
-  return { backend: absolute(config.BACKEND_SERVICE_ROOT), objectStore: absolute(config.OBJECT_STORE_SERVICE_ROOT) };
-}
-
-async function check(response, what) {
-  if (!response.ok) throw new Error(`${what} answered ${response.status}: ${await response.text()}`);
-  return response;
-}
-
-async function upload(objectStore, file, name) {
-  const form = new FormData();
-  form.append('file', new Blob([await readFile(file)], { type: 'video/mp4' }), name);
-  form.append('name', name);
-  form.append('mimeType', 'video/mp4');
-  const response = await check(await fetch(`${objectStore}/objects`, { method: 'POST', body: form }), `uploading ${name}`);
-  const body = await response.json();
-  return { bucket: response.headers.get('location') ?? body.bucketName ?? '', objectId: body.objectID, name, mimeType: 'video/mp4' };
-}
-
-async function findRow(backend, tutorialKey, language) {
-  const rsql = encodeURIComponent(`name==${tutorialKey};language==${language}`);
-  const body = await (await check(await fetch(`${backend}/entities/${ENTITY}?size=5&rsql=${rsql}`), 'listing tutorials')).json();
-  return body.content?.[0];
-}
 
 /** The transcript as the page shows it: the recording's own, without the heading it starts with. */
 function transcriptOf(markdown) {
   return markdown.replace(/^#[^\n]*\n+/, '').trim();
 }
 
-async function publishLanguage(backend, objectStore, tutorialKey, language, directory) {
-  const transcript = transcriptOf(await readFile(path.join(directory, `${tutorialKey}.md`), 'utf8'));
-  const video = await upload(objectStore, path.join(directory, `${tutorialKey}.mp4`), `${tutorialKey}-${language}.mp4`);
-  const payload = { name: tutorialKey, language, text: transcript, video };
-
-  const existing = await findRow(backend, tutorialKey, language);
-  if (existing) {
-    await check(
-      await fetch(`${backend}/entities/${ENTITY}/${encodeURIComponent(existing.id)}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ entityDefinitionCode: ENTITY, version: existing.version, payload }),
-      }),
-      `updating the ${language} tutorial`,
-    );
-    const previous = existing.payload?.video;
-    if (previous?.objectId && previous.objectId !== video.objectId) {
-      await fetch(`${objectStore}/objects/${encodeURIComponent(previous.bucket)}/${encodeURIComponent(previous.objectId)}`, { method: 'DELETE' });
-    }
-    return 'updated';
+async function tutorialArtifacts(tutorialKey, language, directory) {
+  const info = JSON.parse(await readFile(path.join(directory, 'tutorial.json'), 'utf8'));
+  if (info.name !== tutorialKey || info.language !== language || typeof info.title !== 'string') {
+    throw new Error(`${tutorialKey}/${language}: tutorial.json does not match its directory or has no title`);
   }
-  await check(
-    await fetch(`${backend}/entities/${ENTITY}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ entityDefinitionCode: ENTITY, payload }),
-    }),
-    `creating the ${language} tutorial`,
-  );
-  return 'created';
+  const transcript = transcriptOf(await readFile(path.join(directory, `${tutorialKey}.md`), 'utf8'));
+  const artifacts = [{
+    id: tutorialKey,
+    type: 'video',
+    title: info.title,
+    language,
+    contentType: 'video/mp4',
+    content: await readFile(path.join(directory, `${tutorialKey}.mp4`)),
+    metadata: {
+      tutorialId: tutorialKey,
+      transcript,
+      durationSeconds: info.durationSeconds,
+      narrated: info.narrated,
+    },
+  }];
+
+  const captionsPath = path.join(directory, `${tutorialKey}.vtt`);
+  if (await stat(captionsPath).catch(() => null)) {
+    artifacts.push({
+      id: tutorialKey,
+      type: 'caption',
+      title: info.title,
+      language,
+      contentType: 'text/vtt',
+      content: await readFile(captionsPath),
+      metadata: { tutorialId: tutorialKey, format: 'webvtt' },
+    });
+  }
+  return artifacts;
 }
 
 async function main() {
   const only = process.argv[2];
-  const { backend, objectStore } = await roots();
   const tutorials = (await readdir(OUT)).filter((name) => !only || name === only);
+  const artifacts = [];
   const scope = only ? ` for ${only}` : '';
   if (tutorials.length === 0) throw new Error(`nothing recorded${scope} in ${OUT}`);
   for (const tutorialKey of tutorials) {
@@ -100,10 +69,19 @@ async function main() {
         console.warn(`[publish] ${tutorialKey}/${language}: no video, skipped`);
         continue;
       }
-      const outcome = await publishLanguage(backend, objectStore, tutorialKey, language, directory);
-      console.log(`[publish] ${tutorialKey}/${language}: ${outcome}`);
+      if (!(await stat(directory)).isDirectory()) continue;
+      artifacts.push(...(await tutorialArtifacts(tutorialKey, language, directory)));
     }
   }
+  if (artifacts.length === 0) throw new Error(`no recorded videos${scope} in ${OUT}`);
+
+  const storage = new MinioPublicArtifactStorage({
+    endpoint: process.env.PUBLIC_ARTIFACTS_MINIO_URL ?? 'http://localhost:7000',
+    accessKey: process.env.PUBLIC_ARTIFACTS_ACCESS_KEY ?? 'public-artifact-publisher',
+    secretKey: process.env.PUBLIC_ARTIFACTS_SECRET_KEY ?? process.env.AWS_SECRET_ACCESS_KEY,
+  });
+  const catalog = await publishPublicArtifacts({ artifacts, storage });
+  console.log(`[publish] published ${artifacts.length} artifacts; catalog now contains ${catalog.artifacts.length} versions`);
 }
 
 main().catch((error) => {

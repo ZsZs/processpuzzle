@@ -31,5 +31,14 @@
     "changeOrigin": true,
     "target": "https://raw.githubusercontent.com/ZsZs",
     "logLevel": "debug"
+  },
+  "/public-artifacts/**": {
+    "secure": false,
+    "changeOrigin": true,
+    "target": "http://localhost:7000",
+    "pathRewrite": {
+      "^/public-artifacts": "/processpuzzle-public-artifacts"
+    },
+    "logLevel": "debug"
   }
 }

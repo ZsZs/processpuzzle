@@ -1,6 +1,6 @@
 # MinIO Docker Setup — ProcessPuzzle
 
-Custom MinIO image with pre-configured buckets and a dedicated Spring Boot service account.
+Custom MinIO image with pre-configured buckets and dedicated service and publisher accounts.
 
 ## Folder Structure
 
@@ -20,6 +20,8 @@ minio/
 | Bucket policy | Private (authenticated only) |
 | Admin user | `minioadmin` / `minioadmin` |
 | Service account | `springboot` / `springboot123` |
+| Shared public catalog | `processpuzzle-public-artifacts`, anonymous read-only |
+| Optional catalog publisher | `public-artifact-publisher`, read/write only in the public-artifact bucket |
 
 ## Buckets are per application stack
 
@@ -112,6 +114,12 @@ MINIO_SERVICE_PASSWORD=springboot123
 The container reconciles the persisted service account on every start. Restart MinIO after changing
 `MINIO_SERVICE_PASSWORD`; it recreates the configured service user and reapplies the `readwrite`
 policy. The backend deployment must use the same value.
+
+Set `MINIO_PUBLIC_ARTIFACT_PUBLISHER_PASSWORD` on the infrastructure resource and in the publishing
+environment to create the optional CI publisher identity. Its policy permits listing the dedicated
+bucket and `GetObject` / `PutObject` only within it; it cannot access other buckets or delete objects.
+The publisher uploads immutable objects first and replaces `catalog.json` last. The bucket itself is
+public-read, so only globally approved ProcessPuzzle material belongs there.
 
 ```yaml
 # docker-compose.yml

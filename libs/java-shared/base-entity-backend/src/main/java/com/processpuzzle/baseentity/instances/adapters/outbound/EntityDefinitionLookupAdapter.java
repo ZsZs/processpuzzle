@@ -139,7 +139,9 @@ public class EntityDefinitionLookupAdapter implements EntityDefinitionLookupPort
                 .findFirst()
                 .orElse(null),
             definition.getName(),
-            definition.getIdentifiers()
+            definition.getIdentifiers(),
+            definition.getValidityFrom() == null ? null
+                : new EntityDefinitionView.Validity(definition.getValidityFrom(), definition.getValidityTo())
         );
     }
 

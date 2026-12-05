@@ -608,4 +608,42 @@ class EntityDefinitionMapperTest {
         assertThat(definition.getSharingWrite()).isNull();
         assertThat(definition.getSharingVisibility()).isNull();
     }
+
+    /** The validity of a type is read from the contract's from and to, and written back to them. */
+    @Test
+    void validity_isReadFromTheContractAndWrittenBackToIt() {
+        BaseEntityDefinitionInput input = new BaseEntityDefinitionInput();
+        input.setCode("tax-rate");
+        input.setName("Tax Rate");
+        input.setStatus(EntityDefinitionStatus.ACTIVE);
+        input.setComponentParents(List.of());
+        input.setIsEmbedded(false);
+        com.processpuzzle.baseentity.model.EntityValidity validity = new com.processpuzzle.baseentity.model.EntityValidity();
+        validity.setFrom("validFrom");
+        validity.setTo("validTo");
+        input.setValidity(validity);
+
+        BaseEntityDefinition domain = mapper.toDomain(input);
+
+        assertThat(domain.getValidityFrom()).isEqualTo("validFrom");
+        assertThat(domain.getValidityTo()).isEqualTo("validTo");
+        com.processpuzzle.baseentity.model.BaseEntityDefinition model = mapper.toModel(domain);
+        assertThat(model.getValidity().getFrom()).isEqualTo("validFrom");
+        assertThat(model.getValidity().getTo()).isEqualTo("validTo");
+    }
+
+    @Test
+    void validity_isAbsentForATypeWithoutIt() {
+        BaseEntityDefinitionInput input = new BaseEntityDefinitionInput();
+        input.setCode("partner");
+        input.setName("Partner");
+        input.setStatus(EntityDefinitionStatus.ACTIVE);
+        input.setComponentParents(List.of());
+        input.setIsEmbedded(false);
+
+        BaseEntityDefinition domain = mapper.toDomain(input);
+
+        assertThat(domain.getValidityFrom()).isNull();
+        assertThat(mapper.toModel(domain).getValidity()).isNull();
+    }
 }
