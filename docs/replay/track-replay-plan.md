@@ -4,7 +4,7 @@
 
 A generic, metadata-configured replay of **objects moving in a 2D plane**: their paths animated over time, with
 static features, a reference direction and timed events. The first consumer is the SailRC business starter's race
-replay ([concept](../sailrc/race-replay-concept.md)); vehicles, people on a floor plan or players on a pitch are
+replay (the SailRC race-replay concept, kept with the business starter); vehicles, people on a floor plan or players on a pitch are
 the same problem with other data.
 
 ## 1. Decisions
