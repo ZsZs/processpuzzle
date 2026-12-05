@@ -1,0 +1,21 @@
+{
+  "title": "Relecture des traces",
+  "loading": "Chargement de la relecture…",
+  "empty": "Il n'y a encore rien à rejouer.",
+  "error": "Les données de la relecture n'ont pas pu être chargées.",
+  "coarse": "Certaines traces ont de longs intervalles entre les positions ; leur mouvement est interpolé.",
+  "widgets": {
+    "track_replay": "Relecture des traces"
+  },
+  "controls": {
+    "play": "Lecture",
+    "pause": "Pause",
+    "speed": "Vitesse",
+    "fit": "Tout afficher",
+    "follow": "Suivre la sélection",
+    "unfollow": "Ne plus suivre",
+    "time": "Temps",
+    "scrubber": "Position dans la relecture",
+    "events": "Événements"
+  }
+}

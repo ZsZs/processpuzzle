@@ -74,6 +74,11 @@
           },
           {
             "glob": "**/*",
+            "input": "libs/js-shared/base-replay-frontend/src/assets/i18n/base_replay",
+            "output": "assets/i18n/base_replay"
+          },
+          {
+            "glob": "**/*",
             "input": "libs/js-shared/base-calculation-frontend/src/assets/i18n/base_calculation",
             "output": "assets/i18n/base_calculation"
           },

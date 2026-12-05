@@ -314,6 +314,13 @@ export const appRoutes: Route[] = [
     ],
   },
   {
+    path: 'base-replay',
+    title: 'ProcessPuzzle Testbed - Base Replay',
+    data: { icon: 'play_circle', menuTitle: 'base-replay' },
+    loadComponent: () => import('./content/base-replay/samples.component').then((comp) => comp.SamplesComponent),
+    providers: [LayoutService],
+  },
+  {
     path: 'base-calendar',
     title: 'ProcessPuzzle Testbed - Base Calendar',
     data: { icon: 'calendar_month', menuTitle: 'base-calendar' },

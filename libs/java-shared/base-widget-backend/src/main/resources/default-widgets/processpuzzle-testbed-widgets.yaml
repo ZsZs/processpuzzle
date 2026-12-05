@@ -870,3 +870,311 @@ widgetDefinitions:
       - query
       - attribute
       additionalProperties: false
+
+  # Registered by base-replay-frontend rather than base-widget-frontend: a widget that reads base-entity objects would make
+  # the widget library depend on a feature library. track-replay-widget.contract.spec.ts holds this copy to its registration.
+  - key: track-replay
+    name: Track replay
+    translocoId: base_replay.widgets.track_replay
+    description: Objects moving along their traced paths, replayed with a clock, a timeline of events and the course drawn under them.
+    category: Content
+    icon: play_circle
+    propsSchema:
+      type: object
+      properties:
+        loader:
+          type: string
+          title: Loader
+          description: entities reads base-entity objects through the sources below; any other value names a scene loader the application registered.
+        scope:
+          type: string
+          title: Scope
+          description: Replaces {scope} in the sources’ queries; usually bound to the id of the race, trip or shift.
+        frame:
+          type: string
+          enum:
+            - geo
+            - planar
+          title: Frame
+          description: geo reads latitude and longitude; planar reads x and y in metres. geo when left empty.
+        actorSource:
+          type: object
+          title: Actor source
+          properties:
+            entity:
+              type: string
+              title: Entity
+              description: Code of the entity definition whose objects to read.
+            query:
+              type: string
+              title: Query
+              description: An RSQL filter; {scope} is replaced by the scope prop, for example raceId=={scope}.
+            id:
+              type: string
+              title: Id attribute
+              description: Defaults to id.
+            label:
+              type: string
+              title: Label attribute
+              description: Defaults to label.
+            color:
+              type: string
+              title: Color attribute
+              description: Defaults to color.
+            glyph:
+              type: string
+              title: Glyph attribute
+              description: Names the actor shape; defaults to glyph.
+            points:
+              type: string
+              title: Points attribute
+              description: The timed positions, as an array of points or as parallel arrays; defaults to points.
+          additionalProperties: false
+        featureSource:
+          type: object
+          title: Feature source
+          properties:
+            entity:
+              type: string
+              title: Entity
+              description: Code of the entity definition whose objects to read.
+            query:
+              type: string
+              title: Query
+              description: An RSQL filter; {scope} is replaced by the scope prop, for example raceId=={scope}.
+            id:
+              type: string
+              title: Id attribute
+              description: Defaults to id.
+            label:
+              type: string
+              title: Label attribute
+              description: Defaults to label.
+            kind:
+              type: string
+              title: Kind attribute
+              description: point, line or polygon; defaults to kind.
+            fixedKind:
+              type: string
+              enum:
+                - point
+                - line
+                - polygon
+              title: Fixed kind
+              description: Used when the objects carry no kind of their own.
+            points:
+              type: string
+              title: Positions attribute
+              description: One position or an array of them; defaults to points.
+            color:
+              type: string
+              title: Color attribute
+              description: Defaults to color.
+            validFrom:
+              type: string
+              title: Valid-from attribute
+              description: Shown only from this time on; defaults to validFrom.
+            validTo:
+              type: string
+              title: Valid-to attribute
+              description: Shown only until this time; defaults to validTo.
+          additionalProperties: false
+        seriesSource:
+          type: object
+          title: Series source
+          properties:
+            entity:
+              type: string
+              title: Entity
+              description: Code of the entity definition whose objects to read.
+            query:
+              type: string
+              title: Query
+              description: An RSQL filter; {scope} is replaced by the scope prop, for example raceId=={scope}.
+            t:
+              type: string
+              title: Time attribute
+              description: Defaults to t.
+            direction:
+              type: string
+              title: Direction attribute
+              description: Degrees clockwise from north; defaults to direction.
+            magnitude:
+              type: string
+              title: Magnitude attribute
+              description: Defaults to magnitude.
+            group:
+              type: string
+              title: Group attribute
+              description: Splits the samples into several series; one series when empty.
+            convention:
+              type: string
+              enum:
+                - from
+                - to
+              title: Convention
+              description: Whether the direction is where the quantity comes from (wind) or goes to (current); to when empty.
+            label:
+              type: string
+              title: Label
+              description: Shown for a single series.
+          additionalProperties: false
+        eventSource:
+          type: object
+          title: Event source
+          properties:
+            entity:
+              type: string
+              title: Entity
+              description: Code of the entity definition whose objects to read.
+            query:
+              type: string
+              title: Query
+              description: An RSQL filter; {scope} is replaced by the scope prop, for example raceId=={scope}.
+            id:
+              type: string
+              title: Id attribute
+              description: Defaults to id.
+            t:
+              type: string
+              title: Time attribute
+              description: Defaults to t.
+            endT:
+              type: string
+              title: End time attribute
+              description: Defaults to endT.
+            kind:
+              type: string
+              title: Kind attribute
+              description: Defaults to kind.
+            label:
+              type: string
+              title: Label attribute
+              description: Defaults to label.
+            actorIds:
+              type: string
+              title: Actors attribute
+              description: The ids of the actors involved; defaults to actorIds.
+            severity:
+              type: string
+              title: Severity attribute
+              description: info, warning or error; defaults to severity.
+          additionalProperties: false
+        actors:
+          type: array
+          title: Actors
+          description: Objects bound by the page, used instead of querying the actor source.
+          items:
+            type: object
+        features:
+          type: array
+          title: Features
+          description: Objects bound by the page, used instead of querying the feature source.
+          items:
+            type: object
+        series:
+          type: array
+          title: Series samples
+          description: Objects bound by the page, used instead of querying the series source.
+          items:
+            type: object
+        events:
+          type: array
+          title: Events
+          description: Objects bound by the page, used instead of querying the event source.
+          items:
+            type: object
+        orientation:
+          type: string
+          enum:
+            - north-up
+            - fixed
+            - series
+          title: Orientation
+          description: "What points up: north, a fixed bearing, or where a series’ quantity comes from (wind-up). north-up when left empty."
+        orientationSeries:
+          type: string
+          title: Orientation series
+          description: Id of the series that orientation and the direction arrow use; the first series when left empty.
+        orientationAngle:
+          type: number
+          title: Orientation angle
+          description: The bearing that points up when the orientation is fixed.
+        trailSeconds:
+          type: number
+          title: Trail length
+          description: Seconds of path drawn behind each actor; 60 when left empty, 0 for none.
+        speeds:
+          type: array
+          title: Speeds
+          description: The playback speeds offered, as multiples of real time; 1, 5, 15, 30 and 60 when left empty.
+          items:
+            type: string
+        initialSpeed:
+          type: number
+          title: First speed
+          description: The playback speed at the start; 15 when left empty.
+        layers:
+          type: array
+          title: Layers
+          description: The layers to draw, from features, trails, actors, labels and direction, plus any an application added; all when left empty.
+          items:
+            type: string
+        eventLeadSeconds:
+          type: number
+          title: Event lead
+          description: Selecting an event seeks to this many seconds before it; 10 when left empty.
+        height:
+          type: string
+          title: Height
+          description: A CSS length such as 640px; 480px when left empty.
+        seekTo:
+          type: string
+          title: Seek to
+          description: A time to jump to, as epoch milliseconds or an ISO date-time; usually bound.
+        highlight:
+          type: array
+          title: Highlight
+          description: Ids of the actors to highlight; usually bound.
+          items:
+            type: string
+      additionalProperties: false
+    inputPorts:
+      - name: scope
+        type: STRING
+        required: false
+        description: The race, trip or shift to replay; replaces {scope} in the sources’ queries.
+      - name: actors
+        type: ENTITY_COLLECTION
+        required: false
+        description: The moving objects, one per object, each with its timed positions.
+      - name: features
+        type: ENTITY_COLLECTION
+        required: false
+        description: The static or time-bounded points, lines and areas drawn under the actors.
+      - name: series
+        type: ENTITY_COLLECTION
+        required: false
+        description: Samples of a direction over time, one object per sample.
+      - name: events
+        type: ENTITY_COLLECTION
+        required: false
+        description: The timed events shown on the timeline.
+      - name: seekTo
+        type: STRING
+        required: false
+        description: A time to jump to.
+      - name: highlight
+        type: ARRAY
+        required: false
+        description: Ids of the actors to highlight.
+    outputPorts:
+      - name: actorSelected
+        type: STRING
+        description: Id of the actor the visitor clicked.
+      - name: eventSelected
+        type: OBJECT
+        description: "The timeline event the visitor clicked: its id, time, kind, label, actors and severity."
+      - name: timeChanged
+        type: NUMBER
+        description: The replay time in epoch milliseconds, after a pause or a seek; never once per frame.

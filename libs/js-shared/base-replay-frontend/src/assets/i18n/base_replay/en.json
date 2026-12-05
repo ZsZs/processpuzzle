@@ -1,0 +1,21 @@
+{
+  "title": "Track replay",
+  "loading": "Loading the replay…",
+  "empty": "There is nothing to replay yet.",
+  "error": "The replay data could not be loaded.",
+  "coarse": "Some tracks have long gaps between positions; their movement is interpolated.",
+  "widgets": {
+    "track_replay": "Track replay"
+  },
+  "controls": {
+    "play": "Play",
+    "pause": "Pause",
+    "speed": "Speed",
+    "fit": "Fit all",
+    "follow": "Follow selected",
+    "unfollow": "Stop following",
+    "time": "Time",
+    "scrubber": "Position in the replay",
+    "events": "Events"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "title": "Spurwiedergabe",
+  "loading": "Die Wiedergabe wird geladen …",
+  "empty": "Es gibt noch nichts wiederzugeben.",
+  "error": "Die Wiedergabedaten konnten nicht geladen werden.",
+  "coarse": "Einige Spuren haben große Lücken zwischen den Positionen; ihre Bewegung wird interpoliert.",
+  "widgets": {
+    "track_replay": "Spurwiedergabe"
+  },
+  "controls": {
+    "play": "Abspielen",
+    "pause": "Pause",
+    "speed": "Geschwindigkeit",
+    "fit": "Alle zeigen",
+    "follow": "Auswahl folgen",
+    "unfollow": "Nicht mehr folgen",
+    "time": "Zeit",
+    "scrubber": "Position in der Wiedergabe",
+    "events": "Ereignisse"
+  }
+}

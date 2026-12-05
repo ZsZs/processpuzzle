@@ -66,7 +66,7 @@ describe('appRoutes — entity screen mount points', () => {
 
   it('exposes every primary feature as a titled navigation route', () => {
     expect(appRoutes.filter((route) => route.title).map((route) => route.path)).toEqual([
-      'home', 'util', 'test-util', 'widgets', 'auth-lib', 'base-entity', 'base-rule', 'base-document', 'base-state', 'base-event', 'base-chat', 'base-calendar', 'base-calculation', 'base-release', 'base-workflow', 'base-ai', 'base-starter', 'base-app', 'ci-cd',
+      'home', 'util', 'test-util', 'widgets', 'auth-lib', 'base-entity', 'base-rule', 'base-document', 'base-state', 'base-event', 'base-chat', 'base-replay', 'base-calendar', 'base-calculation', 'base-release', 'base-workflow', 'base-ai', 'base-starter', 'base-app', 'ci-cd',
     ]);
   });
 
@@ -99,5 +99,15 @@ describe('appRoutes — the Base Calendar page', () => {
   it('is titled and carries the icon and menu key of the navigation', () => {
     expect(page.title).toBe('ProcessPuzzle Testbed - Base Calendar');
     expect(page.data).toEqual({ icon: 'calendar_month', menuTitle: 'base-calendar' });
+  });
+});
+
+describe('appRoutes — the Base Replay page', () => {
+  const page = appRoutes.find((route) => route.path === 'base-replay') as Route;
+
+  it('loads the page lazily, so the replay renderer stays out of the initial bundle', async () => {
+    const component = await (page.loadComponent as () => Promise<unknown>)();
+    expect(component).toBeDefined();
+    expect(page.title).toBe('ProcessPuzzle Testbed - Base Replay');
   });
 });
