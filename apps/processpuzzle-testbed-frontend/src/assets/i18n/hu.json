@@ -11,6 +11,7 @@
     "base-state": "ProcessPuzzle Tesztpad - Alap Állapot",
     "base-event": "ProcessPuzzle Testbed - Base Event",
     "base-chat": "ProcessPuzzle Testbed - Base Chat",
+    "base-replay": "ProcessPuzzle Testbed - Base Replay",
     "base-calendar": "ProcessPuzzle Testbed - Base Calendar",
     "base-calculation": "ProcessPuzzle Testbed - Base Calculation",
     "base-release": "ProcessPuzzle Tesztpad - Base Release",
@@ -96,6 +97,13 @@
     "base-calendar_card_content_2": "Időponthoz kötött és egésznapos bejegyzések, közvetlenül a naptárban foglalva, mozgatva és átméretezve",
     "base-calendar_card_content_3": "A naptár szabja meg a szabályokat — idősávok, időtartam, mennyire előre —, a szerver pedig érvényesíti őket",
     "base-calendar_card_button": "A Base Calendar könyvtár megtekintése...",
+    "base-replay_card_title": "Base Replay",
+    "base-replay_card_subtitle": "Mozgó objektumok visszajátszása a rögzített útvonalaik mentén",
+    "base-replay_card_content": "Egy óra, az események idővonala és a pálya az objektumok alatt, egy képernyőn a track-replay widgetként elhelyezve.",
+    "base-replay_card_content_1": "Bármilyen mozgó objektum földrajzi vagy sík koordinátarendszerben: hajók, járművek, emberek alaprajzon",
+    "base-replay_card_content_2": "Az objektumok base-entity lekérdezésekből, kötött gyűjteményekből vagy az alkalmazás jelenetbetöltőjéből érkeznek",
+    "base-replay_card_content_3": "A rétegeket és az objektumalakokat az alkalmazás adja hozzá; a könyvtár nem ismer tartalmi területet",
+    "base-replay_card_button": "A Base Replay könyvtár megtekintése...",
     "base-calculation_card_title": "Base Calculation",
     "base-calculation_card_subtitle": "Deklaratív számítások entitásadatokon",
     "base-calculation_card_content": "Sorszintű származtatások, összesítések, rangsorok és döntési táblák, DMN-szemantikájú YAML-ként megadva és FEEL-lel kiértékelve — rendelés végösszege, sorozat rangsora.",
@@ -345,5 +353,16 @@
     "intro_paragraph_2": "A funkció két egymást kiegészítő könyvtárra oszlik, amelyek közös tárgyterületi szókincset használnak:",
     "intro_frontend_desc": "Angular szolgáltatások, store-ok és komponensek az alkalmazásdefiníció szerkesztéséhez és a mindent befogadó shell megjelenítéséhez.",
     "intro_backend_desc": "Spring Boot modul, amely tárolja az alkalmazásdefiníciókat és futásidőben kiszolgálja azokat a shellnek."
+  },
+  "base-replay": {
+    "overview_tab_label": "Áttekintés",
+    "samples_tab_label": "Minták",
+    "intro_heading": "ProcessPuzzle visszajátszás",
+    "intro_paragraph_1": "A visszajátszás a rögzített útvonalaik mentén mozgó objektumokat mutatja: egy óra a kiválasztott sebességgel játssza le őket, egy idővonal megjelöli, mi történt, a pálya, az elemek és egy irányjelzés pedig alattuk jelenik meg. Ugyanez a widget szolgál versenyhez, szállítási útvonalhoz vagy alaprajzon mozgó emberekhez, mert csak időzített pozíciójú objektumokat ismer.",
+    "intro_paragraph_2": "A könyvtár egyetlen csomag:",
+    "intro_frontend_desc": "A jelenetmodell és építője, a lejátszóóra, a canvas-renderelő, a vezérlők és a track-replay widget. Nincs háttérrendszere: base-entity objektumokat vagy az oldal által kötött objektumokat olvas.",
+    "frontend_heading": "Frontend — @processpuzzle/base-replay",
+    "samples_desc_1": "Az alábbi widget egy általános szintetikus flottát játszik vissza: nyolc objektum, amely négy ponton kanyarog körbe, egy kapu, egy terület, amely félúton jelenik meg, és események minden ponton.",
+    "samples_desc_2": "Nyomja meg a lejátszást, húzza végig a sávot, vagy kattintson az idővonal egyik jelölésére. Egy objektumra kattintva kiválasztja, húzással mozgatja a nézetet, görgetéssel nagyít, a gombok pedig az összes elemet mutatják, vagy követik a kiválasztott objektumot."
   }
 }

@@ -43,6 +43,7 @@ const PROJECTS = new Map([
   ['base-event-frontend', 'libs/js-shared/base-event-frontend'],
   ['base-chat-frontend', 'libs/js-shared/base-chat-frontend'],
   ['base-calendar-frontend', 'libs/js-shared/base-calendar-frontend'],
+  ['base-replay-frontend', 'libs/js-shared/base-replay-frontend'],
   ['base-release-frontend', 'libs/js-shared/base-release-frontend'],
   ['auth', 'libs/js-shared/auth'],
   ['base-app-frontend', 'libs/js-shared/base-app-frontend'],

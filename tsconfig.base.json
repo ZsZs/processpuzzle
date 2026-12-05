@@ -29,6 +29,7 @@
       "@processpuzzle/base-chat": ["./libs/js-shared/base-chat-frontend/src/public-api.ts"],
       "@processpuzzle/public-artifacts": ["./libs/js-shared/public-artifact-frontend/src/public-api.ts"],
       "@processpuzzle/base-calendar": ["./libs/js-shared/base-calendar-frontend/src/public-api.ts"],
+      "@processpuzzle/base-replay": ["./libs/js-shared/base-replay-frontend/src/public-api.ts"],
       "@processpuzzle/base-calculation": ["./libs/js-shared/base-calculation-frontend/src/public-api.ts"],
       "@processpuzzle/base-release": ["./libs/js-shared/base-release-frontend/src/public-api.ts"],
       "@processpuzzle/base-app": ["./libs/js-shared/base-app-frontend/src/public-api.ts"],

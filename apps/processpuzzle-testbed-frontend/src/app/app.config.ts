@@ -24,6 +24,7 @@ import {
   provideEntityChatTab,
 } from '@processpuzzle/base-chat';
 import { provideCalendarWidgets } from '@processpuzzle/base-calendar';
+import { provideReplayWidgets } from '@processpuzzle/base-replay';
 import { CLIPBOARD_OPTIONS, ClipboardButtonComponent, MERMAID_OPTIONS, provideMarkdown } from 'ngx-markdown';
 // eslint-disable-next-line @nx/enforce-module-boundaries
 import { BASE_WIDGET_ENTITY_FACADES, BASE_WIDGET_FACADE_PROVIDERS, BASE_WIDGET_TRANSLATION_SOURCE, provideAppPropertyStore, provideBaseWidgets } from '@processpuzzle/widgets';
@@ -189,6 +190,8 @@ export function createAppConfig(runtimeConfiguration: RuntimeConfiguration): App
       // initial bundle (+410 kB raw, about +90 kB transferred); the error budget in project.json went from 10 to
       // 11 MB for it. Lazy widget registration would take it out again: docs/widget-lazy-registration-plan.md.
       ...provideCalendarWidgets(),
+      // base-replay's `track-replay` widget. Lazy: its renderer is fetched when a page first places a replay.
+      ...provideReplayWidgets(),
       // And base-chat's Chat tab, offered to every entity type some chat definition is about — `Order` and
       // `Dynamic Entity` in this tenant — on the same contributor arrangement as the tabs above.
       ...provideEntityChatTab(),

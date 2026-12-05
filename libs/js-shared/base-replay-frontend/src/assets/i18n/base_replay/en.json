@@ -1,0 +1,30 @@
+{
+  "title": "Track replay",
+  "loading": "Loading the replay…",
+  "empty": "There is nothing to replay yet.",
+  "error": "The replay data could not be loaded.",
+  "coarse": "Some tracks have long gaps between positions; their movement is interpolated.",
+  "widgets": {
+    "track_replay": "Track replay"
+  },
+  "controls": {
+    "play": "Play",
+    "pause": "Pause",
+    "speed": "Speed",
+    "fit": "Fit all",
+    "follow": "Follow selected",
+    "unfollow": "Stop following",
+    "time": "Time",
+    "scrubber": "Position in the replay",
+    "events": "Events"
+  },
+  "compare": {
+    "heading": "Comparison of the selected object and the one compared with it",
+    "hint": "Shift-click a second object to compare it with the selected one.",
+    "distance": "Distance",
+    "bearing": "Bearing from the selected object",
+    "speed": "Speed",
+    "along": "Ahead along the reference",
+    "across": "Across the reference, to the right"
+  }
+}

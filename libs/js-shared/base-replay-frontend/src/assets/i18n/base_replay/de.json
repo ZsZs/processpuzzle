@@ -1,0 +1,30 @@
+{
+  "title": "Spurwiedergabe",
+  "loading": "Die Wiedergabe wird geladen …",
+  "empty": "Es gibt noch nichts wiederzugeben.",
+  "error": "Die Wiedergabedaten konnten nicht geladen werden.",
+  "coarse": "Einige Spuren haben große Lücken zwischen den Positionen; ihre Bewegung wird interpoliert.",
+  "widgets": {
+    "track_replay": "Spurwiedergabe"
+  },
+  "controls": {
+    "play": "Abspielen",
+    "pause": "Pause",
+    "speed": "Geschwindigkeit",
+    "fit": "Alle zeigen",
+    "follow": "Auswahl folgen",
+    "unfollow": "Nicht mehr folgen",
+    "time": "Zeit",
+    "scrubber": "Position in der Wiedergabe",
+    "events": "Ereignisse"
+  },
+  "compare": {
+    "heading": "Vergleich des ausgewählten Objekts mit dem zweiten",
+    "hint": "Umschalt-Klick auf ein zweites Objekt, um es mit dem ausgewählten zu vergleichen.",
+    "distance": "Abstand",
+    "bearing": "Peilung vom ausgewählten Objekt",
+    "speed": "Geschwindigkeit",
+    "along": "Voraus entlang der Bezugsrichtung",
+    "across": "Quer zur Bezugsrichtung, nach rechts"
+  }
+}

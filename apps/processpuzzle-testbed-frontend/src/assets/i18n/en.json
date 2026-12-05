@@ -11,6 +11,7 @@
     "base-state": "ProcessPuzzle Testbed - Base State",
     "base-event": "ProcessPuzzle Testbed - Base Event",
     "base-chat": "ProcessPuzzle Testbed - Base Chat",
+    "base-replay": "ProcessPuzzle Testbed - Base Replay",
     "base-calendar": "ProcessPuzzle Testbed - Base Calendar",
     "base-calculation": "ProcessPuzzle Testbed - Base Calculation",
     "base-release": "ProcessPuzzle Testbed - Base Release",
@@ -96,6 +97,13 @@
     "base-calendar_card_content_2": "Timed and all-day entries, booked, moved and resized right in the calendar",
     "base-calendar_card_content_3": "The calendar sets the rules — slots, durations, how far ahead — and the server enforces them",
     "base-calendar_card_button": "See Base Calendar Library...",
+    "base-replay_card_title": "Base Replay",
+    "base-replay_card_subtitle": "Replaying moving objects along their recorded paths",
+    "base-replay_card_content": "A clock, a timeline of events and the course under the objects, placed on a screen as the track-replay widget.",
+    "base-replay_card_content_1": "Any moving objects in a geo or a planar frame: boats, vehicles, people on a floor plan",
+    "base-replay_card_content_2": "Objects come from base-entity queries, from bound collections, or from a scene loader an application registers",
+    "base-replay_card_content_3": "Layers and actor shapes are added by the application; the library stays free of any domain",
+    "base-replay_card_button": "See Base Replay Library...",
     "base-calculation_card_title": "Base Calculation",
     "base-calculation_card_subtitle": "Declarative calculations over entity data",
     "base-calculation_card_content": "Row derivations, aggregates, rankings and decision tables, defined as YAML with DMN semantics and evaluated with FEEL — an order total, a series ranking.",
@@ -345,5 +353,16 @@
     "intro_paragraph_2": "The feature is split into two complementary libraries which share a common domain vocabulary:",
     "intro_frontend_desc": "Angular services, stores and components to edit the application definition and render the shell that hosts everything else.",
     "intro_backend_desc": "Spring Boot module that persists application definitions and serves them to the shell at run-time."
+  },
+  "base-replay": {
+    "overview_tab_label": "Overview",
+    "samples_tab_label": "Samples",
+    "intro_heading": "ProcessPuzzle Replay",
+    "intro_paragraph_1": "A replay shows objects moving along their recorded paths: a clock plays them back at a chosen speed, a timeline marks what happened, and the course, the features and a reference direction are drawn under them. The same widget serves a race, a delivery route or people on a floor plan, because it knows only objects with timed positions.",
+    "intro_paragraph_2": "The library is a single package:",
+    "intro_frontend_desc": "The scene model and its builder, the playback clock, the canvas renderer, the controls and the track-replay widget. It has no backend: it reads base-entity objects or the objects a page binds.",
+    "frontend_heading": "Frontend — @processpuzzle/base-replay",
+    "samples_desc_1": "The widget below replays a generic synthetic fleet: eight objects lapping four waypoints, a gate, an area that appears halfway through, and events for every waypoint.",
+    "samples_desc_2": "Press play, scrub along the bar, or click a marker on the timeline to jump to it. Click an object to select it, drag to pan, scroll to zoom, and use the buttons to fit everything or to follow the selected object."
   }
 }
