@@ -87,7 +87,7 @@ export class ReplayClock {
   }
 
   setSpeed(speed: number): void {
-    if (!(speed > 0)) return;
+    if (Number.isNaN(speed) || speed <= 0) return;
     this.anchor(this.now());
     this._speed.set(speed);
   }

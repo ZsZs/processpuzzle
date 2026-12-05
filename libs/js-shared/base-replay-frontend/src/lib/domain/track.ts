@@ -112,7 +112,7 @@ export function medianIntervalMs(t: Float64Array): number {
  * anyway; useful to thin a dense track before analysis or to align several tracks on one time grid.
  */
 export function resampleTrack(track: Track, hz: number): Track {
-  if (track.t.length < 2 || !(hz > 0)) return track;
+  if (track.t.length < 2 || Number.isNaN(hz) || hz <= 0) return track;
   const step = 1000 / hz;
   const start = track.t[0];
   const count = Math.floor((track.t[track.t.length - 1] - start) / step) + 1;

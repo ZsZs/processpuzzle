@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ENTITIES_LOADER, provideReplaySceneLoader, ReplayDataRequest, ReplayDataService } from './replay-data.service';
 import { ReplaySceneInput } from './scene.types';
 
-const ROOT = 'http://backend/organizations/acme';
+const ROOT = 'https://backend/organizations/acme';
 
 function row(id: string, payload: object) {
   return { id, version: 1, entityDefinitionCode: 'x', payload };
@@ -101,10 +101,11 @@ describe('ReplayDataService', () => {
   it('reuses the service of an entity', async () => {
     const first = firstValueFrom(service.load(undefined, request({ actorSource: { entity: 'boat-track' } })));
     onEntity('boat-track').flush({ content: [], number: 0, totalPages: 1 });
-    await first;
+    expect((await first).actors).toEqual([]);
     const second = firstValueFrom(service.load(undefined, request({ actorSource: { entity: 'boat-track' } })));
     onEntity('boat-track').flush({ content: [], number: 0, totalPages: 1 });
-    await second;
+    expect((await second).actors).toEqual([]);
+    http.verify();
   });
 
   describe('named loaders', () => {

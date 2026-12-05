@@ -41,7 +41,8 @@ describe('OverviewComponent', () => {
   it('renders the library README from the repository', () => {
     const { http } = render();
 
-    http.expectOne(`${README_ROOT}/libs/js-shared/base-replay-frontend/README.md`);
+    const request = http.expectOne(`${README_ROOT}/libs/js-shared/base-replay-frontend/README.md`);
+    expect(request.request.method).toBe('GET');
     http.verify();
   });
 });

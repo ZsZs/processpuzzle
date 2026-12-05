@@ -100,7 +100,7 @@ describe('medianIntervalMs and resampleTrack', () => {
 
   it('resamples at a fixed rate', () => {
     const r = resampleTrack(LINE, 0.5);
-    expect(r.t.length).toBe(31);
+    expect(r.t).toHaveLength(31);
     expect(r.t[1]).toBe(2000);
     expect(r.x[1]).toBeCloseTo(10);
     expect(resampleTrack(LINE, 0)).toBe(LINE);
