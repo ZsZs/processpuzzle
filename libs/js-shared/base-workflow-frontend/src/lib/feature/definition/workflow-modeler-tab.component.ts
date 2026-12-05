@@ -83,6 +83,11 @@ const ALL_LAYERS: ModelerLayers = { lanes: true, data: true, tools: true };
             [editable]="true"
             data-testid="workflow-modeler-diagram"
           />
+        } @else if (isLoading()) {
+          <p class="pp-workflow-modeler__loading" role="status" data-testid="workflow-modeler-loading">
+            <span class="pp-workflow-modeler__spinner" aria-hidden="true"></span>
+            {{ loadingKey | transloco }}
+          </p>
         } @else {
           <p class="pp-workflow-modeler__empty" data-testid="workflow-modeler-empty">{{ emptyKey | transloco }}</p>
         }
@@ -160,6 +165,36 @@ const ALL_LAYERS: ModelerLayers = { lanes: true, data: true, tools: true };
       margin: 24px 0;
       color: #666666;
     }
+    /* Sits where the canvas will be, so the screen does not jump when the diagram arrives. */
+    .pp-workflow-modeler__loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      height: 600px;
+      margin: 0;
+      border: 1px solid #cccccc;
+      border-radius: 4px;
+      color: #666666;
+    }
+    .pp-workflow-modeler__spinner {
+      width: 20px;
+      height: 20px;
+      border: 3px solid #cccccc;
+      border-top-color: var(--pp-button-primary-bg, rgb(24, 111, 206));
+      border-radius: 50%;
+      animation: pp-workflow-modeler-spin 0.9s linear infinite;
+    }
+    @keyframes pp-workflow-modeler-spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .pp-workflow-modeler__spinner {
+        animation-duration: 3s;
+      }
+    }
   `,
 })
 export class WorkflowModelerTabComponent {
@@ -176,6 +211,7 @@ export class WorkflowModelerTabComponent {
   protected readonly drawnKinds = DRAWN_KINDS;
   protected readonly modelerScope = `${WORKFLOW_I18N_SCOPE}.modeler`;
   protected readonly emptyKey = `${WORKFLOW_I18N_SCOPE}.modeler.empty`;
+  protected readonly loadingKey = `${WORKFLOW_I18N_SCOPE}.modeler.loading`;
   protected readonly saveKey = `${WORKFLOW_I18N_SCOPE}.modeler.save`;
   protected readonly noSelectionKey = `${WORKFLOW_I18N_SCOPE}.modeler.properties.none`;
   protected readonly swimlanes = inject(SwimlaneLayoutService);
@@ -241,6 +277,21 @@ export class WorkflowModelerTabComponent {
    * later when the names landed.
    */
   protected readonly hasGraph = computed(() => this.graph().nodes.length > 0 && this.taskStore.entities().length > 0);
+
+  /**
+   * Whether anything the diagram is built from is still on its way: any of the six stores, or the arrangement
+   * lookup. Until all of them have answered, an empty canvas says nothing true, so the tab says it is loading.
+   */
+  protected readonly isLoading = computed(
+    () =>
+      !this.layoutSettled() ||
+      this.workflowStore.isLoading() ||
+      this.taskStore.isLoading() ||
+      this.roleStore.isLoading() ||
+      this.artifactStore.isLoading() ||
+      this.toolStore.isLoading() ||
+      this.diagramStore.isLoading(),
+  );
 
   /** Nothing to save until there is a diagram on screen, and not while a save or a load is in flight. */
   protected readonly canSave = computed(() => this.hasGraph() && this.layoutSettled() && !this.diagramStore.isLoading());

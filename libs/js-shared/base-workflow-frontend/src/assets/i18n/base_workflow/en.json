@@ -20,6 +20,7 @@
     },
     "modeler": {
       "empty": "This workflow has no tasks yet.",
+      "loading": "Loading the workflow diagram…",
       "lanes": "Lanes",
       "data": "Work products",
       "tools": "Tools",

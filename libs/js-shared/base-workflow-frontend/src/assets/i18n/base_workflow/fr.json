@@ -20,6 +20,7 @@
     },
     "modeler": {
       "empty": "Ce flux de travail n'a encore aucune tâche.",
+      "loading": "Chargement du diagramme du workflow…",
       "lanes": "Couloirs",
       "data": "Produits de travail",
       "tools": "Outils",

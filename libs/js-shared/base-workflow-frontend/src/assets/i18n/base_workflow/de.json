@@ -20,6 +20,7 @@
     },
     "modeler": {
       "empty": "Dieser Workflow hat noch keine Aufgaben.",
+      "loading": "Workflow-Diagramm wird geladen …",
       "lanes": "Bahnen",
       "data": "Arbeitsergebnisse",
       "tools": "Werkzeuge",

@@ -20,6 +20,7 @@
     },
     "modeler": {
       "empty": "Este flujo de trabajo aún no tiene tareas.",
+      "loading": "Cargando el diagrama del flujo de trabajo…",
       "lanes": "Carriles",
       "data": "Productos de trabajo",
       "tools": "Herramientas",

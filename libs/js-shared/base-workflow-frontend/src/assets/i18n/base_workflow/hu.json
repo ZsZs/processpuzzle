@@ -20,6 +20,7 @@
     },
     "modeler": {
       "empty": "Ennek a munkafolyamatnak még nincsenek tevékenységei.",
+      "loading": "A munkafolyamat diagramjának betöltése…",
       "lanes": "Sávok",
       "data": "Munkatermékek",
       "tools": "Eszközök",

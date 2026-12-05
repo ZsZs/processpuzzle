@@ -33,6 +33,7 @@ describe('WorkflowModelerTabComponent', () => {
             en: {
               'base_workflow.workflow.tabs.modeler': 'Workflow Modeler',
               'base_workflow.workflow.modeler.empty': 'This workflow has no tasks yet.',
+              'base_workflow.workflow.modeler.loading': 'Loading the workflow diagram…',
               'base_workflow.workflow.modeler.lanes': 'Lanes',
               'base_workflow.workflow.modeler.data': 'Work products',
               'base_workflow.workflow.modeler.tools': 'Tools',
@@ -196,6 +197,33 @@ describe('WorkflowModelerTabComponent', () => {
       await fixture.whenStable();
 
       expect(query('workflow-modeler-diagram')).toBeNull();
+    });
+  });
+
+  describe('the loading state', () => {
+    it('says the diagram is loading while its requests are out', async () => {
+      await render();
+
+      expect(query('workflow-modeler-loading')?.textContent).toContain('Loading the workflow diagram');
+      expect(query('workflow-modeler-empty')).toBeNull();
+      expect(query('workflow-modeler-diagram')).toBeNull();
+    });
+
+    it('stops saying so once the diagram is drawn', async () => {
+      await loaded();
+
+      expect(query('workflow-modeler-loading')).toBeNull();
+      expect(query('workflow-modeler-diagram')).not.toBeNull();
+    });
+
+    it('does not say so once a workflow with no tasks has loaded', async () => {
+      await render('empty-workflow');
+      flushEverything({ workflows: [{ id: 'empty-workflow', name: 'Empty', tasks: [] }] });
+      flushLayout('empty-workflow');
+      await fixture.whenStable();
+
+      expect(query('workflow-modeler-loading')).toBeNull();
+      expect(query('workflow-modeler-empty')).not.toBeNull();
     });
   });
 
