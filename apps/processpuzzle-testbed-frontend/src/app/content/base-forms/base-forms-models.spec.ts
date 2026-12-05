@@ -37,6 +37,7 @@ describe('base-form sample models and descriptors', () => {
     const entity = mapper.fromDto({
       id: 'test-1',
       name: 'Example',
+      documentId: 'document-1',
       enumValue: TestEnum.VALUE_THREE,
       components: ['component-1', { id: 'component-2' }, {}],
       embeddedComponents: [{ id: 'embedded-1', name: 'Address', embeddedDetails: [{ id: 'detail-1', name: 'Street', note: 'Main' }] }],
@@ -47,6 +48,7 @@ describe('base-form sample models and descriptors', () => {
     expect(entity).toMatchObject({
       id: 'test-1',
       name: 'Example',
+      documentId: 'document-1',
       enumValue: 'VALUE_THREE',
       components: ['component-1', 'component-2'],
       additionalProperties: { source: 'sample' },
@@ -54,7 +56,7 @@ describe('base-form sample models and descriptors', () => {
     expect(entity.embeddedComponents?.[0]).toBeInstanceOf(EmbeddedComponent);
     expect(entity.embeddedComponents?.[0].embeddedDetails[0]).toBeInstanceOf(EmbeddedDetail);
     expect(entity.relatedEntities?.[0]).toBeInstanceOf(RelatedEntity);
-    expect(mapper.toDto(entity)).toMatchObject({ enumValue: TestEnum.VALUE_THREE });
+    expect(mapper.toDto(entity)).toMatchObject({ documentId: 'document-1', enumValue: TestEnum.VALUE_THREE });
   });
 
   it('uses stable supplied values and useful defaults for all sample entities', () => {
@@ -83,6 +85,7 @@ describe('base-form sample models and descriptors', () => {
 
     expect(testEntity.entityName).toBe('Test Entity');
     expect(testEntityAttrs.find((attr) => attr.attrName === 'lookup')).toMatchObject({ linkedEntityType: 'Trunk Data' });
+    expect(testEntityAttrs.find((attr) => attr.attrName === 'documentId')).toMatchObject({ formControlType: FormControlType.FOREIGN_KEY, linkedEntityType: 'Document', linkedEntityIcon: 'article' });
     expect(testEntityAttrs.find((attr) => attr.attrName === 'components')).toMatchObject({ formControlType: FormControlType.COMPONENTS, linkedEntityType: 'Test Entity Component', hideInTable: true });
     expect(testEntity.embeddedAttrFor('Embedded Component')).toMatchObject({ attrName: 'embeddedComponents' });
     expect(testEntityAttrs.find((attr) => attr.attrName === 'relatedEntities')).toMatchObject({ formControlType: FormControlType.RELATED_ENTITIES, linkedEntityType: 'Related Entity' });

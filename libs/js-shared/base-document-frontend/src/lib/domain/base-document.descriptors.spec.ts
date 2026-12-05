@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AbstractAttrDescriptor, BaseEntityAttrDescriptor, FlexboxDescriptor, FormControlType } from '@processpuzzle/base-entity';
 import { DOCUMENT_I18N_SCOPE } from '../base-document.i18n';
 import { DOCUMENT_SLUG_PATTERN, DOCUMENT_SOURCE_LOCALES } from './base-document';
-import { createDocumentDescriptor, DOCUMENT_ENTITY_NAME } from './base-document.descriptors';
+import { createDocumentDescriptor, createDocumentReferenceAttrDescriptor, DOCUMENT_ENTITY_NAME } from './base-document.descriptors';
 import { DOCUMENT_INPUT_PORT_ENTITY_NAME, DOCUMENT_OUTPUT_PORT_ENTITY_NAME } from './document-entity-names';
 import { DOCUMENT_PORT_ID_FIELD } from './document-port.descriptors';
 
@@ -94,5 +94,16 @@ describe('createDocumentDescriptor', () => {
     expect(['subject', 'author', 'readerRoles', 'editorRoles', 'publisherRoles', 'inputPorts', 'outputPorts'].every((attrName) => byName(attrName)?.hideInTable === true)).toBe(true);
     expect(byName('slug')?.hideInTable).toBe(false);
     expect(byName('title')?.hideInTable).toBe(false);
+  });
+});
+
+describe('createDocumentReferenceAttrDescriptor', () => {
+  it('creates a foreign key restricted to base documents and marked with the document icon.', () => {
+    const descriptor = createDocumentReferenceAttrDescriptor('documentId');
+
+    expect(descriptor.formControlType).toBe(FormControlType.FOREIGN_KEY);
+    expect(descriptor.linkedEntityType).toBe(DOCUMENT_ENTITY_NAME);
+    expect(descriptor.linkedEntityIcon).toBe('article');
+    expect(descriptor.label).toBe('Document');
   });
 });

@@ -6,7 +6,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { COUNTRY_CODES } from './countries';
 import { CountryCatalog, codesOf } from './country-catalog';
 
-const COUNTRIES_URL = 'http://localhost:8080/organizations/acme/entities/country?size=300';
+const COUNTRIES_URL = 'http://localhost:8080/organizations/acme/entities/country';
+
+const countryPageRequest = (page: number) => (request: { url: string; params: { get(name: string): string | null } }) =>
+  request.url === COUNTRIES_URL && request.params.get('page') === String(page) && request.params.get('size') === '200';
 
 describe('CountryCatalog', () => {
   let catalog: CountryCatalog;
@@ -31,15 +34,33 @@ describe('CountryCatalog', () => {
   it('offers the countries the platform records hold once they are read', () => {
     catalog.load();
 
-    controller.expectOne(COUNTRIES_URL).flush({ content: [{ code: 'HU' }, { code: 'AT' }] });
+    controller.expectOne(countryPageRequest(0)).flush({ content: [{ code: 'HU' }, { code: 'AT' }], totalPages: 1 });
 
     expect(catalog.codes()).toEqual(['HU', 'AT']);
+  });
+
+  it('reads every page without exceeding the entity API page-size limit', () => {
+    catalog.load();
+
+    controller.expectOne(countryPageRequest(0)).flush({ content: [{ code: 'HU' }], totalPages: 2 });
+    controller.expectOne(countryPageRequest(1)).flush({ content: [{ code: 'AT' }], totalPages: 2 });
+
+    expect(catalog.codes()).toEqual(['HU', 'AT']);
+  });
+
+  it('keeps the built-in list if a later page cannot be read', () => {
+    catalog.load();
+
+    controller.expectOne(countryPageRequest(0)).flush({ content: [{ code: 'HU' }], totalPages: 2 });
+    controller.expectOne(countryPageRequest(1)).flush('server error', { status: 500, statusText: 'Internal Server Error' });
+
+    expect(catalog.codes()).toEqual(COUNTRY_CODES);
   });
 
   it('keeps the built-in list when the records cannot be read', () => {
     catalog.load();
 
-    controller.expectOne(COUNTRIES_URL).flush('not found', { status: 404, statusText: 'Not Found' });
+    controller.expectOne(countryPageRequest(0)).flush('not found', { status: 404, statusText: 'Not Found' });
 
     expect(catalog.codes()).toEqual(COUNTRY_CODES);
   });
@@ -47,7 +68,7 @@ describe('CountryCatalog', () => {
   it('keeps the built-in list when the records hold no country', () => {
     catalog.load();
 
-    controller.expectOne(COUNTRIES_URL).flush({ content: [] });
+    controller.expectOne(countryPageRequest(0)).flush({ content: [], totalPages: 1 });
 
     expect(catalog.codes()).toEqual(COUNTRY_CODES);
   });
@@ -56,7 +77,7 @@ describe('CountryCatalog', () => {
     catalog.load();
     catalog.load();
 
-    const requests = controller.match(COUNTRIES_URL);
+    const requests = controller.match((request) => request.url === COUNTRIES_URL && request.params.get('size') === '200');
     expect(requests).toHaveLength(1);
     requests[0].flush({ content: [{ code: 'HU' }] });
   });

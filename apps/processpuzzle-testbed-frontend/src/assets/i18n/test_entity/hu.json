@@ -6,6 +6,7 @@
   "number": "Szám",
   "date": "Dátum",
   "lookup": "Keresés",
+  "documentId": "Dokumentum",
   "enumValue": "Felsorolás",
   "artifact": "Artefaktum",
   "attachments": "Mellékletek",
