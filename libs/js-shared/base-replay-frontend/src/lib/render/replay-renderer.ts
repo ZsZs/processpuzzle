@@ -1,5 +1,5 @@
 import { ReplayClock } from '../domain/replay-clock';
-import { Bounds, Point2, ReplayScene } from '../domain/scene.types';
+import { Point2, ReplayScene } from '../domain/scene.types';
 import { ActorSample, emptySample, TrackCursor, sampleTrack } from '../domain/track';
 import { easeView, fitBounds, OrientationMode, panBy, upBearingFor, ViewState, Viewport, worldToScreen, zoomAt } from '../domain/view';
 import { BUILTIN_GLYPHS, builtinLayers } from './builtin-layers';
@@ -129,11 +129,14 @@ export class ReplayRenderer {
     return this.mode;
   }
 
-  /** Shows the whole scene, or just the actors present now, under the current rotation. */
+  /**
+   * Shows the whole scene (the course and every track, not only the actors on it at this moment) under the current
+   * rotation. A view fitted to the first moment would leave the fleet off the screen as it spreads out.
+   */
   fit(animate = true): void {
     this.mode = 'fit';
     this.followId = undefined;
-    this.fitTarget = fitBounds(this.presentBounds(this.options.clock.now()), this.viewport, this.view.upBearing);
+    this.fitTarget = fitBounds(this.options.scene.bounds, this.viewport, this.view.upBearing);
     if (!animate) this.view = this.fitTarget;
     this.invalidate();
   }
@@ -308,19 +311,4 @@ export class ReplayRenderer {
     return false;
   }
 
-  private presentBounds(time: number): Bounds {
-    const probe = emptySample();
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const actor of this.options.scene.actors) {
-      if (!sampleTrack(actor.track, time, probe, Number.POSITIVE_INFINITY).present) continue;
-      minX = Math.min(minX, probe.x);
-      minY = Math.min(minY, probe.y);
-      maxX = Math.max(maxX, probe.x);
-      maxY = Math.max(maxY, probe.y);
-    }
-    return Number.isFinite(minX) ? { minX, minY, maxX, maxY } : this.options.scene.bounds;
-  }
 }

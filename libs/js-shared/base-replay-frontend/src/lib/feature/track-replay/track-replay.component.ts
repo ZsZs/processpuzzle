@@ -411,8 +411,9 @@ export class TrackReplayComponent {
       if (!wasClick) return;
       const point = local(event);
       const hit = renderer.hitTest(point.x, point.y);
-      if (event.shiftKey && hit && this.selectedId() && hit !== this.selectedId()) {
-        this.compareId.set(hit);
+      // Shift-click only ever chooses the object to compare with: on empty canvas it leaves the selection alone.
+      if (event.shiftKey) {
+        if (hit && this.selectedId() && hit !== this.selectedId()) this.compareId.set(hit);
         return;
       }
       this.selectedId.set(hit);
