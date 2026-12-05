@@ -52,6 +52,12 @@ function isPaged(response: unknown): response is PagedResponse {
   return !!response && typeof response === 'object' && Array.isArray((response as PagedResponse).content);
 }
 
+/** The objects of one answer: a page's content, a bare array, or a single object. */
+function rowsOf(response: unknown): unknown[] {
+  if (isPaged(response)) return response.content;
+  return Array.isArray(response) ? response : [response];
+}
+
 /** The page after `response`, when the server says there is one; EMPTY ends the chain. */
 function nextPage(response: unknown, page: (n: number) => Observable<unknown>): Observable<unknown> {
   if (!isPaged(response)) return EMPTY;
@@ -114,7 +120,7 @@ export class ReplayDataService {
     const page = (n: number) => service.findByQuery({ query, page: n, pageSize: PAGE_SIZE });
     return page(0).pipe(
       expand((response) => nextPage(response, page)),
-      map((response) => (isPaged(response) ? response.content : Array.isArray(response) ? response : [response])),
+      map(rowsOf),
       reduce((all, rows) => all.concat(rows), [] as unknown[]),
       catchError((error: unknown) => (error instanceof Error && error.message === NO_CONTENT ? of([]) : throwError(() => error))),
     );
