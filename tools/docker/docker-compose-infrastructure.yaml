@@ -321,7 +321,8 @@ services:
       PLATFORM_ADMIN_E2E_USERNAME: ${PLATFORM_ADMIN_E2E_USERNAME:-}
       PLATFORM_ADMIN_E2E_PASSWORD: ${PLATFORM_ADMIN_E2E_PASSWORD:-}
       # The account processpuzzle-biz's Publish-Business-Starters gate dry-run imports with, in an
-      # Organization of its own. Both or neither; unset locally and in CI, where no gate runs.
+      # Organization of its own, holding the realm role `definition-designer` that the dry-run import
+      # needs on top of membership. Both or neither; unset locally and in CI, where no gate runs.
       STARTER_GATE_USERNAME: ${STARTER_GATE_USERNAME:-}
       STARTER_GATE_PASSWORD: ${STARTER_GATE_PASSWORD:-}
       STARTER_GATE_ORG_KEY: ${STARTER_GATE_ORG_KEY:-starter-gate}
