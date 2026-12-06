@@ -5,13 +5,12 @@ import com.processpuzzle.rule.domain.PlatformRules;
 import org.springframework.stereotype.Component;
 
 /**
- * Keeps the platform's rules ({@link PlatformRules}) to ProcessPuzzle staff.
+ * Keeps <em>writing</em> the platform's rules ({@link PlatformRules}) to ProcessPuzzle staff.
  *
- * <p>Every rule endpoint takes its organization from the URL, so {@code /organizations/_global/rules} is an address
- * anyone can type. A tenant's own rules sit behind whatever each deployment decides about tenant access; the
- * platform's never do, and an unauthenticated caller is no exception — {@code requirePlatformAdmin} refuses it where
- * the tenant checks let it through. Hiding is otherwise structural: a tenant's list, export and release query by its
- * own key and so never meet a platform row.
+ * <p>Reading is open: the designers' forms apply the platform's rules to every tenant's definitions, so each form loads
+ * them as it loads its own organization's. What a tenant cannot do is create, change, import or delete one. Every rule
+ * endpoint takes its organization from the URL, so {@code /organizations/_global/rules} is an address anyone can
+ * type; an unauthenticated caller is refused here too, where the tenant checks would let it through.
  */
 @Component
 public class PlatformRuleAccess {
@@ -22,7 +21,7 @@ public class PlatformRuleAccess {
         this.guard = guard;
     }
 
-    /** Rejects the call with 403 when {@code orgKey} is the platform's and the caller is not staff. */
+    /** Rejects a write with 403 when {@code orgKey} is the platform's and the caller is not staff. */
     public void require(String orgKey) {
         if (PlatformRules.isPlatform(orgKey)) {
             guard.requirePlatformAdmin();

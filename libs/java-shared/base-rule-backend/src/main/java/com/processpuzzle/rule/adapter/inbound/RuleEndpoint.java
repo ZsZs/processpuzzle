@@ -81,7 +81,6 @@ public class RuleEndpoint implements BaseRuleApi {
 
     @Override
     public ResponseEntity<RuleDefinition> getRule(String orgKey, String id, String revision) {
-        platformAccess.require(orgKey);
         Channel channel = Channel.ofRevision(revision);
         RuleDefinition rule = mapper.toModel(findRule.execute(orgKey, id, channel));
         if (channel == Channel.DRAFT) {
@@ -93,7 +92,6 @@ public class RuleEndpoint implements BaseRuleApi {
     @Override
     public ResponseEntity<PageOfRuleDefinition> listRules(String orgKey, String context, String where,
                                                           String order, Integer page, Integer size, String revision) {
-        platformAccess.require(orgKey);
         Channel channel = Channel.ofRevision(revision);
         PageOfRuleDefinition rules = mapper.toModel(findAllRules.execute(orgKey, channel, context, where, order, page, size));
         if (channel == Channel.DRAFT && rules.getContent() != null) {
@@ -123,14 +121,12 @@ public class RuleEndpoint implements BaseRuleApi {
 
     @Override
     public ResponseEntity<EvaluationResult> evaluateObject(String orgKey, EvaluationRequest request) {
-        platformAccess.require(orgKey);
         EvaluationOutcome outcome = evaluateObject.execute(orgKey, request.getContext(), request.getEntity());
         return ResponseEntity.ok(mapper.toModel(outcome));
     }
 
     @Override
     public ResponseEntity<Resource> exportRules(String orgKey, String context) {
-        platformAccess.require(orgKey);
         try {
             byte[] yaml = exportRules.execute(orgKey, context);
             return ResponseEntity.ok()

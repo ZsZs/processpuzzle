@@ -11,7 +11,7 @@ import { toRsql } from './rsql';
 
 export class BaseEntityRestService<Entity extends BaseEntity> implements BaseEntityService<Entity> {
   private readonly runtimeConfiguration = inject(RUNTIME_CONFIGURATION);
-  private readonly baseUrl: string;
+  protected baseUrl: string;
   protected httpClient = inject(HttpClient);
   protected headers = new HttpHeaders({
     'Content-Type': 'application/json; charset=utf-8',

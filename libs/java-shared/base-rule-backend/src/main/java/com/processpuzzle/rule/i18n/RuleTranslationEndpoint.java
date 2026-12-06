@@ -1,6 +1,5 @@
 package com.processpuzzle.rule.i18n;
 
-import com.processpuzzle.rule.adapter.inbound.PlatformRuleAccess;
 import com.processpuzzle.rule.api.BaseRuleTranslationsApi;
 import com.processpuzzle.core.i18n.AbstractTranslationBundle;
 import com.processpuzzle.core.i18n.TranslationBundleResponseProvider;
@@ -32,10 +31,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class RuleTranslationEndpoint implements BaseRuleTranslationsApi {
 
     private final TranslationBundleResponseProvider<RuleTranslationBundle> responseProvider;
-    private final PlatformRuleAccess platformAccess;
 
-    public RuleTranslationEndpoint(RuleTranslationRepository repository, PlatformRuleAccess platformAccess) {
-        this.platformAccess = platformAccess;
+    public RuleTranslationEndpoint(RuleTranslationRepository repository) {
         responseProvider = new TranslationBundleResponseProvider<>(repository::findById);
     }
 
@@ -52,7 +49,6 @@ public class RuleTranslationEndpoint implements BaseRuleTranslationsApi {
     }
 
     private ResponseEntity<Map<String, Object>> bundle(String orgKey, String scope, String locale) {
-        platformAccess.require(orgKey);
         return responseProvider.bundle(orgKey, scope, locale);
     }
 }

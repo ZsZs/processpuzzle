@@ -222,7 +222,7 @@ class RuleEndpointTest {
     }
 
     @Test
-    void everyOperationOnThePlatformsRulesAsksTheAccessCheckBeforeTouchingThem() {
+    void everyWriteToThePlatformsRulesAsksTheAccessCheckBeforeTouchingThem() {
         doThrow(new OrganizationAccessDeniedException("platform")).when(platformAccess).require("_global");
         RuleDefinitionInput input = new RuleDefinitionInput("max-quantity", "Max quantity", "Order",
                 "entity.quantity <= 5", com.processpuzzle.rule.model.Severity.ERROR);
@@ -230,15 +230,25 @@ class RuleEndpointTest {
         assertThatThrownBy(() -> endpoint.createRule("_global", input)).isInstanceOf(OrganizationAccessDeniedException.class);
         assertThatThrownBy(() -> endpoint.updateRule("_global", "a", input)).isInstanceOf(OrganizationAccessDeniedException.class);
         assertThatThrownBy(() -> endpoint.deleteRule("_global", "a")).isInstanceOf(OrganizationAccessDeniedException.class);
-        assertThatThrownBy(() -> endpoint.getRule("_global", "a", null)).isInstanceOf(OrganizationAccessDeniedException.class);
-        assertThatThrownBy(() -> endpoint.listRules("_global", null, null, null, null, null, null))
-                .isInstanceOf(OrganizationAccessDeniedException.class);
         assertThatThrownBy(() -> endpoint.importRules("_global", uploadedFile())).isInstanceOf(OrganizationAccessDeniedException.class);
-        assertThatThrownBy(() -> endpoint.exportRules("_global", null)).isInstanceOf(OrganizationAccessDeniedException.class);
-        assertThatThrownBy(() -> endpoint.evaluateObject("_global", new EvaluationRequest("Order", Map.of())))
-                .isInstanceOf(OrganizationAccessDeniedException.class);
 
-        verifyNoInteractions(createRule, updateRule, deleteRule, findRule, findAllRules, importRules, exportRules, evaluateObject);
+        verifyNoInteractions(createRule, updateRule, deleteRule, importRules);
+    }
+
+    /** Every designer form reads the platform's rules to apply them; only writing is for staff. */
+    @Test
+    void readingThePlatformsRulesNeedsNoAccessCheck() {
+        when(findRule.execute("_global", "a", Channel.DRAFT)).thenReturn(rule("a"));
+        when(findAllRules.execute("_global", Channel.DRAFT, "Workflow", null, null, null, null))
+                .thenReturn(new PageImpl<>(List.of(rule("a")), PageRequest.of(0, 20), 1));
+        when(evaluateObject.execute("_global", "Workflow", Map.of()))
+                .thenReturn(new EvaluationOutcome(true, List.of()));
+
+        endpoint.getRule("_global", "a", null);
+        endpoint.listRules("_global", "Workflow", null, null, null, null, null);
+        endpoint.evaluateObject("_global", new EvaluationRequest("Workflow", Map.of()));
+
+        verifyNoInteractions(platformAccess);
     }
 
     private static MockMultipartFile uploadedFile() {

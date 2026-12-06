@@ -15,7 +15,7 @@ and that no tenant can see.
 | D2 | **Reuse the existing machinery.** The form's validation shows the rule violations, and the backend runs the same rules on create, update and publish | `base-app` already does this: `AppRuleValidator` → `RuleEvaluator` port → `EvaluateObject`, nine seeded rules in `processpuzzle-rules.yaml`. |
 | D3 | **No new "phase" field.** On save a rule's violation is capped at WARNING; on publish it keeps its real severity | A draft may be incomplete. Only publishing must be blocked. |
 | D4 | **Platform rules live in the reserved org `_global`**, evaluated in addition to the tenant's own rules for the same context | The `_global` convention already exists for entity definitions ([business starters design](business-starters/business-starters-design.md)). |
-| D5 | **Only platform-admin can create, edit, disable or delete a `_global` rule, and no other user can see one** | Tenants must not read, copy, override or switch off platform policy. |
+| D5 | **Only platform-admin can create, edit, disable or delete a `_global` rule; everyone may read them** | The rules apply to every tenant's designers, so each designer form loads them like its own organization's. Tenants cannot override or switch them off. (Corrected 2026-12-06: an earlier reading had them hidden from tenants.) |
 | D6 | **Seeded from YAML, re-imported on start.** base-rule's importer already upserts | A shipped rule fix reaches every environment on deploy. |
 | D7 | **Structural checks stay in code.** Referential integrity, uniqueness and graph checks are not rules | A rule can be disabled; an invariant must not be. |
 
@@ -76,31 +76,28 @@ warns on a draft. Workflow and state have no rule pass yet; they take the same s
 release, WARNING needs confirmation, INFO is dropped). The testbed's `DefinitionRulePortsConfiguration` answers the port
 from `EvaluateObject`. Four seed rules, all WARNING, in `sample-rules/_global-rules.yaml`.
 
-**Not built — the designers' own forms.** The frontend evaluates rules client-side from the rules it can *list*, which
-excludes `_global`; so while editing, a platform rule is not shown, and there is no save-time warning for workflow or
-state (their REST responses have no warnings channel). Closing that means the forms asking the backend's `evaluate`
-endpoint, with ERROR shown as a warning. Open for the next step.
+**Editing-time warnings (frontend):** `BaseRuleEngineAdapter.loadRulesFor` also loads the `_global` rules for the form's
+context, through `PlatformRuleService` (the same resource under `<host>/organizations/_global`), and evaluates them in
+the browser like any other rule. They warn rather than block while editing — ERROR is shown as WARNING — and the
+platform rule wins an id clash. A failure to read them leaves the form with its own rules. This covers every designer
+form at once, since they are all generated from descriptors.
 - Extend the port pattern to the other designer features, one at a time, starting with the checks that today only throw
   a message (`ValidationException`, `AppValidationProblem`).
 - For each: inventory the checks, classify as *rule* or *code* (D1, D7), seed the rules, delete the code they replace,
   and keep a test that the seeded rule rejects what the code did.
 
-## 4. Hiding `_global` – checklist
+## 4. Protecting `_global` – checklist
 
-Every place that reads or writes rules must be checked; one missed path leaks policy.
+Reading is open; every way of *writing* must be closed to tenants.
 
 | Place | Required behaviour |
 | --- | --- |
-| `listRules` / `getRule` | Tenant callers never get a `_global` row, even by id |
-| `createRule` / `updateRule` / `deleteRule` | A tenant cannot target `_global`, nor shadow a `_global` id |
-| `importRules` / `exportRules` | Neither reads nor writes `_global` for a tenant |
-| `RuleReleaseParticipant`, `RuleChannelBackfill` | Release and backfill of a tenant skip `_global` |
-| `TenantDataCleaner` | Deleting a tenant must not delete `_global` |
-| `RuleExpressionAssist`, rule translations endpoint | Do not echo `_global` expressions or messages |
-| `evaluateObject` endpoint | Returns violations (id, message), never the expression |
-| Role check | One place decides "is platform-admin"; both the `_global` write path and the filters use it |
+| `createRule` / `updateRule` / `deleteRule` / `importRules` | Only platform-admin may target `_global`; refused for anyone else, unauthenticated included (`PlatformRuleAccess`) |
+| `getRule` / `listRules` / `evaluateObject` / `exportRules` / translations | Open: the designer forms read the platform's rules to apply them |
+| Create or import of a tenant rule | Refused when a platform rule has the id; evaluation also ignores a tenant rule of a platform id |
+| `TenantDataCleaner`, release, backfill | Unaffected: they work by the tenant's own key, and no organization can be named `_global` |
 
-Violation messages do reach end users, so platform rule messages are written for them.
+Rule expressions and messages of `_global` are therefore visible to tenant users, in the browser. Write them accordingly.
 
 ## 5. Open points
 
