@@ -115,9 +115,18 @@ Rule expressions and messages of `_global` are therefore visible to tenant users
 1. **Where the admin screen lives.** [platform-admin](platform-admin-extraction.md) moved to the private repository. The
    plan therefore puts everything reusable in core (`base-rule`) and leaves only binding in `processpuzzle-biz`. If you want
    a screen inside this repository instead, Phase 3 changes.
-2. **Which stack.** Each stack has its own database, so `_global` rules written on the admin stack do not reach the stack
-   tenants use. The screen has to be pointed at the tenant stack's backend (a platform-realm token must be accepted there),
-   or the rules deployed as seed. The role is `platform-admin` (`SecurityProperties.platformAdminAuthority`).
+2. **Which stack — decided 2026-12-06: seed from the repository.** Each stack has its own database. The platform's rules
+   reach every stack the way the reference data does (`ReferenceDataLoader` for `platform-common`): the repository is the
+   source, and every stack loads it on start. Nothing calls across stacks, and no tenant backend accepts the admin realm.
+   - **Source:** `libs/java-shared/base-rule-backend/src/main/resources/platform-rules/platform-rules.yaml`.
+   - **Loading:** `PlatformRuleLoader` imports the file into `_global` on every start of every stack, upserts, and
+     releases only the rules it wrote. Not gated on a property, unlike `SampleRuleLoader`.
+   - **Editing:** platform-admin edits `_global` rules in the admin stack's rule screen and runs the release there. Edits
+     last until that stack restarts, so to keep one, **export and commit**: `GET /organizations/_global/rules/export?context=<context>`
+     per context the rules use, copy each `rules:` entry into the file, and open a PR. The next deploy reaches every stack.
+   - **Not yet verified:** the admin stack's own export (it runs in the private repository), and a stack's first start with
+     the file present (the shipped file is tested to import cleanly, not run against a live database).
+   - The role is `platform-admin` (`SecurityProperties.platformAdminAuthority`).
 3. **Violation location.** `RuleViolation` carries no field path, so problems appear at form level. Acceptable now (D1);
    needed if a canvas designer ever wants to mark a node.
 4. **Cost.** GraalJS runs on every save. With few rules this is negligible; revisit if a context grows to dozens.
