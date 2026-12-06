@@ -50,7 +50,8 @@ const LAUNCHER_FIELDS = ['image', 'titleKey', 'subtitleKey', 'contentKeys', 'lin
 const KEY_PREFIX = /^[a-z][a-z0-9]{1,15}$/;
 const BASE_PATH = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*$/;
 const NAV_ITEM_ID = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
-const NAV_ROUTE_PATH = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*|:[A-Za-z][A-Za-z0-9]*)(?:\/(?:[a-z0-9]+(?:-[a-z0-9]+)*|:[A-Za-z][A-Za-z0-9]*))*$/;
+const NAV_ROUTE_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const NAV_ROUTE_PARAMETER = /^:[A-Za-z][A-Za-z0-9]*$/;
 const MODULE_ASSET = 'module:';
 // The groups whose keys the packager reads to check the prefix early: the list field and the key of each entry, as
 // the feature's import participant reads them. The importer checks every kind again, calculations included.
@@ -311,11 +312,16 @@ function checkNavItems(items, at, ids) {
       throw new StarterError(`${itemAt} has a nav child without a 'label'`);
     }
     if (item.routePath !== undefined && item.routePath !== null
-      && (typeof item.routePath !== 'string' || !NAV_ROUTE_PATH.test(item.routePath))) {
+      && !isValidNavRoutePath(item.routePath)) {
       throw new StarterError(`${itemAt} has a nav child with an invalid relative 'routePath'`);
     }
     checkNavItems(item.children, `${itemAt}.children`, ids);
   });
+}
+
+function isValidNavRoutePath(path) {
+  return typeof path === 'string'
+    && path.split('/').every((segment) => NAV_ROUTE_SLUG.test(segment) || NAV_ROUTE_PARAMETER.test(segment));
 }
 
 function checkLauncher(mount, contents, at) {
