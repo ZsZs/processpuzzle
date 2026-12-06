@@ -135,7 +135,13 @@ public final class ModuleMountMerger {
     }
 
     private static String translocoId(String scope, String labelKey) {
-        return labelKey == null || labelKey.isBlank() ? null : scope == null || scope.isBlank() ? labelKey : scope + "." + labelKey;
+        if (labelKey == null || labelKey.isBlank()) {
+            return null;
+        }
+        if (scope == null || scope.isBlank()) {
+            return labelKey;
+        }
+        return scope + "." + labelKey;
     }
 
     private static String mountedRoutePath(String basePath, String routePath) {

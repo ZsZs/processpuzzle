@@ -83,6 +83,29 @@ class ModuleMountMergerTest {
     }
 
     @Test
+    void moduleInfoHandlesNullEmptyAndPresentRoutes() {
+        AppRoute route = new AppRoute("race", "Races", null, null, List.of(), RouteTarget.ofWidgets(List.of()));
+
+        assertThat(ModuleMountMerger.infoOf("Stock", "inventory", null)).isEqualTo(new ModuleInfo("Stock", "inventory", null));
+        assertThat(ModuleMountMerger.infoOf("Stock", "inventory", List.of())).isEqualTo(new ModuleInfo("Stock", "inventory", null));
+        assertThat(ModuleMountMerger.infoOf("Stock", "inventory", List.of(route))).isEqualTo(new ModuleInfo("Stock", "inventory", "race"));
+    }
+
+    @Test
+    void blankOptionalLabelsAndRoutesAreNotMounted() {
+        NavItem withoutLabel = new NavItem("without-label", "Without Label", null, null, null, List.of());
+        NavItem blankLabelAndRoute = new NavItem("blank-label", "Blank Label", " ", null, "", List.of());
+        MountHint hint = new MountHint("inv-stock", "stock", new Nav("inventory", "module.name", List.of(withoutLabel, blankLabelAndRoute)), null);
+
+        NavNode mounted = sidenav(ModuleMountMerger.mount(shell(), List.of(hint),
+                key -> new ModuleInfo("Stock", " ", "overview")).graph()).get(1);
+
+        assertThat(mounted.translocoId()).isEqualTo("module.name");
+        assertThat(mounted.children()).extracting(NavNode::translocoId).containsExactly(null, null);
+        assertThat(mounted.children()).extracting(NavNode::routePath).containsExactly(null, null);
+    }
+
+    @Test
     void theEntryLeadsToTheModulesFirstRouteWhenTheHintNamesNone() {
         MountHint orders = new MountHint("inv-orders", "orders", new Nav("list", "nav.title"), null);
         MountHint stockWithoutLink = new MountHint("inv-stock", "stock", new Nav("inventory", "nav.title"),
