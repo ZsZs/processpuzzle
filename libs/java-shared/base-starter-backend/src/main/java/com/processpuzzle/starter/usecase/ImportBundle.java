@@ -359,10 +359,16 @@ public class ImportBundle {
     }
 
     private static ModuleMountPort.MountHint hintOf(StarterManifest.Mount mount) {
-        ModuleMountPort.Nav nav = mount.nav() == null ? null : new ModuleMountPort.Nav(mount.nav().icon(), mount.nav().labelKey());
+        ModuleMountPort.Nav nav = mount.nav() == null ? null : new ModuleMountPort.Nav(mount.nav().icon(), mount.nav().labelKey(),
+                mount.nav().children().stream().map(ImportBundle::navItemOf).toList());
         StarterManifest.Launcher launcher = mount.launcher();
         return new ModuleMountPort.MountHint(mount.moduleKey(), mount.basePath(), nav, launcher == null ? null
                 : new ModuleMountPort.Launcher(launcher.image(), launcher.titleKey(), launcher.subtitleKey(), launcher.contentKeys(), launcher.link()));
+    }
+
+    private static ModuleMountPort.NavItem navItemOf(StarterManifest.NavItem item) {
+        return new ModuleMountPort.NavItem(item.id(), item.label(), item.labelKey(), item.icon(), item.routePath(),
+                item.children().stream().map(ImportBundle::navItemOf).toList());
     }
 
     /** Every participant's definitions, dependents first; by kind, the keys that were removed. */

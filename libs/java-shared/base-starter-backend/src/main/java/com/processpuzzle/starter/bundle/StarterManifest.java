@@ -94,7 +94,24 @@ public record StarterManifest(
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Nav(String icon, String labelKey) {
+    public record Nav(String icon, String labelKey, List<NavItem> children) {
+
+        public Nav {
+            children = children == null ? List.of() : List.copyOf(children);
+        }
+
+        public Nav(String icon, String labelKey) {
+            this(icon, labelKey, List.of());
+        }
+    }
+
+    /** A child link below a mounted module's sidenav entry. Routes and translation keys are module-relative. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record NavItem(String id, String label, String labelKey, String icon, String routePath, List<NavItem> children) {
+
+        public NavItem {
+            children = children == null ? List.of() : List.copyOf(children);
+        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

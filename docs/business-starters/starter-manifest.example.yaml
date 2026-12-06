@@ -61,7 +61,14 @@ contents:
 # mounts:                               # where the starter's modules suggest to go in the customer's application
 #   - moduleKey: race-planning
 #     basePath: plan-race
-#     nav: { icon: event, labelKey: nav.title }
+#     nav:
+#       icon: event
+#       labelKey: nav.title
+#       children:
+#         - id: routes
+#           label: Races
+#           labelKey: nav.races
+#           routePath: races
 #     launcher: { image: 'module:launcher.svg', titleKey: launcher.title, subtitleKey: launcher.subtitle, contentKeys: [launcher.content], link: overview }
 
 # --- Migration (placeholder; format decided together with upgrades) ----

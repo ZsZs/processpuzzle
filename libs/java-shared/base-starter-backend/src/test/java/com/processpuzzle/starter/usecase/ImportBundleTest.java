@@ -856,6 +856,21 @@ class ImportBundleTest {
     }
 
     @Test
+    void nestedNavItemsReachTheMountPort() {
+        String nestedMount = MOUNT.replace("    nav: { icon: inventory, labelKey: nav.title }\n",
+                "    nav:\n      icon: inventory\n      labelKey: nav.title\n      children:\n"
+                        + "        - id: plan\n          label: Plan Race\n          labelKey: route.plan\n          routePath: plan-race\n"
+                        + "          children:\n            - id: races\n              label: Races\n              labelKey: route.races\n              routePath: race\n");
+
+        importBundle.execute("acme", mountingStarter(nestedMount), false, null);
+
+        ModuleMountPort.NavItem races = new ModuleMountPort.NavItem("races", "Races", "route.races", null, "race", List.of());
+        ModuleMountPort.NavItem plan = new ModuleMountPort.NavItem("plan", "Plan Race", "route.plan", null, "plan-race", List.of(races));
+        assertThat(mountPort.mountCalls).singleElement().satisfies(hints ->
+                assertThat(hints.getFirst().nav().children()).containsExactly(plan));
+    }
+
+    @Test
     void whatCouldNotBeMountedAndWhatIsLeftToReleaseAreWarningsNotRefusals() {
         mountPort.next = new ModuleMountPort.MountOutcome(List.of(), Map.of("inv-stock", "the path 'stock' is taken"), false);
 

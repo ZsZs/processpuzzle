@@ -84,7 +84,7 @@ public class AppModuleMountAdapter implements ModuleMountPort {
     /** The module as the draft holds it: the install has just written it there. */
     private ModuleInfo moduleInfo(String orgKey, String moduleKey) {
         return modules.findByOrgKeyAndKeyAndChannel(orgKey, moduleKey, Channel.DRAFT)
-                .map(module -> ModuleMountMerger.infoOf(module.getName(), module.getRoutes()))
+                .map(module -> ModuleMountMerger.infoOf(module.getName(), module.getTranslocoScope(), module.getRoutes()))
                 .orElse(null);
     }
 

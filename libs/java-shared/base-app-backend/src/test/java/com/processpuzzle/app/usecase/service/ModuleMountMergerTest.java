@@ -12,6 +12,7 @@ import com.processpuzzle.app.usecase.service.ModuleMountMerger.ModuleInfo;
 import com.processpuzzle.core.definition.ModuleMountPort.Launcher;
 import com.processpuzzle.core.definition.ModuleMountPort.MountHint;
 import com.processpuzzle.core.definition.ModuleMountPort.Nav;
+import com.processpuzzle.core.definition.ModuleMountPort.NavItem;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -20,7 +21,7 @@ import org.junit.jupiter.api.Test;
 class ModuleMountMergerTest {
 
     private static final Function<String, ModuleInfo> MODULES = key -> switch (key) {
-        case "inv-stock" -> new ModuleInfo("Stock", "overview");
+        case "inv-stock" -> new ModuleInfo("Stock", "inventory", "overview");
         case "inv-orders" -> new ModuleInfo("Orders", null);
         default -> null;
     };
@@ -57,6 +58,28 @@ class ModuleMountMergerTest {
                 .containsExactly(
                         org.assertj.core.groups.Tuple.tuple("nav-home", "Home", "home", "home"),
                         org.assertj.core.groups.Tuple.tuple("nav-inv-stock", "Stock", "inventory", "stock/overview"));
+    }
+
+    @Test
+    void mountsNestedNavigationWithScopedLabelsAndModuleRelativeRoutes() {
+        NavItem route = new NavItem("races", "Races", "route.race", null, "race", List.of());
+        NavItem group = new NavItem("plan-race", "Plan Race", "route.plan-race", null, "plan-race", List.of(route));
+        MountHint hint = new MountHint("inv-stock", "stock", new Nav("inventory", "module.name", List.of(group)), null);
+
+        NavNode mounted = sidenav(ModuleMountMerger.mount(shell(), List.of(hint), MODULES).graph()).get(1);
+
+        assertThat(mounted.translocoId()).isEqualTo("inventory.module.name");
+        assertThat(mounted.routePath()).isEqualTo("stock/overview");
+        assertThat(mounted.children()).singleElement().satisfies(plan -> {
+            assertThat(plan.id()).isEqualTo("nav-inv-stock-plan-race");
+            assertThat(plan.translocoId()).isEqualTo("inventory.route.plan-race");
+            assertThat(plan.routePath()).isEqualTo("stock/plan-race");
+            assertThat(plan.children()).singleElement().satisfies(races -> {
+                assertThat(races.id()).isEqualTo("nav-inv-stock-races");
+                assertThat(races.translocoId()).isEqualTo("inventory.route.race");
+                assertThat(races.routePath()).isEqualTo("stock/race");
+            });
+        });
     }
 
     @Test
