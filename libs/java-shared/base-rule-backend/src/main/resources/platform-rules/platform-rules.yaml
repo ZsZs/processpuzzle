@@ -1,7 +1,12 @@
 # The platform's own rules — the reserved '_global' organization, evaluated in addition to every tenant's.
 #
-# They guard what the designers produce: a workflow, a state machine. A rule here applies to all tenants, is
-# never shown to them, and only platform-admin may change it (see docs/platform-rules-plan.md). `context` is the
+# This file is the source of truth. PlatformRuleLoader imports it into '_global' on every start of every stack and
+# releases what it wrote, so a change here reaches every stack on its next deploy. An edit made in a running stack's
+# platform rule screen lasts only until that stack restarts: export it (context by context) and commit it here.
+#
+# They guard what the designers produce: a workflow, a state machine. A rule here applies to every tenant's designer
+# and its expression and message are readable by them, so write them as public text. Only platform-admin may change
+# it (see docs/platform-rules-plan.md). `context` is the
 # entityName of the designer's BaseEntityDescriptor, and an expression sees the whole definition as the designer's
 # form holds it.
 #
