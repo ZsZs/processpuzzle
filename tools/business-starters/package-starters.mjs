@@ -50,7 +50,8 @@ const LAUNCHER_FIELDS = ['image', 'titleKey', 'subtitleKey', 'contentKeys', 'lin
 const KEY_PREFIX = /^[a-z][a-z0-9]{1,15}$/;
 const BASE_PATH = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*$/;
 const NAV_ITEM_ID = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
-const NAV_ROUTE_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const NAV_ROUTE_SLUG_CHARACTERS = /^[a-z0-9-]+$/;
+const NAV_ROUTE_ALPHANUMERIC = /[a-z0-9]/;
 const NAV_ROUTE_PARAMETER = /^:[A-Za-z][A-Za-z0-9]*$/;
 const MODULE_ASSET = 'module:';
 // The groups whose keys the packager reads to check the prefix early: the list field and the key of each entry, as
@@ -321,7 +322,15 @@ function checkNavItems(items, at, ids) {
 
 function isValidNavRoutePath(path) {
   return typeof path === 'string'
-    && path.split('/').every((segment) => NAV_ROUTE_SLUG.test(segment) || NAV_ROUTE_PARAMETER.test(segment));
+    && path.split('/').every(isValidNavRouteSegment);
+}
+
+function isValidNavRouteSegment(segment) {
+  return NAV_ROUTE_PARAMETER.test(segment)
+    || (NAV_ROUTE_SLUG_CHARACTERS.test(segment)
+      && NAV_ROUTE_ALPHANUMERIC.test(segment[0] ?? '')
+      && NAV_ROUTE_ALPHANUMERIC.test(segment[segment.length - 1] ?? '')
+      && !segment.includes('--'));
 }
 
 function checkLauncher(mount, contents, at) {

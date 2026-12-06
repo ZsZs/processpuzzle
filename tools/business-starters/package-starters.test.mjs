@@ -79,6 +79,9 @@ test('malformed nested nav items are refused', () => {
     'manifest.yaml': manifestWith(NESTED_NAV.replace('routePath: race', 'routePath: ../race')),
   })), refusalContaining("invalid relative 'routePath'"));
   assert.throws(() => readStarter(starter({
+    'manifest.yaml': manifestWith(NESTED_NAV.replace('routePath: race/:id', 'routePath: race--course')),
+  })), refusalContaining("invalid relative 'routePath'"));
+  assert.throws(() => readStarter(starter({
     'manifest.yaml': manifestWith(NESTED_NAV.replace('              label: Races\n', '')),
   })), refusalContaining("without a 'label'"));
   assert.throws(() => readStarter(starter({

@@ -445,8 +445,10 @@ class BundleReaderTest {
     void refusesMalformedNestedNavItems() {
         String children = "    nav:\n      icon: inventory\n      labelKey: nav.title\n      children:\n        - id: race\n          label: Races\n          routePath: race\n";
 
-        assertInvalid(() -> read(v2(V3_HEAD + V2_CONTENTS + MOUNT.replace("    nav: { icon: inventory, labelKey: nav.title }\n", children)
-                .replace("          routePath: race", "          routePath: ../race"))), "invalid relative 'routePath'");
+        for (String invalidPath : new String[] {"../race", "-race", "race-", "race--course", "race//finish"}) {
+            assertInvalid(() -> read(v2(V3_HEAD + V2_CONTENTS + MOUNT.replace("    nav: { icon: inventory, labelKey: nav.title }\n", children)
+                    .replace("routePath: race", "routePath: " + invalidPath))), "invalid relative 'routePath'");
+        }
         assertInvalid(() -> read(v2(V3_HEAD + V2_CONTENTS + MOUNT.replace("    nav: { icon: inventory, labelKey: nav.title }\n", children)
                 .replace("          label: Races\n", ""))), "without a 'label'");
         assertInvalid(() -> read(v2(V3_HEAD + V2_CONTENTS + MOUNT.replace("    nav: { icon: inventory, labelKey: nav.title }\n", children)

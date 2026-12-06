@@ -64,7 +64,7 @@ public class BundleReader {
     private static final Pattern BASE_PATH_CHARACTERS = Pattern.compile("[a-z0-9/-]+");
     private static final Pattern ADJACENT_SEPARATORS = Pattern.compile("[/-]{2}");
     private static final Pattern NAV_ITEM_ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]*");
-    private static final Pattern NAV_ROUTE_SLUG = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*");
+    private static final Pattern NAV_ROUTE_SLUG_CHARACTERS = Pattern.compile("[a-z0-9-]+");
     private static final Pattern NAV_ROUTE_PARAMETER = Pattern.compile(":[A-Za-z][A-Za-z0-9]*");
     private static final String MODULE_ASSET = "module:";
     /** The owner kind of an application's translations and assets: {@code <group>/apps/<app id>/<path>}. */
@@ -429,11 +429,18 @@ public class BundleReader {
 
     private static boolean isValidNavRoutePath(String routePath) {
         for (String segment : routePath.split("/", -1)) {
-            if (!NAV_ROUTE_SLUG.matcher(segment).matches() && !NAV_ROUTE_PARAMETER.matcher(segment).matches()) {
+            if (!NAV_ROUTE_PARAMETER.matcher(segment).matches() && !isValidNavRouteSlug(segment)) {
                 return false;
             }
         }
         return true;
+    }
+
+    private static boolean isValidNavRouteSlug(String segment) {
+        return NAV_ROUTE_SLUG_CHARACTERS.matcher(segment).matches()
+                && Character.isLetterOrDigit(segment.charAt(0))
+                && Character.isLetterOrDigit(segment.charAt(segment.length() - 1))
+                && !segment.contains("--");
     }
 
     /** Listed means: a contents file, the icon, or the migration script. Nothing else may ride along. */
