@@ -32,6 +32,7 @@ public class RuleEndpoint implements BaseRuleApi {
     private final EvaluateObject evaluateObject;
     private final RuleMapper mapper;
     private final RuleReleaseParticipant releaseParticipant;
+    private final PlatformRuleAccess platformAccess;
 
     public RuleEndpoint(CreateRule createRule,
                         UpdateRule updateRule,
@@ -42,7 +43,8 @@ public class RuleEndpoint implements BaseRuleApi {
                         ExportRules exportRules,
                         EvaluateObject evaluateObject,
                         RuleMapper mapper,
-                        RuleReleaseParticipant releaseParticipant) {
+                        RuleReleaseParticipant releaseParticipant,
+                        PlatformRuleAccess platformAccess) {
         this.createRule = createRule;
         this.updateRule = updateRule;
         this.deleteRule = deleteRule;
@@ -53,28 +55,33 @@ public class RuleEndpoint implements BaseRuleApi {
         this.evaluateObject = evaluateObject;
         this.mapper = mapper;
         this.releaseParticipant = releaseParticipant;
+        this.platformAccess = platformAccess;
     }
 
     @Override
     public ResponseEntity<RuleDefinition> createRule(String orgKey, RuleDefinitionInput input) {
+        platformAccess.require(orgKey);
         com.processpuzzle.rule.domain.RuleDefinition created = createRule.execute(orgKey, input);
         return new ResponseEntity<>(mapper.toModel(created), HttpStatus.CREATED);
     }
 
     @Override
     public ResponseEntity<RuleDefinition> updateRule(String orgKey, String id, RuleDefinitionInput input) {
+        platformAccess.require(orgKey);
         com.processpuzzle.rule.domain.RuleDefinition updated = updateRule.execute(orgKey, id, input);
         return ResponseEntity.ok(mapper.toModel(updated));
     }
 
     @Override
     public ResponseEntity<Void> deleteRule(String orgKey, String id) {
+        platformAccess.require(orgKey);
         deleteRule.execute(orgKey, id);
         return ResponseEntity.noContent().build();
     }
 
     @Override
     public ResponseEntity<RuleDefinition> getRule(String orgKey, String id, String revision) {
+        platformAccess.require(orgKey);
         Channel channel = Channel.ofRevision(revision);
         RuleDefinition rule = mapper.toModel(findRule.execute(orgKey, id, channel));
         if (channel == Channel.DRAFT) {
@@ -86,6 +93,7 @@ public class RuleEndpoint implements BaseRuleApi {
     @Override
     public ResponseEntity<PageOfRuleDefinition> listRules(String orgKey, String context, String where,
                                                           String order, Integer page, Integer size, String revision) {
+        platformAccess.require(orgKey);
         Channel channel = Channel.ofRevision(revision);
         PageOfRuleDefinition rules = mapper.toModel(findAllRules.execute(orgKey, channel, context, where, order, page, size));
         if (channel == Channel.DRAFT && rules.getContent() != null) {
@@ -104,6 +112,7 @@ public class RuleEndpoint implements BaseRuleApi {
 
     @Override
     public ResponseEntity<ImportResult> importRules(String orgKey, MultipartFile file) {
+        platformAccess.require(orgKey);
         try {
             ImportOutcome outcome = importRules.execute(orgKey, file.getInputStream());
             return ResponseEntity.ok(mapper.toModel(outcome));
@@ -114,12 +123,14 @@ public class RuleEndpoint implements BaseRuleApi {
 
     @Override
     public ResponseEntity<EvaluationResult> evaluateObject(String orgKey, EvaluationRequest request) {
+        platformAccess.require(orgKey);
         EvaluationOutcome outcome = evaluateObject.execute(orgKey, request.getContext(), request.getEntity());
         return ResponseEntity.ok(mapper.toModel(outcome));
     }
 
     @Override
     public ResponseEntity<Resource> exportRules(String orgKey, String context) {
+        platformAccess.require(orgKey);
         try {
             byte[] yaml = exportRules.execute(orgKey, context);
             return ResponseEntity.ok()

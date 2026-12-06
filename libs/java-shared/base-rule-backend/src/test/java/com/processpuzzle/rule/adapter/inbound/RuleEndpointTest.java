@@ -1,6 +1,7 @@
 package com.processpuzzle.rule.adapter.inbound;
 
 import com.processpuzzle.core.definition.Channel;
+import com.processpuzzle.core.tenancy.OrganizationAccessDeniedException;
 import com.processpuzzle.rule.domain.Severity;
 import com.processpuzzle.rule.model.EvaluationRequest;
 import com.processpuzzle.rule.model.EvaluationResult;
@@ -45,6 +46,7 @@ class RuleEndpointTest {
     private ExportRules exportRules;
     private EvaluateObject evaluateObject;
     private RuleReleaseParticipant releaseParticipant;
+    private PlatformRuleAccess platformAccess;
     private RuleEndpoint endpoint;
 
     @BeforeEach
@@ -58,8 +60,9 @@ class RuleEndpointTest {
         exportRules = mock(ExportRules.class);
         evaluateObject = mock(EvaluateObject.class);
         releaseParticipant = mock(RuleReleaseParticipant.class);
+        platformAccess = mock(PlatformRuleAccess.class);
         endpoint = new RuleEndpoint(createRule, updateRule, deleteRule, findRule, findAllRules,
-                importRules, exportRules, evaluateObject, new RuleMapper(), releaseParticipant);
+                importRules, exportRules, evaluateObject, new RuleMapper(), releaseParticipant, platformAccess);
     }
 
     @Test
@@ -216,6 +219,26 @@ class RuleEndpointTest {
         assertThatThrownBy(() -> endpoint.exportRules("demo", null))
                 .isInstanceOf(UncheckedIOException.class)
                 .hasRootCauseMessage("disk full");
+    }
+
+    @Test
+    void everyOperationOnThePlatformsRulesAsksTheAccessCheckBeforeTouchingThem() {
+        doThrow(new OrganizationAccessDeniedException("platform")).when(platformAccess).require("_global");
+        RuleDefinitionInput input = new RuleDefinitionInput("max-quantity", "Max quantity", "Order",
+                "entity.quantity <= 5", com.processpuzzle.rule.model.Severity.ERROR);
+
+        assertThatThrownBy(() -> endpoint.createRule("_global", input)).isInstanceOf(OrganizationAccessDeniedException.class);
+        assertThatThrownBy(() -> endpoint.updateRule("_global", "a", input)).isInstanceOf(OrganizationAccessDeniedException.class);
+        assertThatThrownBy(() -> endpoint.deleteRule("_global", "a")).isInstanceOf(OrganizationAccessDeniedException.class);
+        assertThatThrownBy(() -> endpoint.getRule("_global", "a", null)).isInstanceOf(OrganizationAccessDeniedException.class);
+        assertThatThrownBy(() -> endpoint.listRules("_global", null, null, null, null, null, null))
+                .isInstanceOf(OrganizationAccessDeniedException.class);
+        assertThatThrownBy(() -> endpoint.importRules("_global", uploadedFile())).isInstanceOf(OrganizationAccessDeniedException.class);
+        assertThatThrownBy(() -> endpoint.exportRules("_global", null)).isInstanceOf(OrganizationAccessDeniedException.class);
+        assertThatThrownBy(() -> endpoint.evaluateObject("_global", new EvaluationRequest("Order", Map.of())))
+                .isInstanceOf(OrganizationAccessDeniedException.class);
+
+        verifyNoInteractions(createRule, updateRule, deleteRule, findRule, findAllRules, importRules, exportRules, evaluateObject);
     }
 
     private static MockMultipartFile uploadedFile() {

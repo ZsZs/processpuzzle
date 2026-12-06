@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import com.processpuzzle.rule.adapter.inbound.dto.RuleYamlDocument;
 import com.processpuzzle.rule.adapter.inbound.dto.RuleYamlEntry;
+import com.processpuzzle.rule.domain.PlatformRules;
 import com.processpuzzle.rule.domain.RuleDefinition;
 import com.processpuzzle.rule.domain.RuleDefinitionRepository;
 import com.processpuzzle.rule.domain.Severity;
@@ -72,6 +73,15 @@ public class ImportRules {
             }
             if (createsCycle(entry.id(), extendsLinks)) {
                 errors.add("Rule '" + entry.id() + "' is part of an extends cycle.");
+            }
+        }
+
+        if (!PlatformRules.isPlatform(orgKey)) {
+            for (RuleYamlEntry entry : byId.values()) {
+                if (!repository.existsByOrgKeyAndIdAndChannel(orgKey, entry.id(), Channel.DRAFT)
+                        && repository.existsByOrgKeyAndIdAndChannel(PlatformRules.ORG_KEY, entry.id(), Channel.DRAFT)) {
+                    errors.add("Rule '" + entry.id() + "' already exists.");
+                }
             }
         }
 

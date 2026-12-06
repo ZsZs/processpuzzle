@@ -1,6 +1,7 @@
 package com.processpuzzle.rule.usecase;
 
 import com.processpuzzle.core.definition.Channel;
+import com.processpuzzle.rule.domain.PlatformRules;
 import com.processpuzzle.rule.domain.RuleDefinition;
 import com.processpuzzle.rule.domain.RuleDefinitionRepository;
 import com.processpuzzle.rule.domain.Severity;
@@ -69,11 +70,11 @@ class EvaluateObjectTest {
     @Test
     void evaluatesThePersistedExpressionWithoutPublishingARegistration() {
         stubRules(rule("max-quantity", Severity.ERROR, "too many", null, true));
-        when(ruleEngine.evaluate(eq(KEY), eq("entity.quantity <= 5"), any())).thenReturn(true);
+        when(ruleEngine.evaluate(eq(KEY), eq("entity.quantity <= 5"), any(), eq("demo"))).thenReturn(true);
 
         evaluateObject.execute("demo", "Order", ENTITY);
 
-        verify(ruleEngine).evaluate(KEY, "entity.quantity <= 5", ENTITY);
+        verify(ruleEngine).evaluate(KEY, "entity.quantity <= 5", ENTITY, "demo");
         verify(ruleEngine, never()).registerRule(any(RuleKey.class), anyString());
     }
 
@@ -86,8 +87,8 @@ class EvaluateObjectTest {
         stubRules(edited);
         evaluateObject.execute("demo", "Order", ENTITY);
 
-        verify(ruleEngine).evaluate(KEY, "entity.quantity <= 5", ENTITY);
-        verify(ruleEngine).evaluate(KEY, "false", ENTITY);
+        verify(ruleEngine).evaluate(KEY, "entity.quantity <= 5", ENTITY, "demo");
+        verify(ruleEngine).evaluate(KEY, "false", ENTITY, "demo");
         verify(ruleEngine, never()).registerRule(any(RuleKey.class), anyString());
     }
 
@@ -104,7 +105,7 @@ class EvaluateObjectTest {
     @Test
     void aFailingErrorRuleFailsTheWholeEvaluation() {
         stubRules(rule("max-quantity", Severity.ERROR, "too many", "rule.max", true));
-        when(ruleEngine.evaluate(eq(KEY), anyString(), any())).thenReturn(false);
+        when(ruleEngine.evaluate(eq(KEY), anyString(), any(), eq("demo"))).thenReturn(false);
 
         EvaluationOutcome outcome = evaluateObject.execute("demo", "Order", ENTITY);
 
@@ -121,7 +122,7 @@ class EvaluateObjectTest {
     @Test
     void aFailingWarningIsReportedWithoutFailingTheEvaluation() {
         stubRules(rule("max-quantity", Severity.WARNING, "consider fewer", null, true));
-        when(ruleEngine.evaluate(eq(KEY), anyString(), any())).thenReturn(false);
+        when(ruleEngine.evaluate(eq(KEY), anyString(), any(), eq("demo"))).thenReturn(false);
 
         EvaluationOutcome outcome = evaluateObject.execute("demo", "Order", ENTITY);
 
@@ -132,7 +133,7 @@ class EvaluateObjectTest {
     @Test
     void aBrokenExpressionBecomesAnErrorViolationInsteadOfPropagating() {
         stubRules(rule("max-quantity", Severity.WARNING, "consider fewer", null, true));
-        when(ruleEngine.evaluate(eq(KEY), anyString(), any())).thenThrow(new IllegalStateException("not a boolean"));
+        when(ruleEngine.evaluate(eq(KEY), anyString(), any(), eq("demo"))).thenThrow(new IllegalStateException("not a boolean"));
 
         EvaluationOutcome outcome = evaluateObject.execute("demo", "Order", ENTITY);
 
@@ -150,7 +151,7 @@ class EvaluateObjectTest {
         RuleDefinition blankMessage = rule("max-quantity", Severity.ERROR, "  ", null, true);
         blankMessage.setDescription("described");
         stubRules(blankMessage);
-        when(ruleEngine.evaluate(eq(KEY), anyString(), any())).thenReturn(false);
+        when(ruleEngine.evaluate(eq(KEY), anyString(), any(), eq("demo"))).thenReturn(false);
 
         assertThat(evaluateObject.execute("demo", "Order", ENTITY).violations())
                 .extracting(RuleViolation::message).containsExactly("described");
@@ -166,6 +167,60 @@ class EvaluateObjectTest {
 
         assertThat(evaluateObject.execute("demo", "Order", ENTITY).violations())
                 .extracting(RuleViolation::message).containsExactly("max-quantity");
+    }
+
+    @Test
+    void evaluatesThePlatformsRulesAlongsideTheTenantsOwn() {
+        stubRules(rule("max-quantity", Severity.ERROR, "too many", null, true));
+        stubPlatformRules(platformRule("id-is-lowercase", Severity.WARNING));
+        when(ruleEngine.evaluate(any(), anyString(), any(), anyString())).thenReturn(false);
+
+        EvaluationOutcome outcome = evaluateObject.execute("demo", "Order", ENTITY);
+
+        assertThat(outcome.violations()).extracting(RuleViolation::ruleId)
+                .containsExactly("id-is-lowercase", "max-quantity");
+        // The platform rule keeps its own key, but is judged with the tenant's units.
+        verify(ruleEngine).evaluate(RuleKey.of(PlatformRules.ORG_KEY, "id-is-lowercase"), "entity.quantity <= 5", ENTITY, "demo");
+    }
+
+    @Test
+    void aTenantRuleCannotShadowAPlatformRuleOfTheSameId() {
+        stubRules(rule("id-is-lowercase", Severity.WARNING, "tenant's own", null, false));
+        stubPlatformRules(platformRule("id-is-lowercase", Severity.ERROR));
+        when(ruleEngine.evaluate(any(), anyString(), any(), anyString())).thenReturn(false);
+
+        EvaluationOutcome outcome = evaluateObject.execute("demo", "Order", ENTITY);
+
+        assertThat(outcome.violations()).hasSize(1);
+        assertThat(outcome.violations().get(0).severity()).isEqualTo(Severity.ERROR);
+        verify(ruleEngine, never()).evaluate(eq(RuleKey.of("demo", "id-is-lowercase")), anyString(), any(), anyString());
+    }
+
+    @Test
+    void aDisabledPlatformRuleIsSkipped() {
+        stubPlatformRules(new RuleDefinition(PlatformRules.ORG_KEY, "off", "off", null, "Order", "false",
+                Severity.ERROR, null, null, null, false, false, List.of()));
+
+        assertThat(evaluateObject.execute("demo", "Order", ENTITY).passed()).isTrue();
+        verifyNoInteractions(ruleEngine);
+    }
+
+    @Test
+    void evaluatingAsThePlatformDoesNotCountItsRulesTwice() {
+        stubPlatformRules(platformRule("id-is-lowercase", Severity.ERROR));
+        when(ruleEngine.evaluate(any(), anyString(), any(), anyString())).thenReturn(false);
+
+        assertThat(evaluateObject.execute(PlatformRules.ORG_KEY, "Order", ENTITY).violations()).hasSize(1);
+        verify(repository, times(1)).findByOrgKeyAndContextAndChannel(PlatformRules.ORG_KEY, "Order", Channel.RELEASED);
+    }
+
+    private void stubPlatformRules(RuleDefinition... rules) {
+        when(repository.findByOrgKeyAndContextAndChannel(PlatformRules.ORG_KEY, "Order", Channel.RELEASED)).thenReturn(List.of(rules));
+    }
+
+    private static RuleDefinition platformRule(String id, Severity severity) {
+        return new RuleDefinition(PlatformRules.ORG_KEY, id, id, null, "Order", "entity.quantity <= 5",
+                severity, "platform says no", null, null, false, true, List.of());
     }
 
     private void stubRules(RuleDefinition... rules) {

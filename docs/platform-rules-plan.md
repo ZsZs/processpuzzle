@@ -1,0 +1,105 @@
+# Platform rules – designer validation as base-rule records
+
+2026-12-06 · status: plan agreed; Phase 1 implemented (see §3), not yet merged
+
+The designers (App, Workflow, State machine and the other definition editors) apply checks in the background: while a
+form is edited, when it is saved, and before it is published. Today most of them are code. This plan makes the
+**single-document** ones explicit as `base-rule` records that the platform ships, that only platform-admin can change,
+and that no tenant can see.
+
+## 1. Decisions
+
+| # | Decision | Reason |
+| --- | --- | --- |
+| D1 | **Scope: the designer's own base-entity forms, one document at a time.** A rule sees the definition being edited and nothing else | Keeps PPCL sandboxed (no host access). Cross-checks (roles, artifacts, event catalog, cycles) stay in code; they may become rules later. |
+| D2 | **Reuse the existing machinery.** The form's validation shows the rule violations, and the backend runs the same rules on create, update and publish | `base-app` already does this: `AppRuleValidator` → `RuleEvaluator` port → `EvaluateObject`, nine seeded rules in `processpuzzle-rules.yaml`. |
+| D3 | **No new "phase" field.** On save a rule's violation is capped at WARNING; on publish it keeps its real severity | A draft may be incomplete. Only publishing must be blocked. |
+| D4 | **Platform rules live in the reserved org `_global`**, evaluated in addition to the tenant's own rules for the same context | The `_global` convention already exists for entity definitions ([business starters design](business-starters/business-starters-design.md)). |
+| D5 | **Only platform-admin can create, edit, disable or delete a `_global` rule, and no other user can see one** | Tenants must not read, copy, override or switch off platform policy. |
+| D6 | **Seeded from YAML, re-imported on start.** base-rule's importer already upserts | A shipped rule fix reaches every environment on deploy. |
+| D7 | **Structural checks stay in code.** Referential integrity, uniqueness and graph checks are not rules | A rule can be disabled; an invariant must not be. |
+
+## 2. How it works
+
+```
+form value ──► validator ──► RuleEvaluator port ──► EvaluateObject(orgKey, context, json)
+                                                       ├─ rules of orgKey      (tenant's own)
+                                                       └─ rules of _global     (platform's)
+```
+
+- `context` is the `entityName` of the designer's `BaseEntityDescriptor` (`App Definition`, …), as for the app rules today.
+- Each feature keeps its own port, as in `base-app` (`RuleEvaluator`) and `base-workflow` (`RuleEvaluationPort`).
+  The composition root binds the adapter; no feature library compiles against base-rule.
+- Severity cap (D3) is applied by the feature's validator, which knows whether it is validating a save or a publish.
+  base-rule stays unaware of the distinction.
+- Evaluation reads the RELEASED channel. Platform rules are shipped, never authored per tenant, so they are released
+  on import. Drafts of *tenant* definitions are what get validated, which is why the cap exists.
+
+## 3. Phases
+
+### Phase 1 – `_global` scope in base-rule
+- `EvaluateObject`: union of `orgKey` and `_global` rules; on an id clash the `_global` rule wins and the tenant's is ignored.
+- Reject creating or importing a tenant rule whose id equals a `_global` rule's.
+- Write path for `_global`: separate endpoint, restricted to the platform-admin role (see §4).
+- Hide `_global` (see the checklist below).
+
+**Built (branch `feature/platform-rules/global-scope`):** `PlatformRules.ORG_KEY`; `EvaluateObject` adds the `_global`
+rules (platform wins an id clash; units and rates are the checked tenant's, through a new `RuleEngine.evaluate` overload);
+`CreateRule` and `ImportRules` refuse a tenant rule whose id a platform rule takes; `PlatformRuleAccess` makes every
+`RuleEndpoint` and `RuleTranslationEndpoint` call for `_global` require `platform-admin` (an unauthenticated caller is refused).
+Seeding needs no code: `sample-rules/_global-rules.yaml` is imported into `_global` by `SampleRuleLoader` and released at once.
+
+**Found, not changed:** base-rule's use cases never consulted the access policy, so for an ordinary organization the rule
+endpoints are as open as the deployment's `require-authentication` setting; only `_global` is protected now. The existing
+`TenantDataCleaner`, release and assist paths need no change — a tenant's queries are by its own key, and no organization
+can be named `_global`.
+
+### Phase 2 – Severity cap
+- Add a "mode" (save / publish) to the validators' rule pass; `AppRuleValidator` first.
+- Contract unchanged: the cap is applied when mapping a violation to the feature's problem type.
+
+### Phase 3 – Editing UI
+- A frontend component in `base-rule-frontend` (core) that lists and edits `_global` rules, reusing the generated rule CRUD.
+- The platform-admin application in `processpuzzle-biz` only binds it into its routes and role guard.
+
+### Phase 4 – Wire the designers
+- Extend the port pattern to the other designer features, one at a time, starting with the checks that today only throw
+  a message (`ValidationException`, `AppValidationProblem`).
+- For each: inventory the checks, classify as *rule* or *code* (D1, D7), seed the rules, delete the code they replace,
+  and keep a test that the seeded rule rejects what the code did.
+
+## 4. Hiding `_global` – checklist
+
+Every place that reads or writes rules must be checked; one missed path leaks policy.
+
+| Place | Required behaviour |
+| --- | --- |
+| `listRules` / `getRule` | Tenant callers never get a `_global` row, even by id |
+| `createRule` / `updateRule` / `deleteRule` | A tenant cannot target `_global`, nor shadow a `_global` id |
+| `importRules` / `exportRules` | Neither reads nor writes `_global` for a tenant |
+| `RuleReleaseParticipant`, `RuleChannelBackfill` | Release and backfill of a tenant skip `_global` |
+| `TenantDataCleaner` | Deleting a tenant must not delete `_global` |
+| `RuleExpressionAssist`, rule translations endpoint | Do not echo `_global` expressions or messages |
+| `evaluateObject` endpoint | Returns violations (id, message), never the expression |
+| Role check | One place decides "is platform-admin"; both the `_global` write path and the filters use it |
+
+Violation messages do reach end users, so platform rule messages are written for them.
+
+## 5. Open points
+
+1. **Where the admin screen lives.** [platform-admin](platform-admin-extraction.md) moved to the private repository. The
+   plan therefore puts everything reusable in core (`base-rule`) and leaves only binding in `processpuzzle-biz`. If you want
+   a screen inside this repository instead, Phase 3 changes.
+2. **Which role is platform-admin** in the backend's security configuration, and whether `_global` writes should also
+   require the admin stack's realm.
+3. **Violation location.** `RuleViolation` carries no field path, so problems appear at form level. Acceptable now (D1);
+   needed if a canvas designer ever wants to mark a node.
+4. **Cost.** GraalJS runs on every save. With few rules this is negligible; revisit if a context grows to dozens.
+
+## 6. Risks
+
+- A `_global` rule with a mistake blocks publishing for **every** tenant. Mitigate with the WARNING cap on save, a
+  seed-rule test per rule, and by shipping new rules as WARNING first.
+- A tenant that already has a rule with a platform rule's id would be shadowed on rollout (Phase 1 must report these).
+- Evaluation failure is reported as ERROR by `EvaluateObject`; for platform rules a broken expression should surface as a
+  WARNING to the user and an ERROR in the log.
