@@ -425,7 +425,7 @@ class BundleReaderTest {
     void readsNestedNavItemsWithRoutesAndTranslations() {
         String nestedNav = "    nav:\n      icon: sailing\n      labelKey: module.name\n      children:\n"
                 + "        - id: plan-race\n          label: Plan Race\n          labelKey: route.plan-race\n          routePath: plan-race\n"
-                + "          children:\n            - id: races\n              label: Races\n              labelKey: route.race\n              routePath: race\n";
+                + "          children:\n            - id: races\n              label: Races\n              labelKey: route.race\n              routePath: race/:id\n";
         StarterManifest.Nav nav = read(v2(V3_HEAD + V2_CONTENTS + MOUNT.replace("    nav: { icon: inventory, labelKey: nav.title }\n", nestedNav)))
                 .manifest().mounts().getFirst().nav();
 
@@ -436,7 +436,7 @@ class BundleReaderTest {
             assertThat(plan.children()).singleElement().satisfies(races -> {
                 assertThat(races.id()).isEqualTo("races");
                 assertThat(races.label()).isEqualTo("Races");
-                assertThat(races.routePath()).isEqualTo("race");
+                assertThat(races.routePath()).isEqualTo("race/:id");
             });
         });
     }
@@ -445,8 +445,10 @@ class BundleReaderTest {
     void refusesMalformedNestedNavItems() {
         String children = "    nav:\n      icon: inventory\n      labelKey: nav.title\n      children:\n        - id: race\n          label: Races\n          routePath: race\n";
 
-        assertInvalid(() -> read(v2(V3_HEAD + V2_CONTENTS + MOUNT.replace("    nav: { icon: inventory, labelKey: nav.title }\n", children)
-                .replace("          routePath: race", "          routePath: ../race"))), "invalid relative 'routePath'");
+        for (String invalidPath : new String[] {"../race", "-race", "race-", "race--course", "race//finish"}) {
+            assertInvalid(() -> read(v2(V3_HEAD + V2_CONTENTS + MOUNT.replace("    nav: { icon: inventory, labelKey: nav.title }\n", children)
+                    .replace("routePath: race", "routePath: " + invalidPath))), "invalid relative 'routePath'");
+        }
         assertInvalid(() -> read(v2(V3_HEAD + V2_CONTENTS + MOUNT.replace("    nav: { icon: inventory, labelKey: nav.title }\n", children)
                 .replace("          label: Races\n", ""))), "without a 'label'");
         assertInvalid(() -> read(v2(V3_HEAD + V2_CONTENTS + MOUNT.replace("    nav: { icon: inventory, labelKey: nav.title }\n", children)

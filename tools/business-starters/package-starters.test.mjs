@@ -33,7 +33,7 @@ const NESTED_NAV = `    nav:
             - id: races
               label: Races
               labelKey: route.races
-              routePath: race
+              routePath: race/:id
 `;
 const MOUNT = `mounts:
   - moduleKey: inv-stock
@@ -69,7 +69,7 @@ test('nested nav items with module-relative routes are accepted', () => {
   const nestedMount = MOUNT.replace('    nav: { icon: inventory, labelKey: nav.title }\n', NESTED_NAV);
   const { manifest } = readStarter(starter({ 'manifest.yaml': HEAD + CONTENTS + nestedMount }));
 
-  assert.equal(manifest.mounts[0].nav.children[0].children[0].routePath, 'race');
+  assert.equal(manifest.mounts[0].nav.children[0].children[0].routePath, 'race/:id');
 });
 
 test('malformed nested nav items are refused', () => {
@@ -77,6 +77,9 @@ test('malformed nested nav items are refused', () => {
 
   assert.throws(() => readStarter(starter({
     'manifest.yaml': manifestWith(NESTED_NAV.replace('routePath: race', 'routePath: ../race')),
+  })), refusalContaining("invalid relative 'routePath'"));
+  assert.throws(() => readStarter(starter({
+    'manifest.yaml': manifestWith(NESTED_NAV.replace('routePath: race/:id', 'routePath: race--course')),
   })), refusalContaining("invalid relative 'routePath'"));
   assert.throws(() => readStarter(starter({
     'manifest.yaml': manifestWith(NESTED_NAV.replace('              label: Races\n', '')),
