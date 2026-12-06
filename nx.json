@@ -111,6 +111,7 @@
       "base-event-frontend",
       "base-chat-frontend",
       "base-calendar-frontend",
+      "base-replay-frontend",
       "base-calculation-frontend",
       "base-release-frontend",
       "auth",

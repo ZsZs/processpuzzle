@@ -11,6 +11,7 @@
     "base-state": "ProcessPuzzle Testbed - Basiszustand",
     "base-event": "ProcessPuzzle Testbed - Base Event",
     "base-chat": "ProcessPuzzle Testbed - Base Chat",
+    "base-replay": "ProcessPuzzle Testbed - Base Replay",
     "base-calendar": "ProcessPuzzle Testbed - Base Calendar",
     "base-calculation": "ProcessPuzzle Testbed - Base Calculation",
     "base-release": "ProcessPuzzle Testbed - Base Release",
@@ -96,6 +97,13 @@
     "base-calendar_card_content_2": "Zeitgebundene und ganztägige Einträge, direkt im Kalender gebucht, verschoben und in der Länge geändert",
     "base-calendar_card_content_3": "Der Kalender legt die Regeln fest — Zeitfenster, Dauer, wie weit im Voraus — und der Server setzt sie durch",
     "base-calendar_card_button": "Base-Calendar-Bibliothek ansehen...",
+    "base-replay_card_title": "Base Replay",
+    "base-replay_card_subtitle": "Wiedergabe sich bewegender Objekte entlang ihrer aufgezeichneten Wege",
+    "base-replay_card_content": "Eine Uhr, eine Zeitleiste der Ereignisse und der Verlauf unter den Objekten, auf einer Seite als Widget track-replay platziert.",
+    "base-replay_card_content_1": "Beliebige bewegte Objekte in einem geografischen oder ebenen Rahmen: Boote, Fahrzeuge, Personen auf einem Grundriss",
+    "base-replay_card_content_2": "Die Objekte kommen aus base-entity-Abfragen, aus gebundenen Sammlungen oder von einem Szenenlader der Anwendung",
+    "base-replay_card_content_3": "Ebenen und Objektformen ergänzt die Anwendung; die Bibliothek bleibt frei von jeder Fachlogik",
+    "base-replay_card_button": "Zur Base-Replay-Bibliothek ...",
     "base-calculation_card_title": "Base Calculation",
     "base-calculation_card_subtitle": "Deklarative Berechnungen über Entitätsdaten",
     "base-calculation_card_content": "Zeilenableitungen, Aggregate, Ranglisten und Entscheidungstabellen, als YAML mit DMN-Semantik definiert und mit FEEL ausgewertet — eine Auftragssumme, eine Serienwertung.",
@@ -345,5 +353,16 @@
     "intro_paragraph_2": "Das Feature ist in zwei sich ergänzende Bibliotheken aufgeteilt, die ein gemeinsames Domänenvokabular verwenden:",
     "intro_frontend_desc": "Angular-Dienste, Stores und Komponenten zum Bearbeiten der Anwendungsdefinition und zum Rendern der Shell, die alles Übrige beherbergt.",
     "intro_backend_desc": "Spring-Boot-Modul, das Anwendungsdefinitionen speichert und sie der Shell zur Laufzeit bereitstellt."
+  },
+  "base-replay": {
+    "overview_tab_label": "Übersicht",
+    "samples_tab_label": "Beispiele",
+    "intro_heading": "ProcessPuzzle Wiedergabe",
+    "intro_paragraph_1": "Eine Wiedergabe zeigt Objekte, die sich entlang ihrer aufgezeichneten Wege bewegen: Eine Uhr spielt sie mit wählbarer Geschwindigkeit ab, eine Zeitleiste markiert, was geschah, und Verlauf, Merkmale und eine Richtungsangabe liegen darunter. Dasselbe Widget dient einem Rennen, einer Lieferroute oder Personen auf einem Grundriss, weil es nur Objekte mit zeitlichen Positionen kennt.",
+    "intro_paragraph_2": "Die Bibliothek ist ein einziges Paket:",
+    "intro_frontend_desc": "Das Szenenmodell und sein Aufbau, die Abspielsteuerung, der Canvas-Renderer, die Bedienelemente und das Widget track-replay. Es gibt kein Backend: Es liest base-entity-Objekte oder die Objekte, die eine Seite bindet.",
+    "frontend_heading": "Frontend — @processpuzzle/base-replay",
+    "samples_desc_1": "Das Widget unten gibt eine generische synthetische Flotte wieder: acht Objekte, die vier Wegpunkte umrunden, ein Tor, ein Bereich, der zur Hälfte erscheint, und Ereignisse an jedem Wegpunkt.",
+    "samples_desc_2": "Starten Sie die Wiedergabe, ziehen Sie entlang der Leiste oder klicken Sie auf eine Markierung der Zeitleiste. Ein Klick auf ein Objekt wählt es aus, Ziehen verschiebt die Ansicht, Scrollen zoomt, und die Schaltflächen zeigen alles oder folgen dem gewählten Objekt."
   }
 }

@@ -1,0 +1,30 @@
+{
+  "title": "Nyomvonal-visszajátszás",
+  "loading": "A visszajátszás betöltése…",
+  "empty": "Még nincs mit visszajátszani.",
+  "error": "A visszajátszás adatait nem sikerült betölteni.",
+  "coarse": "Néhány nyomvonalban nagy hézagok vannak a pozíciók között; a mozgásuk interpolált.",
+  "widgets": {
+    "track_replay": "Nyomvonal-visszajátszás"
+  },
+  "controls": {
+    "play": "Lejátszás",
+    "pause": "Szünet",
+    "speed": "Sebesség",
+    "fit": "Mind látszik",
+    "follow": "A kijelölt követése",
+    "unfollow": "Követés vége",
+    "time": "Idő",
+    "scrubber": "Pozíció a visszajátszásban",
+    "events": "Események"
+  },
+  "compare": {
+    "heading": "A kijelölt és a vele összehasonlított objektum",
+    "hint": "Shift-tel kattintson egy második objektumra, hogy összehasonlítsa a kijelölttel.",
+    "distance": "Távolság",
+    "bearing": "Irány a kijelölt objektumtól",
+    "speed": "Sebesség",
+    "along": "Előre a referencia mentén",
+    "across": "A referenciára merőlegesen, jobbra"
+  }
+}

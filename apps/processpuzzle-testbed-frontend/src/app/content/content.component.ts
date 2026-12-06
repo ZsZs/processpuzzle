@@ -114,6 +114,15 @@ export class ContentComponent {
       translocoPrefix: 'home',
     },
     {
+      icon: 'play_circle',
+      title: 'base-replay_card_title',
+      subtitle: 'base-replay_card_subtitle',
+      content: ['base-replay_card_content', 'base-replay_card_content_1', 'base-replay_card_content_2', 'base-replay_card_content_3'],
+      actions: [{ link: '/base-replay', caption: 'base-replay_card_button', colour: 'primary' }],
+      menuItems: [{ icon: 'open_in_new', label: 'base-replay_card_button', link: '/base-replay' }],
+      translocoPrefix: 'home',
+    },
+    {
       icon: 'calculate',
       title: 'base-calculation_card_title',
       subtitle: 'base-calculation_card_subtitle',

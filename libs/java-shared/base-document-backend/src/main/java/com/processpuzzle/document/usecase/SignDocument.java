@@ -117,10 +117,18 @@ public class SignDocument {
         if (fromPolicy != null && !fromPolicy.isBlank()) {
             return Optional.of(new Signer(fromPolicy, idOf(principal)));
         }
-        if (principal == null || !principal.isMemberOf(orgKey)) {
+        if (principal == null || !isMember(principal, orgKey)) {
             return Optional.empty();
         }
         return principal.displayName().map(name -> new Signer(name, idOf(principal)));
+    }
+
+    /**
+     * Whether the token belongs to {@code orgKey}: the realm of a tenant of its own, or the organization claim of a shared
+     * realm, where the realm is the same for every tenant.
+     */
+    private static boolean isMember(CurrentPrincipal principal, String orgKey) {
+        return principal.isMemberOf(orgKey) || principal.organizations().contains(orgKey);
     }
 
     /** The identity provider's id of whoever is acting, when something is acting and has one. */

@@ -11,6 +11,7 @@
     "base-state": "ProcessPuzzle Testbed - Estado Base",
     "base-event": "ProcessPuzzle Testbed - Base Event",
     "base-chat": "ProcessPuzzle Testbed - Base Chat",
+    "base-replay": "ProcessPuzzle Testbed - Base Replay",
     "base-calendar": "ProcessPuzzle Testbed - Base Calendar",
     "base-calculation": "ProcessPuzzle Testbed - Base Calculation",
     "base-release": "ProcessPuzzle Testbed - Base Release",
@@ -96,6 +97,13 @@
     "base-calendar_card_content_2": "Entradas con hora y de todo el día, reservadas, movidas y redimensionadas en el propio calendario",
     "base-calendar_card_content_3": "El calendario fija las reglas — franjas, duraciones, con cuánta antelación — y el servidor las aplica",
     "base-calendar_card_button": "Ver la biblioteca Base Calendar...",
+    "base-replay_card_title": "Base Replay",
+    "base-replay_card_subtitle": "Reproducción de objetos en movimiento a lo largo de sus trazas",
+    "base-replay_card_content": "Un reloj, una línea de tiempo de eventos y el recorrido bajo los objetos, colocados en una pantalla como el widget track-replay.",
+    "base-replay_card_content_1": "Objetos en movimiento en un marco geográfico o plano: barcos, vehículos, personas sobre un plano",
+    "base-replay_card_content_2": "Los objetos llegan de consultas de base-entity, de colecciones enlazadas o de un cargador de escena de la aplicación",
+    "base-replay_card_content_3": "La aplicación añade capas y formas de objeto; la biblioteca no conoce ningún dominio",
+    "base-replay_card_button": "Ver la biblioteca Base Replay...",
     "base-calculation_card_title": "Base Calculation",
     "base-calculation_card_subtitle": "Cálculos declarativos sobre datos de entidades",
     "base-calculation_card_content": "Derivaciones por fila, agregados, clasificaciones y tablas de decisión, definidos en YAML con semántica DMN y evaluados con FEEL — un total de pedido, una clasificación de serie.",
@@ -345,5 +353,16 @@
     "intro_paragraph_2": "La funcionalidad se divide en dos bibliotecas complementarias que comparten un vocabulario de dominio común:",
     "intro_frontend_desc": "Servicios, stores y componentes Angular para editar la definición de la aplicación y renderizar el shell que aloja todo lo demás.",
     "intro_backend_desc": "Módulo de Spring Boot que persiste las definiciones de aplicación y las sirve al shell en tiempo de ejecución."
+  },
+  "base-replay": {
+    "overview_tab_label": "Resumen",
+    "samples_tab_label": "Ejemplos",
+    "intro_heading": "ProcessPuzzle Reproducción",
+    "intro_paragraph_1": "Una reproducción muestra objetos que se mueven a lo largo de sus trazas grabadas: un reloj las reproduce a la velocidad elegida, una línea de tiempo marca lo ocurrido, y el recorrido, los elementos y una dirección de referencia se dibujan debajo. El mismo widget sirve para una regata, una ruta de reparto o personas sobre un plano, porque solo conoce objetos con posiciones en el tiempo.",
+    "intro_paragraph_2": "La biblioteca es un único paquete:",
+    "intro_frontend_desc": "El modelo de escena y su constructor, el reloj de reproducción, el renderizador de canvas, los controles y el widget track-replay. No tiene backend: lee objetos de base-entity o los objetos que la página enlaza.",
+    "frontend_heading": "Frontend — @processpuzzle/base-replay",
+    "samples_desc_1": "El widget de abajo reproduce una flota sintética genérica: ocho objetos que dan vueltas a cuatro puntos de paso, una puerta, un área que aparece a mitad de recorrido y eventos en cada punto.",
+    "samples_desc_2": "Pulse reproducir, arrastre la barra o haga clic en una marca de la línea de tiempo para ir a ella. Haga clic en un objeto para seleccionarlo, arrastre para desplazar, use la rueda para ampliar, y los botones muestran todo o siguen el objeto seleccionado."
   }
 }

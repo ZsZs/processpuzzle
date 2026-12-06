@@ -24,6 +24,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -212,6 +213,30 @@ class SignDocumentTest {
                 document.getRoles(), document.getPorts());
         stub(document, snapshot(1L, "intro"));
         when(principal.isMemberOf(ORG)).thenReturn(false);
+        SignDocument useCase = useCase();
+
+        assertThatThrownBy(() -> useCase.execute(ORG, ID, "employee", "e-1", null))
+                .isInstanceOf(DocumentAccessDeniedException.class);
+        verify(signatureRepository, never()).save(any());
+    }
+
+    @Test
+    void aSharedRealmTokenNamingTheOrganizationInItsClaimSigns() {
+        stub(document(), snapshot(1L, "intro"));
+        when(principal.isMemberOf(ORG)).thenReturn(false);
+        when(principal.organizations()).thenReturn(Set.of(ORG));
+
+        DocumentSignature signature = useCase().execute(ORG, ID, "employee", "e-1", null).signature();
+
+        assertThat(signature.getSignedBy()).isEqualTo("Ada Lovelace");
+        verify(signatureRepository).save(any());
+    }
+
+    @Test
+    void aSharedRealmTokenNamingAnotherOrganizationCannotSign() {
+        stub(document(), snapshot(1L, "intro"));
+        when(principal.isMemberOf(ORG)).thenReturn(false);
+        when(principal.organizations()).thenReturn(Set.of("other-org"));
         SignDocument useCase = useCase();
 
         assertThatThrownBy(() -> useCase.execute(ORG, ID, "employee", "e-1", null))

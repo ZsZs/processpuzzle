@@ -1,0 +1,30 @@
+{
+  "title": "Reproducción de trazas",
+  "loading": "Cargando la reproducción…",
+  "empty": "Todavía no hay nada que reproducir.",
+  "error": "No se pudieron cargar los datos de la reproducción.",
+  "coarse": "Algunas trazas tienen grandes huecos entre posiciones; su movimiento se interpola.",
+  "widgets": {
+    "track_replay": "Reproducción de trazas"
+  },
+  "controls": {
+    "play": "Reproducir",
+    "pause": "Pausa",
+    "speed": "Velocidad",
+    "fit": "Ver todo",
+    "follow": "Seguir la selección",
+    "unfollow": "Dejar de seguir",
+    "time": "Tiempo",
+    "scrubber": "Posición en la reproducción",
+    "events": "Eventos"
+  },
+  "compare": {
+    "heading": "Comparación del objeto seleccionado con el comparado",
+    "hint": "Mayús + clic en un segundo objeto para compararlo con el seleccionado.",
+    "distance": "Distancia",
+    "bearing": "Rumbo desde el objeto seleccionado",
+    "speed": "Velocidad",
+    "along": "Por delante a lo largo de la referencia",
+    "across": "Transversal a la referencia, a la derecha"
+  }
+}
