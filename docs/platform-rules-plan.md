@@ -74,9 +74,9 @@ the `_global` rules), `PlatformRuleFacade`, `PlatformRuleStore`, and the host's 
 **Built:** `PLATFORM_RELEASE_ROUTES` (path `platform-release`) and `PlatformReleasePanelComponent`, the same release panel
 over `<root>/organizations/_global/releases`, through `PlatformReleaseService`. The panel is unchanged; `ReleaseService`'s
 root became protected so the subclass can point it at `_global`. Not built: the dry-run dialog. Unverified in a browser.
-Backend: the release endpoint and its guard were not changed; a `_global` release runs the same participants as a
-tenant's, and the design-rights check is the tenant guard — so, **open:** whether a non-staff tenant can release
-`_global` today. Check before exposing the route beyond the admin application.
+**Release is staff-only:** `JwtOrganizationAccessPolicy.requireTenant` now sends `_global` to `requirePlatformAdmin`
+before any tenant check. Before this, an anonymous caller passed every tenant check when `require-authentication` was off,
+so anyone could release `_global`. Covered by `JwtOrganizationAccessPolicyTest` (anonymous, tenant admin, staff).
 
 ### Phase 4 – Wire the designers
 
