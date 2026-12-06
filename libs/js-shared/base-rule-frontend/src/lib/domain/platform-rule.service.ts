@@ -1,19 +1,7 @@
 import { Injectable } from '@angular/core';
+import { PLATFORM_ORGANIZATION_KEY, platformRootOf } from '@processpuzzle/util';
 import { BaseRuleMapper } from './base-rule.mapper';
 import { BaseRuleService } from './base-rule.service';
-
-/** The organization key the platform's own rules are stored under; see the backend's `PlatformRules`. */
-export const PLATFORM_ORGANIZATION_KEY = '_global';
-
-/**
- * The service root of the platform's rules, derived from an organization's: `<host>/organizations/<orgKey>` becomes
- * `<host>/organizations/_global`. Empty when the root does not have that shape — a host that serves rules from
- * somewhere else has no platform rules to read.
- */
-export function platformRootOf(organizationRoot: string): string {
-  const match = /^(.*\/organizations\/)[^/]+\/?$/.exec(organizationRoot ?? '');
-  return match ? match[1] + PLATFORM_ORGANIZATION_KEY : '';
-}
 
 /**
  * Reads the rules of the platform — the conventions the designers apply to every organization's definitions — from the
@@ -33,3 +21,4 @@ export class PlatformRuleService extends BaseRuleService {
   }
 }
 
+export { PLATFORM_ORGANIZATION_KEY, platformRootOf };

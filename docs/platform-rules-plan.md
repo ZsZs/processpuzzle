@@ -70,9 +70,13 @@ warns on a draft. Workflow and state have no rule pass yet; they take the same s
 **Built (`@processpuzzle/base-rule`):** `PLATFORM_RULE_ROUTES` (path `platform-rule`, the list and form of the rule screen over
 the `_global` rules), `PlatformRuleFacade`, `PlatformRuleStore`, and the host's two spreads
 `PLATFORM_RULE_FACADE_PROVIDERS` / `PLATFORM_RULE_ENTITY_FACADES`. The host adds the routes behind its staff guard and
-`PlatformRuleService` reads `<root>/organizations/_global`. Not built: the **release** of `_global` rules — a saved rule is
-a draft until `POST /organizations/_global/releases` runs (the generic release machinery takes any key; the host
-needs a release panel over the `_global` root) — and the dry-run dialog. Unverified in a browser.
+`PlatformRuleService` reads `<root>/organizations/_global`. A saved rule is a draft until it is released.
+**Built:** `PLATFORM_RELEASE_ROUTES` (path `platform-release`) and `PlatformReleasePanelComponent`, the same release panel
+over `<root>/organizations/_global/releases`, through `PlatformReleaseService`. The panel is unchanged; `ReleaseService`'s
+root became protected so the subclass can point it at `_global`. Not built: the dry-run dialog. Unverified in a browser.
+Backend: the release endpoint and its guard were not changed; a `_global` release runs the same participants as a
+tenant's, and the design-rights check is the tenant guard — so, **open:** whether a non-staff tenant can release
+`_global` today. Check before exposing the route beyond the admin application.
 
 ### Phase 4 – Wire the designers
 
