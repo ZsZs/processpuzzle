@@ -5,8 +5,8 @@ import { RUNTIME_CONFIGURATION } from '@processpuzzle/util';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PlatformReleasePanelComponent } from './platform-release-panel.component';
 
-const ORGANIZATION_ROOT = 'http://backend/organizations/acme';
-const PLATFORM_ROOT = 'http://backend/organizations/_global';
+const ORGANIZATION_ROOT = 'https://backend.example.com/organizations/acme';
+const PLATFORM_ROOT = 'https://backend.example.com/organizations/_global';
 
 describe('PlatformReleasePanelComponent', () => {
   const testConfig: TranslocoTestConfig = { translations: { en: {} } };
@@ -25,8 +25,12 @@ describe('PlatformReleasePanelComponent', () => {
   it('reads what is pending, the steps and the history from the platform organization, not the tenant', async () => {
     await render();
 
-    http.expectOne(`${PLATFORM_ROOT}/releases/pending`).flush({ changes: [], problems: [] });
-    http.expectOne(`${PLATFORM_ROOT}/releases/pending/steps`).flush([]);
-    http.expectOne(`${PLATFORM_ROOT}/releases`).flush([]);
+    const pending = http.expectOne(`${PLATFORM_ROOT}/releases/pending`);
+    const steps = http.expectOne(`${PLATFORM_ROOT}/releases/pending/steps`);
+    const history = http.expectOne(`${PLATFORM_ROOT}/releases`);
+    expect([pending.request.method, steps.request.method, history.request.method]).toEqual(['GET', 'GET', 'GET']);
+    pending.flush({ changes: [], problems: [] });
+    steps.flush([]);
+    history.flush([]);
   });
 });
