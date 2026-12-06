@@ -1,5 +1,7 @@
 package com.processpuzzle.rule.domain;
 
+import com.processpuzzle.core.tenancy.PlatformOrganization;
+
 /**
  * The reserved organization that owns the platform's own rules — the conventions the designers apply to every tenant's
  * definitions (see {@code docs/platform-rules-plan.md}).
@@ -12,13 +14,13 @@ package com.processpuzzle.rule.domain;
 public final class PlatformRules {
 
     /** The organization key the platform's rules are stored under. */
-    public static final String ORG_KEY = "_global";
+    public static final String ORG_KEY = PlatformOrganization.KEY;
 
     private PlatformRules() {
     }
 
     /** Whether {@code orgKey} is the platform's reserved organization rather than a tenant. */
     public static boolean isPlatform(String orgKey) {
-        return ORG_KEY.equals(orgKey);
+        return PlatformOrganization.isPlatform(orgKey);
     }
 }
