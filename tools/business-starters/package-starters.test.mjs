@@ -21,6 +21,20 @@ const CONTENTS = `contents:
   assets:
     - assets/modules/inv-stock/launcher.svg
 `;
+const NESTED_NAV = `    nav:
+      icon: inventory
+      labelKey: nav.title
+      children:
+        - id: plan-race
+          label: Plan Race
+          labelKey: route.plan
+          routePath: plan-race
+          children:
+            - id: races
+              label: Races
+              labelKey: route.races
+              routePath: race
+`;
 const MOUNT = `mounts:
   - moduleKey: inv-stock
     basePath: stock
@@ -49,6 +63,24 @@ const refused = (folder, message) =>
 test('a domain starter with prefixed keys and mounts is accepted', () => {
   const { manifest } = readStarter(starter({ 'manifest.yaml': HEAD + CONTENTS + MOUNT }));
   assert.equal(manifest.keyPrefix, 'inv');
+});
+
+test('nested nav items with module-relative routes are accepted', () => {
+  const nestedMount = MOUNT.replace('    nav: { icon: inventory, labelKey: nav.title }\n', NESTED_NAV);
+  const { manifest } = readStarter(starter({ 'manifest.yaml': HEAD + CONTENTS + nestedMount }));
+
+  assert.equal(manifest.mounts[0].nav.children[0].children[0].routePath, 'race');
+});
+
+test('malformed nested nav items are refused', () => {
+  const manifestWith = (nav) => HEAD + CONTENTS + MOUNT.replace('    nav: { icon: inventory, labelKey: nav.title }\n', nav);
+
+  refused(starter({ 'manifest.yaml': manifestWith(NESTED_NAV.replace('routePath: race', 'routePath: ../race')) }),
+    "invalid relative 'routePath'");
+  refused(starter({ 'manifest.yaml': manifestWith(NESTED_NAV.replace('              label: Races\n', '')) }), "without a 'label'");
+  refused(starter({ 'manifest.yaml': manifestWith(NESTED_NAV.replace('              routePath: race', '              extra: race')) }),
+    "unknown field 'extra'");
+  refused(starter({ 'manifest.yaml': manifestWith(NESTED_NAV.replace('id: races', 'id: plan-race')) }), "duplicate 'id'");
 });
 
 test('a key outside the prefix is refused', () => {
