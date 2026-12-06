@@ -79,7 +79,8 @@ public class AppDefinitionValidator {
 
     /**
      * Returns every problem found; no problem of severity {@code ERROR} means the definition may be
-     * persisted.
+     * persisted. A rule's violation is at most a warning here: the rules block at publish time, through
+     * {@link #validateStored}.
      */
     public List<AppValidationProblem> validate(String orgKey, AppDefinitionInput input) {
         if (input == null) {
@@ -88,7 +89,7 @@ public class AppDefinitionValidator {
         }
         List<AppValidationProblem> problems = validateParts(orgKey, input.getId(), input.getName(),
                 input.getTheme(), input.getRegions(), input.getRoutes(), input.getModules(), input.getContexts());
-        problems.addAll(ruleValidator.validate(orgKey, input));
+        problems.addAll(ruleValidator.validateDraft(orgKey, input));
         return problems;
     }
 

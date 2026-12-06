@@ -202,13 +202,14 @@ class PublishAppDefinitionTest {
     }
 
     @Test
-    void aDefinitionTrippingAnErrorRule_isRejected() {
+    void aDefinitionTrippingAnErrorRule_isSavedAsADraftButNotPublished() {
         givenRuleViolations(new RuleEvaluator.Violation("app-id-is-route-safe", "An app id is lowercase letters, digits and single hyphens.", null, Severity.ERROR));
         AppDefinition definition = stored(validGraph());
         when(repository.findByOrgKeyAndId("my-org", "claims-app")).thenReturn(Optional.of(definition));
 
-        assertThatThrownBy(() -> updateAppDefinition.execute("my-org", "claims-app", emptyishInput()))
-                .isInstanceOf(AppDefinitionInvalidException.class);
+        // A draft may be unfinished: the rule only warns while it is being saved...
+        assertThat(updateAppDefinition.execute("my-org", "claims-app", emptyishInput())).isNotNull();
+        // ...and blocks where it matters, when the definition goes live.
         assertThatThrownBy(() -> publishAppDefinition.execute("my-org", "claims-app"))
                 .isInstanceOf(AppDefinitionInvalidException.class);
         assertThat(definition.hasPublishedRevision()).isFalse();

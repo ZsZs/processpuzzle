@@ -2,6 +2,7 @@ package com.processpuzzle.security;
 
 import com.processpuzzle.core.security.CurrentPrincipal;
 import com.processpuzzle.core.tenancy.OrganizationAccessDeniedException;
+import com.processpuzzle.core.tenancy.PlatformOrganization;
 import com.processpuzzle.core.tenancy.OrganizationAccessPolicy;
 import com.processpuzzle.core.tenancy.TenantRoles;
 import org.springframework.stereotype.Component;
@@ -97,6 +98,12 @@ public class JwtOrganizationAccessPolicy implements OrganizationAccessPolicy {
     }
 
     private void requireTenant(String orgKey) {
+        // The platform's own organization is staff's, whoever asks: an unauthenticated caller passes every tenant check
+        // below, so this must come first or a `_global` release would be open whenever authentication is not required.
+        if (PlatformOrganization.isPlatform(orgKey)) {
+            requirePlatformAdmin();
+            return;
+        }
         if (!principal.isAuthenticated()) {
             return;
         }

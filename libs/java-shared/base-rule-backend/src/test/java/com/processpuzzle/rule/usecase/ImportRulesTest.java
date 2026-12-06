@@ -66,6 +66,23 @@ class ImportRulesTest {
     }
 
     @Test
+    void refusesToCreateARuleWhoseIdThePlatformsRuleTakes() throws IOException {
+        when(repository.existsByOrgKeyAndIdAndChannel("_global", "id-is-lowercase", Channel.DRAFT)).thenReturn(true);
+
+        ImportOutcome outcome = importRules.execute("demo", yaml("""
+                rules:
+                  - id: id-is-lowercase
+                    name: Mine
+                    context: Order
+                    expression: "true"
+                """));
+
+        assertThat(outcome.errors()).containsExactly("Rule 'id-is-lowercase' already exists.");
+        assertThat(outcome.created()).isZero();
+        verify(repository, never()).save(any(RuleDefinition.class));
+    }
+
+    @Test
     void updatesEveryFieldOfAnExistingRuleInPlace() throws IOException {
         RuleDefinition existing = new RuleDefinition("demo", "max-quantity", "Old", "old desc",
                 "Invoice", "false", Severity.INFO, "old msg", "old.id", null, false, true,

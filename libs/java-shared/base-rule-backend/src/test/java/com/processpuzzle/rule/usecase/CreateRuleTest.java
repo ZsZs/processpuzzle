@@ -51,6 +51,26 @@ class CreateRuleTest {
     }
 
     @Test
+    void refusesAnIdThePlatformsRuleAlreadyTakes() {
+        when(repository.existsByOrgKeyAndIdAndChannel("demo", "id-is-lowercase", Channel.DRAFT)).thenReturn(false);
+        when(repository.existsByOrgKeyAndIdAndChannel("_global", "id-is-lowercase", Channel.DRAFT)).thenReturn(true);
+
+        assertThatThrownBy(() -> createRule.execute("demo", input("id-is-lowercase", null)))
+                .isInstanceOf(RuleAlreadyExistsException.class);
+        verify(repository, never()).save(any(RuleDefinition.class));
+    }
+
+    @Test
+    void letsThePlatformCreateItsOwnRules() {
+        when(repository.existsByOrgKeyAndIdAndChannel("_global", "own-rule", Channel.DRAFT)).thenReturn(false);
+        when(repository.save(any(RuleDefinition.class))).thenAnswer(call -> call.getArgument(0));
+
+        assertThat(createRule.execute("_global", input("own-rule", null)).getOrgKey()).isEqualTo("_global");
+        // Its own id is checked once, as for any organization — not a second time as "the platform's".
+        verify(repository, times(1)).existsByOrgKeyAndIdAndChannel("_global", "own-rule", Channel.DRAFT);
+    }
+
+    @Test
     void validatesTheExtendsLinkBeforePersisting() {
         when(repository.existsByOrgKeyAndIdAndChannel("demo", "child", Channel.DRAFT)).thenReturn(false);
         when(repository.save(any(RuleDefinition.class))).thenAnswer(call -> call.getArgument(0));

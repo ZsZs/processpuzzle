@@ -128,7 +128,7 @@ public class RuleEngine implements AutoCloseable {
         if (source == null) {
             throw new IllegalArgumentException("Rule not registered: " + key);
         }
-        return evaluateSource(key, source, entityData);
+        return evaluateSource(key, source, entityData, key.orgKey());
     }
 
     /**
@@ -137,20 +137,29 @@ public class RuleEngine implements AutoCloseable {
      * than another request; neither may replace the expression used by other transactions.
      */
     public boolean evaluate(RuleKey key, String expression, Map<String, Object> entityData) {
+        return evaluate(key, expression, entityData, key.orgKey());
+    }
+
+    /**
+     * As {@link #evaluate(RuleKey, String, Map)}, but reading units and exchange rates from {@code unitsOrgKey}'s
+     * catalog rather than the rule owner's. A platform rule belongs to no tenant, yet {@code qty()} and
+     * {@code money()} in it must mean what they mean to the tenant whose object it is judging.
+     */
+    public boolean evaluate(RuleKey key, String expression, Map<String, Object> entityData, String unitsOrgKey) {
         String wrapped = wrap(expression);
         CompiledRule cached = threadContext.get().ruleFunctions.get(key);
         Source snapshot = cached != null && cached.source().getCharacters().toString().equals(wrapped)
                 ? cached.source() : source(key, wrapped);
-        return evaluateSource(key, snapshot, entityData);
+        return evaluateSource(key, snapshot, entityData, unitsOrgKey);
     }
 
-    private boolean evaluateSource(RuleKey key, Source source, Map<String, Object> entityData) {
+    private boolean evaluateSource(RuleKey key, Source source, Map<String, Object> entityData, String unitsOrgKey) {
         ThreadContext tc = threadContext.get();
         CompiledRule compiled = tc.ruleFunctions.compute(key, (k, cached) ->
                 cached != null && cached.source() == source
                         ? cached : new CompiledRule(source, tc.context.eval(source)));
-        tc.bindings.useCatalog(catalogs.forOrganization(key.orgKey()));
-        tc.bindings.useRates(rates.forOrganization(key.orgKey()));
+        tc.bindings.useCatalog(catalogs.forOrganization(unitsOrgKey));
+        tc.bindings.useRates(rates.forOrganization(unitsOrgKey));
         Value result = compiled.function().execute(EntityProxy.wrap(entityData));
         return result.asBoolean();
     }

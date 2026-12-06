@@ -3,6 +3,7 @@ package com.processpuzzle.security;
 import com.processpuzzle.core.security.CurrentPrincipal;
 import com.processpuzzle.core.tenancy.OrganizationAccessDeniedException;
 import com.processpuzzle.core.tenancy.OrganizationGuard;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -156,5 +157,23 @@ class JwtOrganizationAccessPolicyTest {
     @Test
     void anUnauthenticatedRequestSeesEveryRestrictedEntryToo() {
         assertThat(policy.hasAnyRole(List.of("claims-auditor"))).isTrue();
+    }
+
+    /**
+     * The platform's organization is staff's alone. An anonymous caller passes every tenant check, so this is the case
+     * that would open a `_global` release whenever authentication is not required.
+     */
+    @Test
+    void theRulesOfThePlatformAreStaffsWhoeverAsks() {
+        SecurityContextHolder.clearContext();
+        assertThatThrownBy(() -> policy.requireDesign("_global"))
+                .isInstanceOf(OrganizationAccessDeniedException.class);
+
+        SecurityTestTokens.authenticateAs("_global", "ada", "org-admin");
+        assertThatThrownBy(() -> policy.requireDesign("_global"))
+                .isInstanceOf(OrganizationAccessDeniedException.class);
+
+        SecurityTestTokens.authenticateAsPlatformStaff();
+        assertThatCode(() -> policy.requireDesign("_global")).doesNotThrowAnyException();
     }
 }
