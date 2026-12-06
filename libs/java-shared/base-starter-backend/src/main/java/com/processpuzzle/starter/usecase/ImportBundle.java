@@ -227,25 +227,35 @@ public class ImportBundle {
                                                      List<String> recordFiles, Map<String, Map<String, String>> kept,
                                                      Map<String, Set<String>> removed, List<ImportReport.Item> items, String importedBy) {
         for (Map.Entry<DefinitionImportParticipant, List<String>> step : plan.entrySet()) {
-            DefinitionImportParticipant participant = step.getKey();
-            Set<String> removedOfKind = removed.computeIfAbsent(participant.kind(), kind -> new LinkedHashSet<>());
-            Set<String> keptOfKind = kept.getOrDefault(participant.kind(), Map.of()).keySet();
-            for (String file : step.getValue()) {
-                ParticipantResult result = keptOfKind.isEmpty()
-                        ? participant.apply(orgKey, file, bundle.file(file))
-                        : applyAround(orgKey, participant, file, bundle.file(file), keptOfKind, items);
-
-                if (result.isRejected()) {
-                    return Optional.of(result.errors().stream().map(message -> new ImportReport.Error(file, message)).toList());
-                }
-                for (ImportedItem item : result.items()) {
-                    boolean existed = removedOfKind.remove(item.key()) || item.action() == ImportedItem.Action.UPDATE;
-                    items.add(new ImportReport.Item(participant.kind(), item.key(),
-                            existed ? ImportReport.Action.UPDATE : ImportReport.Action.CREATE));
-                }
+            Optional<List<ImportReport.Error>> refusal = writeDefinitions(orgKey, bundle, step.getKey(), step.getValue(), kept, removed, items);
+            if (refusal.isPresent()) {
+                return refusal;
             }
         }
         return writeRecords(orgKey, bundle, recordFiles, items, importedBy);
+    }
+
+    private Optional<List<ImportReport.Error>> writeDefinitions(String orgKey, StarterBundle bundle,
+                                                               DefinitionImportParticipant participant, List<String> files,
+                                                               Map<String, Map<String, String>> kept,
+                                                               Map<String, Set<String>> removed, List<ImportReport.Item> items) {
+        Set<String> removedOfKind = removed.computeIfAbsent(participant.kind(), kind -> new LinkedHashSet<>());
+        Set<String> keptOfKind = kept.getOrDefault(participant.kind(), Map.of()).keySet();
+        for (String file : files) {
+            ParticipantResult result = keptOfKind.isEmpty()
+                    ? participant.apply(orgKey, file, bundle.file(file))
+                    : applyAround(orgKey, participant, file, bundle.file(file), keptOfKind, items);
+
+            if (result.isRejected()) {
+                return Optional.of(result.errors().stream().map(message -> new ImportReport.Error(file, message)).toList());
+            }
+            for (ImportedItem item : result.items()) {
+                boolean existed = removedOfKind.remove(item.key()) || item.action() == ImportedItem.Action.UPDATE;
+                items.add(new ImportReport.Item(participant.kind(), item.key(),
+                        existed ? ImportReport.Action.UPDATE : ImportReport.Action.CREATE));
+            }
+        }
+        return Optional.empty();
     }
 
     /**
@@ -359,10 +369,16 @@ public class ImportBundle {
     }
 
     private static ModuleMountPort.MountHint hintOf(StarterManifest.Mount mount) {
-        ModuleMountPort.Nav nav = mount.nav() == null ? null : new ModuleMountPort.Nav(mount.nav().icon(), mount.nav().labelKey());
+        ModuleMountPort.Nav nav = mount.nav() == null ? null : new ModuleMountPort.Nav(mount.nav().icon(), mount.nav().labelKey(),
+                mount.nav().children().stream().map(ImportBundle::navItemOf).toList());
         StarterManifest.Launcher launcher = mount.launcher();
         return new ModuleMountPort.MountHint(mount.moduleKey(), mount.basePath(), nav, launcher == null ? null
                 : new ModuleMountPort.Launcher(launcher.image(), launcher.titleKey(), launcher.subtitleKey(), launcher.contentKeys(), launcher.link()));
+    }
+
+    private static ModuleMountPort.NavItem navItemOf(StarterManifest.NavItem item) {
+        return new ModuleMountPort.NavItem(item.id(), item.label(), item.labelKey(), item.icon(), item.routePath(),
+                item.children().stream().map(ImportBundle::navItemOf).toList());
     }
 
     /** Every participant's definitions, dependents first; by kind, the keys that were removed. */
@@ -458,25 +474,35 @@ public class ImportBundle {
             if (DefinitionKinds.TRANSLATION.equals(participant.kind()) || DefinitionKinds.ASSET.equals(participant.kind())) {
                 return;
             }
-            for (String file : files) {
-                Set<String> keys = KeyPrefixRules.keysIn(participant, file, bundle.file(file));
-                if (keys.isEmpty()) {
-                    continue;
-                }
-                for (String key : participant.fingerprints(orgKey, keys).keySet()) {
-                    String owner = provenanceRepository.findByOrgKeyAndKindAndKey(orgKey, participant.kind(), key)
-                            .map(provenance -> "the starter '" + provenance.getStarterId() + "'")
-                            .orElse("the organization");
-                    if (participant.supportsUpgrade()) {
-                        kept.computeIfAbsent(participant.kind(), kind -> new LinkedHashMap<>()).put(key, owner);
-                    } else {
-                        errors.add(new ImportReport.Error(file, "The " + participant.kind() + " '" + key
-                                + "' exists already; it belongs to " + owner + ", and this kind cannot keep it."));
-                    }
-                }
-            }
+            keepCollisions(orgKey, bundle, participant, files, errors, kept);
         });
         return kept;
+    }
+
+    private void keepCollisions(String orgKey, StarterBundle bundle, DefinitionImportParticipant participant, List<String> files,
+                                List<ImportReport.Error> errors, Map<String, Map<String, String>> kept) {
+        for (String file : files) {
+            Set<String> keys = KeyPrefixRules.keysIn(participant, file, bundle.file(file));
+            if (keys.isEmpty()) {
+                continue;
+            }
+            for (String key : participant.fingerprints(orgKey, keys).keySet()) {
+                keepCollision(orgKey, participant, file, key, errors, kept);
+            }
+        }
+    }
+
+    private void keepCollision(String orgKey, DefinitionImportParticipant participant, String file, String key,
+                               List<ImportReport.Error> errors, Map<String, Map<String, String>> kept) {
+        String owner = provenanceRepository.findByOrgKeyAndKindAndKey(orgKey, participant.kind(), key)
+                .map(provenance -> "the starter '" + provenance.getStarterId() + "'")
+                .orElse("the organization");
+        if (participant.supportsUpgrade()) {
+            kept.computeIfAbsent(participant.kind(), kind -> new LinkedHashMap<>()).put(key, owner);
+        } else {
+            errors.add(new ImportReport.Error(file, "The " + participant.kind() + " '" + key
+                    + "' exists already; it belongs to " + owner + ", and this kind cannot keep it."));
+        }
     }
 
     /** A replacing install would remove the definitions of every domain starter the organization holds. */

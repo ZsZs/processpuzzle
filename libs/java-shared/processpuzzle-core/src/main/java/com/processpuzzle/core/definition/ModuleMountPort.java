@@ -37,8 +37,27 @@ public interface ModuleMountPort {
     record MountHint(String moduleKey, String basePath, Nav nav, Launcher launcher) {
     }
 
-    /** @param labelKey a text of the module's own translations, relative to its scope */
-    record Nav(String icon, String labelKey) {
+    /**
+     * @param labelKey a text of the module's own translations, relative to its scope
+     * @param children nested links below the mount's sidenav entry
+     */
+    record Nav(String icon, String labelKey, List<NavItem> children) {
+
+        public Nav {
+            children = children == null ? List.of() : List.copyOf(children);
+        }
+
+        public Nav(String icon, String labelKey) {
+            this(icon, labelKey, List.of());
+        }
+    }
+
+    /** A nested sidenav entry; its route and translation key are relative to the mounted module. */
+    record NavItem(String id, String label, String labelKey, String icon, String routePath, List<NavItem> children) {
+
+        public NavItem {
+            children = children == null ? List.of() : List.copyOf(children);
+        }
     }
 
     /**

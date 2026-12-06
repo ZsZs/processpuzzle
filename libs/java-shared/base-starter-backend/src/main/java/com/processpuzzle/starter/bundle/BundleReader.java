@@ -48,7 +48,8 @@ public class BundleReader {
     private static final Set<String> COMMON_FIELDS = Set.of("id", "minVersion");
     private static final String LAUNCHER = "launcher";
     private static final Set<String> MOUNT_FIELDS = Set.of("moduleKey", "basePath", "nav", LAUNCHER);
-    private static final Set<String> NAV_FIELDS = Set.of("icon", "labelKey");
+    private static final Set<String> NAV_FIELDS = Set.of("icon", "labelKey", "children");
+    private static final Set<String> NAV_ITEM_FIELDS = Set.of("id", "label", "labelKey", "icon", "routePath", "children");
     private static final Set<String> LAUNCHER_FIELDS = Set.of("image", "titleKey", "subtitleKey", "contentKeys", "link");
     /** Short, lower case, no dash: the dash is what separates it from the rest of a key. */
     private static final Pattern KEY_PREFIX = Pattern.compile("[a-z][a-z0-9]{1,15}");
@@ -59,6 +60,9 @@ public class BundleReader {
      */
     private static final Pattern BASE_PATH_CHARACTERS = Pattern.compile("[a-z0-9/-]+");
     private static final Pattern ADJACENT_SEPARATORS = Pattern.compile("[/-]{2}");
+    private static final Pattern NAV_ITEM_ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]*");
+    private static final Pattern NAV_ROUTE_PATH = Pattern.compile(
+            "(?:[a-z0-9]+(?:-[a-z0-9]+)*|:[A-Za-z][A-Za-z0-9]*)(?:/(?:[a-z0-9]+(?:-[a-z0-9]+)*|:[A-Za-z][A-Za-z0-9]*))*");
     private static final String MODULE_ASSET = "module:";
     /** The owner kind of an application's translations and assets: {@code <group>/apps/<app id>/<path>}. */
     private static final String APP_OWNED = "apps";
@@ -177,9 +181,30 @@ public class BundleReader {
         unknownField(mount, MOUNT_FIELDS, prefix);
         if (mount.path("nav").isObject()) {
             unknownField(mount.get("nav"), NAV_FIELDS, prefix + "nav.");
+            JsonNode children = mount.path("nav").path("children");
+            if (!children.isMissingNode() && !children.isNull() && !children.isArray()) {
+                throw BundleRejectedException.invalid(MANIFEST, prefix + "nav.children must be a list.");
+            }
+            for (int index = 0; index < children.size(); index++) {
+                requireKnownNavItemFields(children.get(index), prefix + "nav.children[" + index + "].");
+            }
         }
         if (mount.path(LAUNCHER).isObject()) {
             unknownField(mount.get(LAUNCHER), LAUNCHER_FIELDS, prefix + LAUNCHER + ".");
+        }
+    }
+
+    private void requireKnownNavItemFields(JsonNode item, String prefix) {
+        if (!item.isObject()) {
+            throw BundleRejectedException.invalid(MANIFEST, prefix + " must be an object.");
+        }
+        unknownField(item, NAV_ITEM_FIELDS, prefix);
+        JsonNode children = item.path("children");
+        if (!children.isMissingNode() && !children.isNull() && !children.isArray()) {
+            throw BundleRejectedException.invalid(MANIFEST, prefix + "children must be a list.");
+        }
+        for (int index = 0; index < children.size(); index++) {
+            requireKnownNavItemFields(children.get(index), prefix + "children[" + index + "].");
         }
     }
 
@@ -340,6 +365,9 @@ public class BundleReader {
         if (mount.nav() != null && isBlank(mount.nav().labelKey())) {
             throw BundleRejectedException.invalid(MANIFEST, where + " has a nav item without a 'labelKey'.");
         }
+        if (mount.nav() != null) {
+            validateNavItems(mount.nav().children(), where + " nav", new LinkedHashSet<>());
+        }
         StarterManifest.Launcher launcher = mount.launcher();
         if (launcher == null) {
             return;
@@ -350,6 +378,24 @@ public class BundleReader {
         if (launcher.image() != null && !launcher.image().startsWith(MODULE_ASSET)) {
             throw BundleRejectedException.invalid(MANIFEST, where + ": a launcher image is an asset of the module, '"
                     + MODULE_ASSET + "<path>'.");
+        }
+    }
+
+    private void validateNavItems(List<StarterManifest.NavItem> items, String where, Set<String> ids) {
+        for (StarterManifest.NavItem item : items) {
+            if (isBlank(item.id()) || !NAV_ITEM_ID.matcher(item.id()).matches() || !ids.add(item.id())) {
+                throw BundleRejectedException.invalid(MANIFEST, where + " has a nav child with a missing, invalid or duplicate 'id'.");
+            }
+            if (isBlank(item.label())) {
+                throw BundleRejectedException.invalid(MANIFEST, where + " has a nav child without a 'label'.");
+            }
+            if (item.routePath() != null && !NAV_ROUTE_PATH.matcher(item.routePath()).matches()) {
+                throw BundleRejectedException.invalid(MANIFEST, where + " has a nav child with an invalid relative 'routePath'.");
+            }
+            if ((item.routePath() == null || item.routePath().isBlank()) && item.children().isEmpty()) {
+                throw BundleRejectedException.invalid(MANIFEST, where + " has a nav child with neither a 'routePath' nor children.");
+            }
+            validateNavItems(item.children(), where + " nav child '" + item.id() + "'", ids);
         }
     }
 
