@@ -2,8 +2,12 @@ package com.processpuzzle.workflow.definition.adapters.inbound.release;
 
 import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.core.definition.DefinitionKinds;
+import com.processpuzzle.core.definition.DefinitionRuleEvaluator;
+import com.processpuzzle.core.definition.DefinitionRuleProblems;
 import com.processpuzzle.core.definition.DefinitionReference;
+import com.processpuzzle.core.definition.PendingChange;
 import com.processpuzzle.core.definition.ReleaseProblem;
+import com.processpuzzle.workflow.definition.adapters.inbound.WorkflowDefinitionMapper;
 import com.processpuzzle.workflow.definition.domain.ArtifactDefinition;
 import com.processpuzzle.workflow.definition.domain.ArtifactDefinitionRepository;
 import com.processpuzzle.workflow.definition.domain.ArtifactUse;
@@ -71,6 +75,9 @@ import org.springframework.stereotype.Component;
 public class WorkflowReleaseParticipant extends DefinitionReleaseParticipant<Workflow> {
 
     /** The statuses of an instance that still runs. */
+    /** The rule context the workflow designer's descriptor names, which is what a rule for a workflow declares. */
+    static final String RULE_CONTEXT = "Workflow";
+
     static final Set<WorkflowInstanceStatus> RUNNING = EnumSet.of(WorkflowInstanceStatus.ACTIVE, WorkflowInstanceStatus.SUSPENDED);
 
     private final WorkflowRepository repository;
@@ -81,12 +88,16 @@ public class WorkflowReleaseParticipant extends DefinitionReleaseParticipant<Wor
     private final TaskDefinitionRepository tasks;
     private final StateMachineCatalogPort machines;
     private final EventCatalogPort eventCatalog;
+    private final WorkflowDefinitionMapper mapper;
+    private final DefinitionRuleEvaluator rules;
 
     public WorkflowReleaseParticipant(WorkflowRepository repository, WorkflowDiagramRepository diagrams,
                                       WorkflowInstanceRepository instances, ApplicationEventPublisher events,
                                       ArtifactDefinitionRepository artifacts, TaskDefinitionRepository tasks,
                                       ObjectProvider<StateMachineCatalogPort> machines,
-                                      ObjectProvider<EventCatalogPort> eventCatalog) {
+                                      ObjectProvider<EventCatalogPort> eventCatalog,
+                                      WorkflowDefinitionMapper mapper,
+                                      ObjectProvider<DefinitionRuleEvaluator> rules) {
         super(DefinitionKinds.WORKFLOW, DefinitionKinds.WORKFLOW_ORDER, repository);
         this.repository = repository;
         this.diagrams = diagrams;
@@ -96,6 +107,8 @@ public class WorkflowReleaseParticipant extends DefinitionReleaseParticipant<Wor
         this.tasks = tasks;
         this.machines = machines.getIfUnique(NoStateMachineCatalogPort::new);
         this.eventCatalog = eventCatalog.getIfUnique(PermitAllEventCatalogPort::new);
+        this.mapper = mapper;
+        this.rules = rules.getIfAvailable(() -> DefinitionRuleEvaluator.NONE);
     }
 
     /**
@@ -192,6 +205,22 @@ public class WorkflowReleaseParticipant extends DefinitionReleaseParticipant<Wor
         problems.addAll(unhandledTransitions(orgKey, drafts.values()));
         problems.addAll(unfilledThrowParameters(orgKey, drafts.values()));
         problems.addAll(withoutTasks(drafts.values()));
+        problems.addAll(brokenRules(orgKey, drafts));
+        return problems;
+    }
+
+    /**
+     * What the rules for a workflow — the platform's and the organization's — find in each draft this release changes.
+     * An unchanged workflow is live already, and refusing it now would block every release.
+     */
+    private List<ReleaseProblem> brokenRules(String orgKey, Map<String, Workflow> drafts) {
+        List<ReleaseProblem> problems = new ArrayList<>();
+        for (PendingChange change : pending(orgKey)) {
+            Workflow draft = drafts.get(change.key());
+            if (draft != null) {
+                problems.addAll(DefinitionRuleProblems.of(rules, orgKey, RULE_CONTEXT, kind(), draft.getId(), mapper.toModel(draft)));
+            }
+        }
         return problems;
     }
 

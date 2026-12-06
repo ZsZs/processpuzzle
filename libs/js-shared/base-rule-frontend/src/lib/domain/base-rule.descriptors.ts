@@ -57,6 +57,10 @@ function createBaseRuleAttrDescriptors(getContextOptions: () => Array<Selectable
   return [flexBoxContainer];
 }
 
-export function createBaseRuleDescriptor(getContextOptions: () => Array<Selectable> = () => []): BaseEntityDescriptor {
-  return new BaseEntityDescriptor({ entityName: 'Base Rule', attrDescriptors: createBaseRuleAttrDescriptors(getContextOptions) });
+/**
+ * @param entityName what the screen is called, which is also its route segment: the platform's rules share every attribute
+ *   of an organization's own but are a screen of their own, so they name themselves.
+ */
+export function createBaseRuleDescriptor(getContextOptions: () => Array<Selectable> = () => [], entityName = 'Base Rule'): BaseEntityDescriptor {
+  return new BaseEntityDescriptor({ entityName, attrDescriptors: createBaseRuleAttrDescriptors(getContextOptions) });
 }

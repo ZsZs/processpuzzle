@@ -14,7 +14,7 @@ export type PublishOutcome = { released: Release } | { refused: PendingRelease }
 @Injectable({ providedIn: 'root' })
 export class ReleaseService {
   private readonly http = inject(HttpClient);
-  private readonly root = serviceRootOf(inject(RUNTIME_CONFIGURATION), 'RELEASE_SERVICE_ROOT');
+  protected root = serviceRootOf(inject(RUNTIME_CONFIGURATION), 'RELEASE_SERVICE_ROOT');
 
   /** The dry run: every pending definition and every problem, without releasing anything. */
   pending(): Observable<PendingRelease> {

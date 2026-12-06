@@ -2,6 +2,7 @@ package com.processpuzzle.rule.usecase;
 
 import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.rule.adapter.inbound.RuleMapper;
+import com.processpuzzle.rule.domain.PlatformRules;
 import com.processpuzzle.rule.domain.RuleDefinition;
 import com.processpuzzle.rule.domain.RuleDefinitionRepository;
 import com.processpuzzle.rule.model.RuleDefinitionInput;
@@ -29,6 +30,11 @@ public class CreateRule {
         // An explicit existence check rather than relying on save(): with an assigned composite id
         // save() merges, so a create would silently overwrite instead of conflicting.
         if (repository.existsByOrgKeyAndIdAndChannel(orgKey, input.getId(), Channel.DRAFT)) {
+            throw new RuleAlreadyExistsException(orgKey, input.getId());
+        }
+        // A platform rule's id is taken for every tenant: evaluation would ignore the tenant's rule of that id.
+        if (!PlatformRules.isPlatform(orgKey)
+                && repository.existsByOrgKeyAndIdAndChannel(PlatformRules.ORG_KEY, input.getId(), Channel.DRAFT)) {
             throw new RuleAlreadyExistsException(orgKey, input.getId());
         }
         extendsValidator.validate(orgKey, input.getId(), input.getExtendsRuleId());

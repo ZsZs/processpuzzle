@@ -9,6 +9,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -47,8 +49,10 @@ public class BundleReader {
     private static final Set<String> V3_FIELDS = union(V2_FIELDS, Set.of("keyPrefix", "mounts"));
     private static final Set<String> COMMON_FIELDS = Set.of("id", "minVersion");
     private static final String LAUNCHER = "launcher";
+    private static final String NAV_CHILDREN = "children";
     private static final Set<String> MOUNT_FIELDS = Set.of("moduleKey", "basePath", "nav", LAUNCHER);
-    private static final Set<String> NAV_FIELDS = Set.of("icon", "labelKey");
+    private static final Set<String> NAV_FIELDS = Set.of("icon", "labelKey", NAV_CHILDREN);
+    private static final Set<String> NAV_ITEM_FIELDS = Set.of("id", "label", "labelKey", "icon", "routePath", NAV_CHILDREN);
     private static final Set<String> LAUNCHER_FIELDS = Set.of("image", "titleKey", "subtitleKey", "contentKeys", "link");
     /** Short, lower case, no dash: the dash is what separates it from the rest of a key. */
     private static final Pattern KEY_PREFIX = Pattern.compile("[a-z][a-z0-9]{1,15}");
@@ -59,6 +63,7 @@ public class BundleReader {
      */
     private static final Pattern BASE_PATH_CHARACTERS = Pattern.compile("[a-z0-9/-]+");
     private static final Pattern ADJACENT_SEPARATORS = Pattern.compile("[/-]{2}");
+    private static final Pattern NAV_ITEM_ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]*");
     private static final String MODULE_ASSET = "module:";
     /** The owner kind of an application's translations and assets: {@code <group>/apps/<app id>/<path>}. */
     private static final String APP_OWNED = "apps";
@@ -177,9 +182,37 @@ public class BundleReader {
         unknownField(mount, MOUNT_FIELDS, prefix);
         if (mount.path("nav").isObject()) {
             unknownField(mount.get("nav"), NAV_FIELDS, prefix + "nav.");
+            JsonNode children = mount.path("nav").path(NAV_CHILDREN);
+            if (!children.isMissingNode() && !children.isNull() && !children.isArray()) {
+                throw BundleRejectedException.invalid(MANIFEST, prefix + "nav." + NAV_CHILDREN + " must be a list.");
+            }
+            for (int index = 0; index < children.size(); index++) {
+                requireKnownNavItemFields(children.get(index), prefix + "nav." + NAV_CHILDREN + "[" + index + "].");
+            }
         }
         if (mount.path(LAUNCHER).isObject()) {
             unknownField(mount.get(LAUNCHER), LAUNCHER_FIELDS, prefix + LAUNCHER + ".");
+        }
+    }
+
+    private void requireKnownNavItemFields(JsonNode item, String prefix) {
+        Deque<Map.Entry<JsonNode, String>> pending = new ArrayDeque<>();
+        pending.push(Map.entry(item, prefix));
+        while (!pending.isEmpty()) {
+            Map.Entry<JsonNode, String> current = pending.pop();
+            JsonNode currentItem = current.getKey();
+            String currentPrefix = current.getValue();
+            if (!currentItem.isObject()) {
+                throw BundleRejectedException.invalid(MANIFEST, currentPrefix + " must be an object.");
+            }
+            unknownField(currentItem, NAV_ITEM_FIELDS, currentPrefix);
+            JsonNode children = currentItem.path(NAV_CHILDREN);
+            if (!children.isMissingNode() && !children.isNull() && !children.isArray()) {
+                throw BundleRejectedException.invalid(MANIFEST, currentPrefix + NAV_CHILDREN + " must be a list.");
+            }
+            for (int index = children.size() - 1; index >= 0; index--) {
+                pending.push(Map.entry(children.get(index), currentPrefix + NAV_CHILDREN + "[" + index + "]."));
+            }
         }
     }
 
@@ -340,6 +373,9 @@ public class BundleReader {
         if (mount.nav() != null && isBlank(mount.nav().labelKey())) {
             throw BundleRejectedException.invalid(MANIFEST, where + " has a nav item without a 'labelKey'.");
         }
+        if (mount.nav() != null) {
+            validateNavItems(mount.nav().children(), where + " nav", new LinkedHashSet<>());
+        }
         StarterManifest.Launcher launcher = mount.launcher();
         if (launcher == null) {
             return;
@@ -351,6 +387,94 @@ public class BundleReader {
             throw BundleRejectedException.invalid(MANIFEST, where + ": a launcher image is an asset of the module, '"
                     + MODULE_ASSET + "<path>'.");
         }
+    }
+
+    private void validateNavItems(List<StarterManifest.NavItem> items, String where, Set<String> ids) {
+        Deque<Map.Entry<StarterManifest.NavItem, String>> pending = new ArrayDeque<>();
+        for (int index = items.size() - 1; index >= 0; index--) {
+            pending.push(Map.entry(items.get(index), where));
+        }
+        while (!pending.isEmpty()) {
+            Map.Entry<StarterManifest.NavItem, String> current = pending.pop();
+            StarterManifest.NavItem item = current.getKey();
+            String itemWhere = current.getValue();
+            validateNavItem(item, itemWhere, ids);
+            enqueueNavChildren(item.children(), itemWhere + " nav child '" + item.id() + "'", pending);
+        }
+    }
+
+    private void validateNavItem(StarterManifest.NavItem item, String where, Set<String> ids) {
+        if (isBlank(item.id()) || !NAV_ITEM_ID.matcher(item.id()).matches() || !ids.add(item.id())) {
+            throw BundleRejectedException.invalid(MANIFEST, where + " has a nav child with a missing, invalid or duplicate 'id'.");
+        }
+        if (isBlank(item.label())) {
+            throw BundleRejectedException.invalid(MANIFEST, where + " has a nav child without a 'label'.");
+        }
+        if (item.routePath() != null && !isValidNavRoutePath(item.routePath())) {
+            throw BundleRejectedException.invalid(MANIFEST, where + " has a nav child with an invalid relative 'routePath'.");
+        }
+        if ((item.routePath() == null || item.routePath().isBlank()) && item.children().isEmpty()) {
+            throw BundleRejectedException.invalid(MANIFEST, where + " has a nav child with neither a 'routePath' nor children.");
+        }
+    }
+
+    private void enqueueNavChildren(List<StarterManifest.NavItem> children, String where,
+                                   Deque<Map.Entry<StarterManifest.NavItem, String>> pending) {
+        for (int index = children.size() - 1; index >= 0; index--) {
+            pending.push(Map.entry(children.get(index), where));
+        }
+    }
+
+    private static boolean isValidNavRoutePath(String routePath) {
+        for (String segment : routePath.split("/", -1)) {
+            if (!isValidNavRouteParameter(segment) && !isValidNavRouteSlug(segment)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isValidNavRouteParameter(String segment) {
+        if (segment.length() < 2 || segment.charAt(0) != ':' || !isAsciiLetter(segment.charAt(1))) {
+            return false;
+        }
+        for (int index = 2; index < segment.length(); index++) {
+            if (!isAsciiLetter(segment.charAt(index)) && !isAsciiDigit(segment.charAt(index))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isValidNavRouteSlug(String segment) {
+        if (segment.isEmpty() || !isAsciiLowercaseOrDigit(segment.charAt(0))
+                || !isAsciiLowercaseOrDigit(segment.charAt(segment.length() - 1))) {
+            return false;
+        }
+        boolean previousHyphen = false;
+        for (int index = 0; index < segment.length(); index++) {
+            char character = segment.charAt(index);
+            if (isAsciiLowercaseOrDigit(character)) {
+                previousHyphen = false;
+            } else if (character == '-' && !previousHyphen) {
+                previousHyphen = true;
+            } else {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isAsciiLetter(char character) {
+        return character >= 'a' && character <= 'z' || character >= 'A' && character <= 'Z';
+    }
+
+    private static boolean isAsciiLowercaseOrDigit(char character) {
+        return character >= 'a' && character <= 'z' || isAsciiDigit(character);
+    }
+
+    private static boolean isAsciiDigit(char character) {
+        return character >= '0' && character <= '9';
     }
 
     /** Listed means: a contents file, the icon, or the migration script. Nothing else may ride along. */

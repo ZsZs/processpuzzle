@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import com.processpuzzle.rule.adapter.inbound.dto.RuleYamlDocument;
 import com.processpuzzle.rule.adapter.inbound.dto.RuleYamlEntry;
+import com.processpuzzle.rule.domain.PlatformRules;
 import com.processpuzzle.rule.domain.RuleDefinition;
 import com.processpuzzle.rule.domain.RuleDefinitionRepository;
 import com.processpuzzle.rule.domain.Severity;
@@ -41,6 +42,18 @@ public class ImportRules {
         List<RuleYamlEntry> entries = document.rules() == null ? List.of() : document.rules();
 
         List<String> errors = new ArrayList<>();
+        Map<String, RuleYamlEntry> byId = indexById(entries, errors);
+        checkExtends(orgKey, byId, errors);
+        refuseTakenPlatformIds(orgKey, byId, errors);
+
+        if (!errors.isEmpty()) {
+            return new ImportOutcome(0, 0, errors);
+        }
+        return write(orgKey, byId, errors);
+    }
+
+    /** The entries by id; an entry without one, or repeating one, is reported and left out. */
+    private static Map<String, RuleYamlEntry> indexById(List<RuleYamlEntry> entries, List<String> errors) {
         Map<String, RuleYamlEntry> byId = new LinkedHashMap<>();
         for (RuleYamlEntry entry : entries) {
             if (entry.id() == null || entry.id().isBlank()) {
@@ -51,7 +64,11 @@ public class ImportRules {
                 errors.add("Duplicate rule id within the import file: '" + entry.id() + "'.");
             }
         }
+        return byId;
+    }
 
+    /** Each 'extends' must name a rule of the organization or of the file, and must not close a cycle. */
+    private void checkExtends(String orgKey, Map<String, RuleYamlEntry> byId, List<String> errors) {
         // Only this organization's existing rules can satisfy an 'extends' reference.
         Map<String, String> extendsLinks = new HashMap<>();
         for (RuleDefinition existing : repository.findByOrgKeyAndChannel(orgKey, Channel.DRAFT)) {
@@ -74,36 +91,49 @@ public class ImportRules {
                 errors.add("Rule '" + entry.id() + "' is part of an extends cycle.");
             }
         }
+    }
 
-        if (!errors.isEmpty()) {
-            return new ImportOutcome(0, 0, errors);
+    /** A tenant may not import a rule under an id the platform's rules hold: evaluation would ignore it. */
+    private void refuseTakenPlatformIds(String orgKey, Map<String, RuleYamlEntry> byId, List<String> errors) {
+        if (PlatformRules.isPlatform(orgKey)) {
+            return;
         }
+        for (RuleYamlEntry entry : byId.values()) {
+            if (!repository.existsByOrgKeyAndIdAndChannel(orgKey, entry.id(), Channel.DRAFT)
+                    && repository.existsByOrgKeyAndIdAndChannel(PlatformRules.ORG_KEY, entry.id(), Channel.DRAFT)) {
+                errors.add("Rule '" + entry.id() + "' already exists.");
+            }
+        }
+    }
 
+    /** Creates or updates each entry as a draft, and reports what was written. */
+    private ImportOutcome write(String orgKey, Map<String, RuleYamlEntry> byId, List<String> errors) {
         int created = 0;
-        List<String> written = new java.util.ArrayList<>();
         int updated = 0;
+        List<String> written = new ArrayList<>();
         for (RuleYamlEntry entry : byId.values()) {
             written.add(entry.id());
-            Optional<RuleDefinition> existingOpt = repository.findByOrgKeyAndIdAndChannel(orgKey, entry.id(), Channel.DRAFT);
-            RuleDefinition rule;
-            if (existingOpt.isPresent()) {
-                rule = existingOpt.get();
-                applyEntry(rule, entry);
+            Optional<RuleDefinition> existing = repository.findByOrgKeyAndIdAndChannel(orgKey, entry.id(), Channel.DRAFT);
+            if (existing.isPresent()) {
+                applyEntry(existing.get(), entry);
+                repository.save(existing.get());
                 updated++;
             } else {
-                rule = new RuleDefinition(
-                        orgKey, entry.id(), entry.name(), entry.description(), entry.context(),
-                        entry.expression(), parseSeverity(entry.severity()),
-                        entry.message(), entry.translocoId(), entry.extendsRuleId(),
-                        Boolean.TRUE.equals(entry.override()),
-                        entry.enabled() == null || entry.enabled(),
-                        entry.fields());
+                repository.save(newRule(orgKey, entry));
                 created++;
             }
-            repository.save(rule);
         }
-
         return new ImportOutcome(created, updated, errors, written);
+    }
+
+    private RuleDefinition newRule(String orgKey, RuleYamlEntry entry) {
+        return new RuleDefinition(
+                orgKey, entry.id(), entry.name(), entry.description(), entry.context(),
+                entry.expression(), parseSeverity(entry.severity()),
+                entry.message(), entry.translocoId(), entry.extendsRuleId(),
+                Boolean.TRUE.equals(entry.override()),
+                entry.enabled() == null || entry.enabled(),
+                entry.fields());
     }
 
     /**

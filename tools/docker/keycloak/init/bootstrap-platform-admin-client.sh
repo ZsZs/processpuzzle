@@ -474,6 +474,11 @@ fi
 # own Organization rather than a customer's, because an import is refused with 409 into an
 # organization that already holds entity objects — a gate pointed at a real tenant breaks the day
 # that tenant enters its first row.
+#
+# And a fourth thing since the Custom backend's CustomerOrganizationAccessPolicy.requireDesign asks
+# for more than membership: the realm role `definition-designer` (or `org-admin`). The dry-run import
+# is a design operation, so without that role the gate is refused with 403 organization.access-denied.
+# The narrower role is granted on purpose; `org-admin` would let the gate account administer users.
 ensure_starter_gate() {
   local realm="processpuzzle-custom"
   local username="$1"
@@ -556,6 +561,16 @@ ensure_starter_gate() {
     # The Organizations API takes the bare user id as a JSON string.
     "$KCADM" create "organizations/${org_id}/members" -r "${realm}" -b "\"${user_id}\""
   fi
+
+  # A realm import is skipped for a realm that already exists, so the role may be missing on an
+  # infrastructure that predates it: create it first, and granting it again is a no-op.
+  if ! "$KCADM" get "roles/definition-designer" -r "${realm}" >/dev/null 2>&1; then
+    echo "Creating realm role 'definition-designer' in '${realm}' ..."
+    "$KCADM" create roles -r "${realm}" -s 'name=definition-designer' \
+      -s 'description=May author definitions with the AI assistant (the assistant can only write drafts; publishing is separate).'
+  fi
+  echo "Granting 'definition-designer' to '${username}' ..."
+  "$KCADM" add-roles -r "${realm}" --uusername "${username}" --rolename definition-designer
 }
 
 if [ -n "${STARTER_GATE_USERNAME}" ] && [ -n "${STARTER_GATE_PASSWORD}" ]; then

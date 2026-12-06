@@ -25,3 +25,16 @@ export function serviceRootOf(runtimeConfiguration: object | null | undefined, k
   if (!baseConfiguration) return '';
   return Reflect.get(baseConfiguration, key) ?? Reflect.get(baseConfiguration, 'BACKEND_SERVICE_ROOT') ?? '';
 }
+
+/** The organization key the platform's own definitions — its rules, for one — are stored under; see the backend's `PlatformRules`. */
+export const PLATFORM_ORGANIZATION_KEY = '_global';
+
+/**
+ * The service root of the platform's own definitions, derived from an organization's: `<host>/organizations/<orgKey>`
+ * becomes `<host>/organizations/_global`. Empty when the root does not have that shape — a host that serves from
+ * somewhere else has no platform definitions to reach.
+ */
+export function platformRootOf(organizationRoot: string): string {
+  const match = /^(.*\/organizations\/)[^/]+\/?$/.exec(organizationRoot ?? '');
+  return match ? match[1] + PLATFORM_ORGANIZATION_KEY : '';
+}

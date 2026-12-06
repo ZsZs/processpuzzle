@@ -54,7 +54,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @EntityScan("com.processpuzzle.state.domain")
 @EnableJpaRepositories("com.processpuzzle.state.domain")
 @Import({StateMachineImportParticipant.class, ImportStateMachineDefinitions.class, ExportStateMachineDefinitions.class,
-        DeleteStateMachineDefinition.class, StateMachineReleaseParticipant.class, StateMachineReleaser.class})
+        DeleteStateMachineDefinition.class, StateMachineReleaseParticipant.class, StateMachineReleaser.class, StateMapper.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class StateMachineExportRoundTripTest {
 

@@ -32,6 +32,7 @@ public class RuleEndpoint implements BaseRuleApi {
     private final EvaluateObject evaluateObject;
     private final RuleMapper mapper;
     private final RuleReleaseParticipant releaseParticipant;
+    private final PlatformRuleAccess platformAccess;
 
     public RuleEndpoint(CreateRule createRule,
                         UpdateRule updateRule,
@@ -42,7 +43,8 @@ public class RuleEndpoint implements BaseRuleApi {
                         ExportRules exportRules,
                         EvaluateObject evaluateObject,
                         RuleMapper mapper,
-                        RuleReleaseParticipant releaseParticipant) {
+                        RuleReleaseParticipant releaseParticipant,
+                        PlatformRuleAccess platformAccess) {
         this.createRule = createRule;
         this.updateRule = updateRule;
         this.deleteRule = deleteRule;
@@ -53,22 +55,26 @@ public class RuleEndpoint implements BaseRuleApi {
         this.evaluateObject = evaluateObject;
         this.mapper = mapper;
         this.releaseParticipant = releaseParticipant;
+        this.platformAccess = platformAccess;
     }
 
     @Override
     public ResponseEntity<RuleDefinition> createRule(String orgKey, RuleDefinitionInput input) {
+        platformAccess.require(orgKey);
         com.processpuzzle.rule.domain.RuleDefinition created = createRule.execute(orgKey, input);
         return new ResponseEntity<>(mapper.toModel(created), HttpStatus.CREATED);
     }
 
     @Override
     public ResponseEntity<RuleDefinition> updateRule(String orgKey, String id, RuleDefinitionInput input) {
+        platformAccess.require(orgKey);
         com.processpuzzle.rule.domain.RuleDefinition updated = updateRule.execute(orgKey, id, input);
         return ResponseEntity.ok(mapper.toModel(updated));
     }
 
     @Override
     public ResponseEntity<Void> deleteRule(String orgKey, String id) {
+        platformAccess.require(orgKey);
         deleteRule.execute(orgKey, id);
         return ResponseEntity.noContent().build();
     }
@@ -104,6 +110,7 @@ public class RuleEndpoint implements BaseRuleApi {
 
     @Override
     public ResponseEntity<ImportResult> importRules(String orgKey, MultipartFile file) {
+        platformAccess.require(orgKey);
         try {
             ImportOutcome outcome = importRules.execute(orgKey, file.getInputStream());
             return ResponseEntity.ok(mapper.toModel(outcome));

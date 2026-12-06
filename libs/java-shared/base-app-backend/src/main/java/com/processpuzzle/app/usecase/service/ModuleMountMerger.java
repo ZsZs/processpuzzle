@@ -7,6 +7,7 @@ import com.processpuzzle.app.domain.NavNode;
 import com.processpuzzle.app.domain.Region;
 import com.processpuzzle.core.definition.ModuleMountPort.Launcher;
 import com.processpuzzle.core.definition.ModuleMountPort.MountHint;
+import com.processpuzzle.core.definition.ModuleMountPort.NavItem;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -27,8 +28,12 @@ import java.util.function.Function;
  */
 public final class ModuleMountMerger {
 
-    /** What the merger needs to know of a module: its name, and the path of its first route. */
-    public record ModuleInfo(String name, String landingPath) {
+    /** What the merger needs to know of a module: its name, translation scope, and first route path. */
+    public record ModuleInfo(String name, String translocoScope, String landingPath) {
+
+        public ModuleInfo(String name, String landingPath) {
+            this(name, null, landingPath);
+        }
     }
 
     public record Result(AppGraph graph, List<String> done, Map<String, String> skipped) {
@@ -45,6 +50,11 @@ public final class ModuleMountMerger {
     /** The first route of a module as {@link ModuleInfo} wants it. */
     public static ModuleInfo infoOf(String name, List<AppRoute> routes) {
         return new ModuleInfo(name, routes == null || routes.isEmpty() ? null : routes.getFirst().path());
+    }
+
+    /** The same module information, including its scope for the mounted navigation's labels. */
+    public static ModuleInfo infoOf(String name, String translocoScope, List<AppRoute> routes) {
+        return new ModuleInfo(name, translocoScope, routes == null || routes.isEmpty() ? null : routes.getFirst().path());
     }
 
     /** @param modules the module of a key as the draft holds it, or null when there is none */
@@ -74,8 +84,8 @@ public final class ModuleMountMerger {
                 mountedKeys.add(hint.moduleKey());
                 takenPaths.add(hint.basePath());
                 if (hint.nav() != null) {
-                    navNodes.add(new NavNode(navIdOf(hint.moduleKey()), module.name(), null, hint.nav().icon(),
-                            routePathOf(hint, module), List.of(), List.of()));
+                    navNodes.add(new NavNode(navIdOf(hint.moduleKey()), module.name(), translocoId(module.translocoScope(), hint.nav().labelKey()),
+                            hint.nav().icon(), routePathOf(hint, module), List.of(), navChildren(hint.moduleKey(), module.translocoScope(), hint.basePath(), hint.nav().children())));
                 }
                 done.add(hint.moduleKey());
                 skipped.remove(hint.moduleKey());
@@ -116,6 +126,26 @@ public final class ModuleMountMerger {
     private static String routePathOf(MountHint hint, ModuleInfo module) {
         String landing = hint.launcher() != null && hint.launcher().link() != null ? hint.launcher().link() : module.landingPath();
         return landing == null || landing.isBlank() ? hint.basePath() : hint.basePath() + "/" + landing;
+    }
+
+    private static List<NavNode> navChildren(String moduleKey, String translocoScope, String basePath, List<NavItem> items) {
+        return items.stream().map(item -> new NavNode("nav-" + moduleKey + "-" + item.id(), item.label(),
+                translocoId(translocoScope, item.labelKey()), item.icon(), mountedRoutePath(basePath, item.routePath()), List.of(),
+                navChildren(moduleKey, translocoScope, basePath, item.children()))).toList();
+    }
+
+    private static String translocoId(String scope, String labelKey) {
+        if (labelKey == null || labelKey.isBlank()) {
+            return null;
+        }
+        if (scope == null || scope.isBlank()) {
+            return labelKey;
+        }
+        return scope + "." + labelKey;
+    }
+
+    private static String mountedRoutePath(String basePath, String routePath) {
+        return routePath == null || routePath.isBlank() ? null : basePath + "/" + routePath;
     }
 
     /** The sidenav gets the entries; an application without one — the customer removed it — gets none, and no region is made. */

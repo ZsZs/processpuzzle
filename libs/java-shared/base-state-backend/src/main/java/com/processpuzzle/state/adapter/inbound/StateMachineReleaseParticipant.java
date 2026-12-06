@@ -3,6 +3,8 @@ package com.processpuzzle.state.adapter.inbound;
 import com.processpuzzle.core.definition.CanonicalJson;
 import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.core.definition.DefinitionKinds;
+import com.processpuzzle.core.definition.DefinitionRuleEvaluator;
+import com.processpuzzle.core.definition.DefinitionRuleProblems;
 import com.processpuzzle.core.definition.DefinitionReference;
 import com.processpuzzle.core.definition.MigrationStep;
 import com.processpuzzle.core.definition.PendingChange;
@@ -27,6 +29,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 /**
@@ -46,6 +49,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class StateMachineReleaseParticipant implements ReleaseParticipant {
 
+    /** The rule context the state machine designer's descriptor names, which is what a rule for a machine declares. */
+    static final String RULE_CONTEXT = "State Machine Definition";
+
     /** base-entity's migration operation that maps an attribute's values, the state attribute's among them. */
     static final String MAP_VALUES = "mapValues";
 
@@ -53,13 +59,18 @@ public class StateMachineReleaseParticipant implements ReleaseParticipant {
     private final DiagramDefinitionRepository diagrams;
     private final StateMachineReleaser releaser;
     private final EntityObjectGateway objects;
+    private final StateMapper mapper;
+    private final DefinitionRuleEvaluator rules;
 
     public StateMachineReleaseParticipant(StateMachineDefinitionRepository machines, DiagramDefinitionRepository diagrams,
-                                          StateMachineReleaser releaser, EntityObjectGateway objects) {
+                                          StateMachineReleaser releaser, EntityObjectGateway objects,
+                                          StateMapper mapper, ObjectProvider<DefinitionRuleEvaluator> rules) {
         this.machines = machines;
         this.diagrams = diagrams;
         this.releaser = releaser;
         this.objects = objects;
+        this.mapper = mapper;
+        this.rules = rules.getIfAvailable(() -> DefinitionRuleEvaluator.NONE);
     }
 
     @Override
@@ -122,6 +133,7 @@ public class StateMachineReleaseParticipant implements ReleaseParticipant {
                         "The state machine has no states, so it cannot be released. Add at least one state first."));
             }
         }
+        problems.addAll(brokenRules(orgKey, drafts));
         for (StateMachineDefinition current : machinesOf(orgKey, Channel.RELEASED).values()) {
             StateMachineDefinition draft = drafts.get(current.getEntityName());
             if (draft != null && machineContent(draft).equals(machineContent(current))) {
@@ -130,6 +142,22 @@ public class StateMachineReleaseParticipant implements ReleaseParticipant {
             List<EntityObjectSnapshot> governed = objects.findObjects(orgKey, current.getEntityName());
             if (!governed.isEmpty()) {
                 problems.addAll(problemsFor(current, draft, governed));
+            }
+        }
+        return problems;
+    }
+
+    /**
+     * What the rules for a state machine — the platform's and the organization's — find in each draft this release
+     * changes. An unchanged machine is live already, and refusing it now would block every release.
+     */
+    private List<ReleaseProblem> brokenRules(String orgKey, Map<String, StateMachineDefinition> drafts) {
+        List<ReleaseProblem> problems = new ArrayList<>();
+        for (PendingChange change : pending(orgKey)) {
+            StateMachineDefinition draft = drafts.get(change.key());
+            if (draft != null) {
+                problems.addAll(DefinitionRuleProblems.of(rules, orgKey, RULE_CONTEXT, kind(), draft.getEntityName(),
+                        mapper.toModel(draft)));
             }
         }
         return problems;

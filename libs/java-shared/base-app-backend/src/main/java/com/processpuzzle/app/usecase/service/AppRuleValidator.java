@@ -73,13 +73,26 @@ public class AppRuleValidator {
      *     rule engine is wired
      */
     public List<AppValidationProblem> validate(String orgKey, Object definition) {
+        return evaluate(orgKey, definition, false);
+    }
+
+    /**
+     * As {@link #validate}, for a definition that is being saved rather than published: a rule that says ERROR is
+     * reported as a {@link Severity#WARNING}. A draft is allowed to be unfinished, so a rule only blocks where it
+     * matters — when the definition goes live, which uses {@link #validate} and keeps the rule's own severity.
+     */
+    public List<AppValidationProblem> validateDraft(String orgKey, Object definition) {
+        return evaluate(orgKey, definition, true);
+    }
+
+    private List<AppValidationProblem> evaluate(String orgKey, Object definition, boolean draft) {
         RuleEvaluator evaluator = ruleEvaluatorProvider.getIfAvailable();
         if (evaluator == null || definition == null) {
             return List.of();
         }
 
         return evaluator.evaluate(orgKey, RULE_CONTEXT, asRuleInput(definition)).stream()
-                .map(AppRuleValidator::toProblem)
+                .map(violation -> toProblem(violation, draft))
                 .toList();
     }
 
@@ -98,9 +111,12 @@ public class AppRuleValidator {
      * reads, but the violation does not carry them and an expression is free to walk the entire graph,
      * so pointing at one node would be a guess; the designer shows these at form level.
      */
-    private static AppValidationProblem toProblem(RuleEvaluator.Violation violation) {
-        return new AppValidationProblem("/", errorIdOf(violation), violation.message(),
-                violation.severity() == null ? Severity.ERROR : violation.severity());
+    private static AppValidationProblem toProblem(RuleEvaluator.Violation violation, boolean draft) {
+        Severity severity = violation.severity() == null ? Severity.ERROR : violation.severity();
+        if (draft && severity == Severity.ERROR) {
+            severity = Severity.WARNING;
+        }
+        return new AppValidationProblem("/", errorIdOf(violation), violation.message(), severity);
     }
 
     /**

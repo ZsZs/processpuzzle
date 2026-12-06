@@ -44,10 +44,12 @@ const V2_FIELDS = [
 // Version 3 adds the domain-starter fields; BundleReader accepts the same.
 const V3_FIELDS = [...V2_FIELDS, 'keyPrefix', 'mounts'];
 const MOUNT_FIELDS = ['moduleKey', 'basePath', 'nav', 'launcher'];
-const NAV_FIELDS = ['icon', 'labelKey'];
+const NAV_FIELDS = ['icon', 'labelKey', 'children'];
+const NAV_ITEM_FIELDS = ['id', 'label', 'labelKey', 'icon', 'routePath', 'children'];
 const LAUNCHER_FIELDS = ['image', 'titleKey', 'subtitleKey', 'contentKeys', 'link'];
 const KEY_PREFIX = /^[a-z][a-z0-9]{1,15}$/;
 const BASE_PATH = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*$/;
+const NAV_ITEM_ID = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const MODULE_ASSET = 'module:';
 // The groups whose keys the packager reads to check the prefix early: the list field and the key of each entry, as
 // the feature's import participant reads them. The importer checks every kind again, calculations included.
@@ -280,6 +282,7 @@ function checkMounts(mounts, modules, contents, where) {
     if (mount.nav !== undefined) {
       unknownFields(mount.nav, NAV_FIELDS, `${at}.nav`);
       if (!mount.nav.labelKey) throw new StarterError(`${at}.nav needs a 'labelKey'`);
+      checkNavItems(mount.nav.children, `${at}.nav.children`, new Set());
     }
     if (mount.launcher !== undefined) checkLauncher(mount, contents, `${at}.launcher`);
   });
@@ -291,6 +294,68 @@ function checkMounts(mounts, modules, contents, where) {
         `give the other modules mounts without them`,
     );
   }
+}
+
+function checkNavItems(items, at, ids) {
+  if (items === undefined || items === null) return;
+  if (!Array.isArray(items)) throw new StarterError(`${at} must be a list`);
+  items.forEach((item, index) => {
+    const itemAt = `${at}[${index}]`;
+    unknownFields(item, NAV_ITEM_FIELDS, itemAt);
+    if (typeof item.id !== 'string' || !NAV_ITEM_ID.test(item.id) || ids.has(item.id)) {
+      throw new StarterError(`${itemAt} has a nav child with a missing, invalid or duplicate 'id'`);
+    }
+    ids.add(item.id);
+    if (typeof item.label !== 'string' || !item.label.trim()) {
+      throw new StarterError(`${itemAt} has a nav child without a 'label'`);
+    }
+    if (item.routePath !== undefined && item.routePath !== null
+      && !isValidNavRoutePath(item.routePath)) {
+      throw new StarterError(`${itemAt} has a nav child with an invalid relative 'routePath'`);
+    }
+    checkNavItems(item.children, `${itemAt}.children`, ids);
+  });
+}
+
+function isValidNavRoutePath(path) {
+  return typeof path === 'string'
+    && path.split('/').every(isValidNavRouteSegment);
+}
+
+function isValidNavRouteSegment(segment) {
+  return isValidNavRouteParameter(segment) || isValidNavRouteSlug(segment);
+}
+
+function isValidNavRouteParameter(segment) {
+  if (segment.length < 2 || segment[0] !== ':' || !isAsciiLetter(segment[1])) return false;
+  for (let index = 2; index < segment.length; index++) {
+    if (!isAsciiLetter(segment[index]) && !isAsciiDigit(segment[index])) return false;
+  }
+  return true;
+}
+
+function isValidNavRouteSlug(segment) {
+  if (segment.length === 0 || !isAsciiLowercaseOrDigit(segment[0])
+    || !isAsciiLowercaseOrDigit(segment[segment.length - 1])) return false;
+  let previousHyphen = false;
+  for (const character of segment) {
+    if (isAsciiLowercaseOrDigit(character)) previousHyphen = false;
+    else if (character === '-' && !previousHyphen) previousHyphen = true;
+    else return false;
+  }
+  return true;
+}
+
+function isAsciiLetter(character) {
+  return character >= 'a' && character <= 'z' || character >= 'A' && character <= 'Z';
+}
+
+function isAsciiLowercaseOrDigit(character) {
+  return character >= 'a' && character <= 'z' || isAsciiDigit(character);
+}
+
+function isAsciiDigit(character) {
+  return character >= '0' && character <= '9';
 }
 
 function checkLauncher(mount, contents, at) {

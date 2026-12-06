@@ -1,0 +1,67 @@
+# The platform's own rules — the reserved '_global' organization, evaluated in addition to every tenant's.
+#
+# They guard what the designers produce: a workflow, a state machine. A rule here applies to all tenants, is
+# never shown to them, and only platform-admin may change it (see docs/platform-rules-plan.md). `context` is the
+# entityName of the designer's BaseEntityDescriptor, and an expression sees the whole definition as the designer's
+# form holds it.
+#
+# Rules are applied at release: an ERROR refuses it, a WARNING lets it through once the designer has confirmed it.
+# They are single-document conventions; whether a referenced role, artifact or event exists is checked in code,
+# because a rule cannot look outside the definition it judges.
+#
+# Every expression must resolve to a strict boolean: the backend engine calls Value.asBoolean(), which throws on a
+# truthy non-boolean. New rules start as WARNING, so a mistake in one cannot block every tenant's release.
+rules:
+  # -------------------------------------------------------------------- Workflow
+  - id: workflow-id-is-kebab-case
+    name: Workflow id is kebab-case
+    description: A workflow id is used verbatim in links and in the ids of its instances, so it stays lowercase letters, digits and single hyphens.
+    context: Workflow
+    severity: WARNING
+    enabled: true
+    fields:
+      - id
+    expression: >-
+      /^[a-z0-9]+(-[a-z0-9]+)*$/.test(entity.id || '')
+    message: A workflow id uses lowercase letters, digits and single hyphens, e.g. 'order-fulfilment'.
+    translocoId: rule.workflow.idIsKebabCase
+
+  - id: workflow-has-a-description
+    name: Workflow is described
+    description: Whoever starts or monitors a workflow reads its description first; one without leaves them guessing what it is for.
+    context: Workflow
+    severity: WARNING
+    enabled: true
+    fields:
+      - description
+    expression: >-
+      typeof entity.description === 'string' && entity.description.trim() !== ''
+    message: Describe what this workflow is for.
+    translocoId: rule.workflow.hasADescription
+
+  # --------------------------------------------------------- State Machine Definition
+  - id: state-machine-has-several-states
+    name: State machine has at least two states
+    description: A machine with one state has nothing to move between; it is a field, not a lifecycle.
+    context: State Machine Definition
+    severity: WARNING
+    enabled: true
+    fields:
+      - states
+    expression: >-
+      (entity.states || []).length >= 2
+    message: A state machine needs at least two states to be worth having.
+    translocoId: rule.stateMachine.hasSeveralStates
+
+  - id: state-machine-has-transitions
+    name: State machine can move
+    description: States with no transition between them can never be left; objects would stay in the initial state for good.
+    context: State Machine Definition
+    severity: WARNING
+    enabled: true
+    fields:
+      - transitions
+    expression: >-
+      (entity.states || []).length < 2 || (entity.transitions || []).length > 0
+    message: Add a transition, or no object can leave its first state.
+    translocoId: rule.stateMachine.hasTransitions
