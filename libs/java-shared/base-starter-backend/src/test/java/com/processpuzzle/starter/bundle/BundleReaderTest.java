@@ -425,7 +425,7 @@ class BundleReaderTest {
     void readsNestedNavItemsWithRoutesAndTranslations() {
         String nestedNav = "    nav:\n      icon: sailing\n      labelKey: module.name\n      children:\n"
                 + "        - id: plan-race\n          label: Plan Race\n          labelKey: route.plan-race\n          routePath: plan-race\n"
-                + "          children:\n            - id: races\n              label: Races\n              labelKey: route.race\n              routePath: race/:id\n";
+                + "          children:\n            - id: races\n              label: Races\n              labelKey: route.race\n              routePath: race2/:Boat2\n";
         StarterManifest.Nav nav = read(v2(V3_HEAD + V2_CONTENTS + MOUNT.replace("    nav: { icon: inventory, labelKey: nav.title }\n", nestedNav)))
                 .manifest().mounts().getFirst().nav();
 
@@ -436,7 +436,7 @@ class BundleReaderTest {
             assertThat(plan.children()).singleElement().satisfies(races -> {
                 assertThat(races.id()).isEqualTo("races");
                 assertThat(races.label()).isEqualTo("Races");
-                assertThat(races.routePath()).isEqualTo("race/:id");
+                assertThat(races.routePath()).isEqualTo("race2/:Boat2");
             });
         });
     }
@@ -445,7 +445,7 @@ class BundleReaderTest {
     void refusesMalformedNestedNavItems() {
         String children = "    nav:\n      icon: inventory\n      labelKey: nav.title\n      children:\n        - id: race\n          label: Races\n          routePath: race\n";
 
-        for (String invalidPath : new String[] {"../race", "-race", "race-", "race--course", "race//finish"}) {
+        for (String invalidPath : new String[] {"../race", "-race", "race-", "race--course", "race//finish", "race/:1bad"}) {
             assertInvalid(() -> read(v2(V3_HEAD + V2_CONTENTS + MOUNT.replace("    nav: { icon: inventory, labelKey: nav.title }\n", children)
                     .replace("routePath: race", "routePath: " + invalidPath))), "invalid relative 'routePath'");
         }

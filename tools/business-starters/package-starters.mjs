@@ -50,9 +50,6 @@ const LAUNCHER_FIELDS = ['image', 'titleKey', 'subtitleKey', 'contentKeys', 'lin
 const KEY_PREFIX = /^[a-z][a-z0-9]{1,15}$/;
 const BASE_PATH = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*$/;
 const NAV_ITEM_ID = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
-const NAV_ROUTE_SLUG_CHARACTERS = /^[a-z0-9-]+$/;
-const NAV_ROUTE_ALPHANUMERIC = /[a-z0-9]/;
-const NAV_ROUTE_PARAMETER = /^:[A-Za-z][A-Za-z0-9]*$/;
 const MODULE_ASSET = 'module:';
 // The groups whose keys the packager reads to check the prefix early: the list field and the key of each entry, as
 // the feature's import participant reads them. The importer checks every kind again, calculations included.
@@ -326,11 +323,39 @@ function isValidNavRoutePath(path) {
 }
 
 function isValidNavRouteSegment(segment) {
-  return NAV_ROUTE_PARAMETER.test(segment)
-    || (NAV_ROUTE_SLUG_CHARACTERS.test(segment)
-      && NAV_ROUTE_ALPHANUMERIC.test(segment[0] ?? '')
-      && NAV_ROUTE_ALPHANUMERIC.test(segment[segment.length - 1] ?? '')
-      && !segment.includes('--'));
+  return isValidNavRouteParameter(segment) || isValidNavRouteSlug(segment);
+}
+
+function isValidNavRouteParameter(segment) {
+  if (segment.length < 2 || segment[0] !== ':' || !isAsciiLetter(segment[1])) return false;
+  for (let index = 2; index < segment.length; index++) {
+    if (!isAsciiLetter(segment[index]) && !isAsciiDigit(segment[index])) return false;
+  }
+  return true;
+}
+
+function isValidNavRouteSlug(segment) {
+  if (segment.length === 0 || !isAsciiLowercaseOrDigit(segment[0])
+    || !isAsciiLowercaseOrDigit(segment[segment.length - 1])) return false;
+  let previousHyphen = false;
+  for (const character of segment) {
+    if (isAsciiLowercaseOrDigit(character)) previousHyphen = false;
+    else if (character === '-' && !previousHyphen) previousHyphen = true;
+    else return false;
+  }
+  return true;
+}
+
+function isAsciiLetter(character) {
+  return character >= 'a' && character <= 'z' || character >= 'A' && character <= 'Z';
+}
+
+function isAsciiLowercaseOrDigit(character) {
+  return character >= 'a' && character <= 'z' || isAsciiDigit(character);
+}
+
+function isAsciiDigit(character) {
+  return character >= '0' && character <= '9';
 }
 
 function checkLauncher(mount, contents, at) {

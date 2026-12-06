@@ -64,8 +64,6 @@ public class BundleReader {
     private static final Pattern BASE_PATH_CHARACTERS = Pattern.compile("[a-z0-9/-]+");
     private static final Pattern ADJACENT_SEPARATORS = Pattern.compile("[/-]{2}");
     private static final Pattern NAV_ITEM_ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]*");
-    private static final Pattern NAV_ROUTE_SLUG_CHARACTERS = Pattern.compile("[a-z0-9-]+");
-    private static final Pattern NAV_ROUTE_PARAMETER = Pattern.compile(":[A-Za-z][A-Za-z0-9]*");
     private static final String MODULE_ASSET = "module:";
     /** The owner kind of an application's translations and assets: {@code <group>/apps/<app id>/<path>}. */
     private static final String APP_OWNED = "apps";
@@ -429,7 +427,19 @@ public class BundleReader {
 
     private static boolean isValidNavRoutePath(String routePath) {
         for (String segment : routePath.split("/", -1)) {
-            if (!NAV_ROUTE_PARAMETER.matcher(segment).matches() && !isValidNavRouteSlug(segment)) {
+            if (!isValidNavRouteParameter(segment) && !isValidNavRouteSlug(segment)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isValidNavRouteParameter(String segment) {
+        if (segment.length() < 2 || segment.charAt(0) != ':' || !isAsciiLetter(segment.charAt(1))) {
+            return false;
+        }
+        for (int index = 2; index < segment.length(); index++) {
+            if (!isAsciiLetter(segment.charAt(index)) && !isAsciiDigit(segment.charAt(index))) {
                 return false;
             }
         }
@@ -437,10 +447,34 @@ public class BundleReader {
     }
 
     private static boolean isValidNavRouteSlug(String segment) {
-        return NAV_ROUTE_SLUG_CHARACTERS.matcher(segment).matches()
-                && Character.isLetterOrDigit(segment.charAt(0))
-                && Character.isLetterOrDigit(segment.charAt(segment.length() - 1))
-                && !segment.contains("--");
+        if (segment.isEmpty() || !isAsciiLowercaseOrDigit(segment.charAt(0))
+                || !isAsciiLowercaseOrDigit(segment.charAt(segment.length() - 1))) {
+            return false;
+        }
+        boolean previousHyphen = false;
+        for (int index = 0; index < segment.length(); index++) {
+            char character = segment.charAt(index);
+            if (isAsciiLowercaseOrDigit(character)) {
+                previousHyphen = false;
+            } else if (character == '-' && !previousHyphen) {
+                previousHyphen = true;
+            } else {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isAsciiLetter(char character) {
+        return character >= 'a' && character <= 'z' || character >= 'A' && character <= 'Z';
+    }
+
+    private static boolean isAsciiLowercaseOrDigit(char character) {
+        return character >= 'a' && character <= 'z' || isAsciiDigit(character);
+    }
+
+    private static boolean isAsciiDigit(char character) {
+        return character >= '0' && character <= '9';
     }
 
     /** Listed means: a contents file, the icon, or the migration script. Nothing else may ride along. */
