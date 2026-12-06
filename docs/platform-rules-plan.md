@@ -1,6 +1,6 @@
 # Platform rules – designer validation as base-rule records
 
-2026-12-06 · status: plan agreed; Phases 1–2 implemented for base-app, Phase 4 started with workflow and state (see §3), not yet merged
+2026-12-06 · status: plan agreed; Phases 1–2 implemented for base-app, Phase 3 screen and Phase 4 for workflow and state built (see §3), not yet merged
 
 The designers (App, Workflow, State machine and the other definition editors) apply checks in the background: while a
 form is edited, when it is saved, and before it is published. Today most of them are code. This plan makes the
@@ -67,6 +67,13 @@ warns on a draft. Workflow and state have no rule pass yet; they take the same s
 - A frontend component in `base-rule-frontend` (core) that lists and edits `_global` rules, reusing the generated rule CRUD.
 - The platform-admin application in `processpuzzle-biz` only binds it into its routes and role guard.
 
+**Built (`@processpuzzle/base-rule`):** `PLATFORM_RULE_ROUTES` (path `platform-rule`, the list and form of the rule screen over
+the `_global` rules), `PlatformRuleFacade`, `PlatformRuleStore`, and the host's two spreads
+`PLATFORM_RULE_FACADE_PROVIDERS` / `PLATFORM_RULE_ENTITY_FACADES`. The host adds the routes behind its staff guard and
+`PlatformRuleService` reads `<root>/organizations/_global`. Not built: the **release** of `_global` rules — a saved rule is
+a draft until `POST /organizations/_global/releases` runs (the generic release machinery takes any key; the host
+needs a release panel over the `_global` root) — and the dry-run dialog. Unverified in a browser.
+
 ### Phase 4 – Wire the designers
 
 **Built for workflow and state (backend, release-time only):** a shared port `DefinitionRuleEvaluator` and helper
@@ -104,8 +111,9 @@ Rule expressions and messages of `_global` are therefore visible to tenant users
 1. **Where the admin screen lives.** [platform-admin](platform-admin-extraction.md) moved to the private repository. The
    plan therefore puts everything reusable in core (`base-rule`) and leaves only binding in `processpuzzle-biz`. If you want
    a screen inside this repository instead, Phase 3 changes.
-2. **Which role is platform-admin** in the backend's security configuration, and whether `_global` writes should also
-   require the admin stack's realm.
+2. **Which stack.** Each stack has its own database, so `_global` rules written on the admin stack do not reach the stack
+   tenants use. The screen has to be pointed at the tenant stack's backend (a platform-realm token must be accepted there),
+   or the rules deployed as seed. The role is `platform-admin` (`SecurityProperties.platformAdminAuthority`).
 3. **Violation location.** `RuleViolation` carries no field path, so problems appear at form level. Acceptable now (D1);
    needed if a canvas designer ever wants to mark a node.
 4. **Cost.** GraalJS runs on every save. With few rules this is negligible; revisit if a context grows to dozens.
