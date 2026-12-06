@@ -447,7 +447,7 @@ class AppDefinitionValidatorTest {
     // --- rules of the organization -------------------------------------------------------
 
     @Test
-    void violatedErrorRule_isReportedAndBlocksPersisting() {
+    void violatedErrorRule_isReportedAsAWarningWhenSavingADraft() {
         givenViolations(new RuleEvaluator.Violation("app-id-is-route-safe", "An app id is lowercase letters, digits and single hyphens.", "rule.appDefinition.idIsRouteSafe", Severity.ERROR));
 
         List<AppValidationProblem> problems = validator.validate("my-org", validInput());
@@ -455,6 +455,17 @@ class AppDefinitionValidatorTest {
         assertThat(problems).hasSize(1);
         assertThat(problems.getFirst().errorId()).isEqualTo("rule.appDefinition.idIsRouteSafe");
         assertThat(problems.getFirst().path()).isEqualTo("/");
+        assertThat(problems.getFirst().severity()).isEqualTo(Severity.WARNING);
+        assertThat(AppValidationProblem.blocking(problems)).isEmpty();
+    }
+
+    @Test
+    void violatedErrorRule_blocksPublishingTheStoredDefinition() {
+        givenViolations(new RuleEvaluator.Violation("app-id-is-route-safe", "An app id is lowercase letters, digits and single hyphens.", "rule.appDefinition.idIsRouteSafe", Severity.ERROR));
+
+        List<AppValidationProblem> problems = validator.validateStored("my-org", new AppDefinition("claims-app", "Claims Management"));
+
+        assertThat(problems).extracting(AppValidationProblem::severity).contains(Severity.ERROR);
         assertThat(AppValidationProblem.blocking(problems)).hasSize(1);
     }
 

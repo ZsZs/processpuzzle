@@ -1,6 +1,6 @@
 # Platform rules – designer validation as base-rule records
 
-2026-12-06 · status: plan agreed; Phase 1 implemented (see §3), not yet merged
+2026-12-06 · status: plan agreed; Phases 1–2 implemented for base-app (see §3), not yet merged
 
 The designers (App, Workflow, State machine and the other definition editors) apply checks in the background: while a
 form is edited, when it is saved, and before it is published. Today most of them are code. This plan makes the
@@ -57,6 +57,11 @@ can be named `_global`.
 ### Phase 2 – Severity cap
 - Add a "mode" (save / publish) to the validators' rule pass; `AppRuleValidator` first.
 - Contract unchanged: the cap is applied when mapping a violation to the feature's problem type.
+
+**Built for base-app:** `AppRuleValidator.validateDraft` caps ERROR at WARNING and is what create, update, import and the
+validate endpoint use (through `AppDefinitionValidator.validate`); publish and release keep `validate`/`validateStored`
+with the rule's own severity. This also changes the *tenant's* rules, which used to block on save: every rule now only
+warns on a draft. Workflow and state have no rule pass yet; they take the same split when Phase 4 wires them.
 
 ### Phase 3 – Editing UI
 - A frontend component in `base-rule-frontend` (core) that lists and edits `_global` rules, reusing the generated rule CRUD.
