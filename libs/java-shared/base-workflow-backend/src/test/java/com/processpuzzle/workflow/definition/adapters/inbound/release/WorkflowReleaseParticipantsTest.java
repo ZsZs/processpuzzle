@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.core.definition.DefinitionKinds;
 import com.processpuzzle.core.definition.DefinitionReference;
+import com.processpuzzle.core.definition.DefinitionRuleEvaluator;
 import com.processpuzzle.core.definition.PendingChange;
 import com.processpuzzle.core.definition.ReleaseProblem;
 import com.processpuzzle.shared.event.EventParameterType;
@@ -34,6 +35,8 @@ import com.processpuzzle.workflow.definition.domain.event.WorkflowChangedEvent;
 import com.processpuzzle.workflow.definition.usecases.inbound.ImportOutcome;
 import com.processpuzzle.workflow.definition.usecases.outbound.CatalogParameter;
 import com.processpuzzle.workflow.definition.usecases.outbound.CatalogStateChange;
+import com.processpuzzle.workflow.definition.adapters.inbound.WorkflowDefinitionMapper;
+import com.processpuzzle.workflow.definition.usecases.outbound.ActiveWorkflowInstanceExistencePort;
 import com.processpuzzle.workflow.definition.usecases.outbound.EventCatalogPort;
 import com.processpuzzle.workflow.definition.usecases.outbound.StateMachineCatalogPort;
 import com.processpuzzle.workflow.execution.domain.TaskInstance;
@@ -82,7 +85,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @EnableJpaRepositories({"com.processpuzzle.workflow.execution.domain", "com.processpuzzle.workflow.definition.domain"})
 @Import({ArtifactReleaseParticipant.class, RoleReleaseParticipant.class, ToolReleaseParticipant.class,
         TaskReleaseParticipant.class, WorkflowReleaseParticipant.class, ReleaseImportedWorkflows.class,
-        WorkflowReleaseParticipantsTest.Announcements.class})
+        WorkflowDefinitionMapper.class, WorkflowReleaseParticipantsTest.Announcements.class,
+        WorkflowReleaseParticipantsTest.Rules.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class WorkflowReleaseParticipantsTest {
 
@@ -95,6 +99,11 @@ class WorkflowReleaseParticipantsTest {
         @Bean
         TransactionTemplate transactionTemplate(PlatformTransactionManager transactionManager) {
             return new TransactionTemplate(transactionManager);
+        }
+
+        @Bean
+        ActiveWorkflowInstanceExistencePort activeInstances() {
+            return org.mockito.Mockito.mock(ActiveWorkflowInstanceExistencePort.class);
         }
 
         /** base-state's order machine, as far as the release reads it: it confirms or cancels a draft. */
@@ -154,6 +163,19 @@ class WorkflowReleaseParticipantsTest {
         }
     }
 
+    /** The rules for a workflow, as the test sets them; remembers what it was asked about. */
+    static class Rules implements DefinitionRuleEvaluator {
+        final List<Finding> findings = new ArrayList<>();
+        final List<String> asked = new ArrayList<>();
+
+        @Override
+        public List<Finding> evaluate(String orgKey, String context, Map<String, Object> definition) {
+            asked.add(orgKey + "/" + context + "/" + definition.get("id"));
+            return findings;
+        }
+    }
+
+    @Autowired private Rules rules;
     @Autowired private ArtifactReleaseParticipant artifacts;
     @Autowired private ToolReleaseParticipant tools;
     @Autowired private ReleaseImportedWorkflows releaseImported;
@@ -182,6 +204,8 @@ class WorkflowReleaseParticipantsTest {
         artifactRepository.deleteAll();
         toolRepository.deleteAll();
         announcements.events.clear();
+        rules.findings.clear();
+        rules.asked.clear();
     }
 
     @Test
@@ -321,6 +345,19 @@ class WorkflowReleaseParticipantsTest {
             assertThat(problem.severity()).isEqualTo(ReleaseProblem.Severity.ERROR);
             assertThat(problem.errorId()).isEqualTo("workflow.release.noTasks");
         });
+    }
+
+    @Test
+    void aBrokenRuleRefusesOrWarnsAtReleaseByItsOwnSeverity_andOnlyForAChangedWorkflow() {
+        save(workflowRepository, workflow("drawn-later"));
+        rules.findings.add(new DefinitionRuleEvaluator.Finding("id-is-lowercase", "Use lowercase ids.", null, DefinitionRuleEvaluator.Level.ERROR));
+        rules.findings.add(new DefinitionRuleEvaluator.Finding("describe-it", "Add a description.", "rule.workflow.describeIt", DefinitionRuleEvaluator.Level.WARNING));
+
+        assertThat(workflows.check(ORG, null))
+                .extracting(ReleaseProblem::severity, ReleaseProblem::errorId)
+                .contains(org.assertj.core.api.Assertions.tuple(ReleaseProblem.Severity.ERROR, "workflow.release.rule.id-is-lowercase"),
+                        org.assertj.core.api.Assertions.tuple(ReleaseProblem.Severity.WARNING, "rule.workflow.describeIt"));
+        assertThat(rules.asked).containsExactly("my-org/Workflow/drawn-later");
     }
 
     /**

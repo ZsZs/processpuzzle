@@ -1,6 +1,6 @@
 # Platform rules – designer validation as base-rule records
 
-2026-12-06 · status: plan agreed; Phases 1–2 implemented for base-app (see §3), not yet merged
+2026-12-06 · status: plan agreed; Phases 1–2 implemented for base-app, Phase 4 started with workflow and state (see §3), not yet merged
 
 The designers (App, Workflow, State machine and the other definition editors) apply checks in the background: while a
 form is edited, when it is saved, and before it is published. Today most of them are code. This plan makes the
@@ -68,6 +68,18 @@ warns on a draft. Workflow and state have no rule pass yet; they take the same s
 - The platform-admin application in `processpuzzle-biz` only binds it into its routes and role guard.
 
 ### Phase 4 – Wire the designers
+
+**Built for workflow and state (backend, release-time only):** a shared port `DefinitionRuleEvaluator` and helper
+`DefinitionRuleProblems` in `processpuzzle-core` (one port for all features, not one per feature as base-app has);
+`WorkflowReleaseParticipant` and `StateMachineReleaseParticipant` evaluate the rules for the context `Workflow` /
+`State Machine Definition` against every draft the release changes, at the rule's own severity (ERROR refuses the
+release, WARNING needs confirmation, INFO is dropped). The testbed's `DefinitionRulePortsConfiguration` answers the port
+from `EvaluateObject`. Four seed rules, all WARNING, in `sample-rules/_global-rules.yaml`.
+
+**Not built — the designers' own forms.** The frontend evaluates rules client-side from the rules it can *list*, which
+excludes `_global`; so while editing, a platform rule is not shown, and there is no save-time warning for workflow or
+state (their REST responses have no warnings channel). Closing that means the forms asking the backend's `evaluate`
+endpoint, with ERROR shown as a warning. Open for the next step.
 - Extend the port pattern to the other designer features, one at a time, starting with the checks that today only throw
   a message (`ValidationException`, `AppValidationProblem`).
 - For each: inventory the checks, classify as *rule* or *code* (D1, D7), seed the rules, delete the code they replace,

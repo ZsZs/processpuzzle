@@ -5,6 +5,7 @@ import static org.assertj.core.groups.Tuple.tuple;
 
 import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.core.definition.DefinitionKinds;
+import com.processpuzzle.core.definition.DefinitionRuleEvaluator;
 import com.processpuzzle.core.definition.DefinitionReference;
 import com.processpuzzle.core.definition.PendingChange;
 import com.processpuzzle.core.definition.ReleaseCandidate;
@@ -51,7 +52,8 @@ import org.springframework.transaction.support.TransactionTemplate;
         "spring.jpa.hibernate.ddl-auto=create-drop"})
 @EntityScan("com.processpuzzle.state.domain")
 @EnableJpaRepositories("com.processpuzzle.state.domain")
-@Import({StateMachineReleaseParticipant.class, StateMachineReleaser.class, StateMachineReleaseParticipantTest.Objects.class})
+@Import({StateMachineReleaseParticipant.class, StateMachineReleaser.class, StateMapper.class,
+        StateMachineReleaseParticipantTest.Objects.class, StateMachineReleaseParticipantTest.Rules.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class StateMachineReleaseParticipantTest {
 
@@ -99,6 +101,20 @@ class StateMachineReleaseParticipantTest {
         }
     }
 
+    /** The rules for a state machine, as the test sets them; remembers what it was asked about. */
+    static class Rules implements DefinitionRuleEvaluator {
+        final List<Finding> findings = new ArrayList<>();
+        final List<String> asked = new ArrayList<>();
+
+        @Override
+        public List<Finding> evaluate(String orgKey, String context, Map<String, Object> definition) {
+            asked.add(orgKey + "/" + context + "/" + definition.get("entityName"));
+            return findings;
+        }
+    }
+
+    @Autowired
+    private Rules rules;
     @Autowired
     private StateMachineReleaseParticipant participant;
     @Autowired
@@ -115,6 +131,8 @@ class StateMachineReleaseParticipantTest {
         diagrams.deleteAll();
         machines.deleteAll();
         objects.orders.clear();
+        rules.findings.clear();
+        rules.asked.clear();
     }
 
     @Test
@@ -148,6 +166,32 @@ class StateMachineReleaseParticipantTest {
 
         assertThat(participant.pending(ORG)).extracting(PendingChange::change).containsExactly(PendingChange.Change.CHANGED);
         assertThat(participant.check(ORG, EVERYTHING)).isEmpty();
+    }
+
+    @Test
+    void aBrokenRuleRefusesOrWarnsAtReleaseByItsOwnSeverity() {
+        saveDraft(machine("status", "NEW", "SHIPPED"));
+        rules.findings.add(new DefinitionRuleEvaluator.Finding("one-initial", "No initial state.", null, DefinitionRuleEvaluator.Level.ERROR));
+        rules.findings.add(new DefinitionRuleEvaluator.Finding("name-case", "Use lowercase.", "rule.state.nameCase", DefinitionRuleEvaluator.Level.WARNING));
+        rules.findings.add(new DefinitionRuleEvaluator.Finding("advice", "Just so you know.", null, DefinitionRuleEvaluator.Level.INFO));
+
+        assertThat(participant.check(ORG, EVERYTHING))
+                .extracting(ReleaseProblem::severity, ReleaseProblem::errorId, ReleaseProblem::key)
+                .containsExactly(
+                        tuple(ReleaseProblem.Severity.ERROR, "state.release.rule.one-initial", "order"),
+                        tuple(ReleaseProblem.Severity.WARNING, "rule.state.nameCase", "order"));
+        assertThat(rules.asked).containsExactly("my-org/State Machine Definition/order");
+    }
+
+    @Test
+    void anUnchangedMachineIsNotJudgedAgainstTheRules() {
+        saveDraft(machine("status", "NEW", "SHIPPED"));
+        release();
+        rules.asked.clear();
+        rules.findings.add(new DefinitionRuleEvaluator.Finding("one-initial", "No initial state.", null, DefinitionRuleEvaluator.Level.ERROR));
+
+        assertThat(participant.check(ORG, EVERYTHING)).isEmpty();
+        assertThat(rules.asked).isEmpty();
     }
 
     /** A machine may be saved as a draft before it has states, but it is refused at release until it has one. */
