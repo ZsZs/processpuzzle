@@ -2,6 +2,7 @@ package com.processpuzzle.app.adapter.inbound;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -21,6 +22,7 @@ import com.processpuzzle.core.definition.ModuleMountPort.Launcher;
 import com.processpuzzle.core.definition.ModuleMountPort.MountHint;
 import com.processpuzzle.core.definition.ModuleMountPort.MountOutcome;
 import com.processpuzzle.core.definition.ModuleMountPort.Nav;
+import com.processpuzzle.core.definition.ModuleMountPort.NavItem;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -97,6 +99,42 @@ class AppModuleMountAdapterTest {
 
         assertThat(adapter.mount("acme", List.of(STOCK)).released()).isFalse();
         assertThat(app.getPublishedGraph().modules()).isEmpty();
+    }
+
+    @Test
+    void refreshingNavigationInACustomerApplicationChangesTheDraftWithoutPublishingIt() {
+        AppDefinition app = shell();
+        app.replaceDraft(app.getName(), null, null, app.getDraftGraph());
+        AppGraph publishedBefore = app.getPublishedGraph();
+        adapter.mount("acme", List.of(STOCK));
+        clearInvocations(apps);
+        MountHint upgraded = new MountHint("inv-stock", "stock", new Nav("inventory", "nav.title",
+                List.of(new NavItem("races", "Races", "route.races", null, "race", List.of()))), STOCK.launcher());
+
+        MountOutcome outcome = adapter.refreshNavigation("acme", List.of(upgraded));
+
+        assertThat(outcome.done()).containsExactly("inv-stock");
+        assertThat(outcome.released()).isFalse();
+        assertThat(app.getDraftGraph().regions().stream().filter(region -> "sidenav".equals(region.type())).findFirst().orElseThrow()
+                .navItems().get(1).children()).extracting(node -> node.routePath()).containsExactly("stock/race");
+        assertThat(app.getPublishedGraph()).isEqualTo(publishedBefore);
+        verify(apps).save(app);
+    }
+
+    @Test
+    void refreshingNavigationReleasesAnUntouchedDefaultShell() {
+        AppDefinition app = shell();
+        adapter.mount("acme", List.of(STOCK));
+        MountHint upgraded = new MountHint("inv-stock", "stock", new Nav("inventory", "nav.title",
+                List.of(new NavItem("races", "Races", "route.races", null, "race", List.of()))), STOCK.launcher());
+
+        MountOutcome outcome = adapter.refreshNavigation("acme", List.of(upgraded));
+
+        assertThat(outcome.done()).containsExactly("inv-stock");
+        assertThat(outcome.released()).isTrue();
+        assertThat(app.getPublishedGraph()).isEqualTo(app.getDraftGraph());
+        assertThat(app.getPublishedGraph().regions().stream().filter(region -> "sidenav".equals(region.type())).findFirst().orElseThrow()
+                .navItems().get(1).children()).extracting(node -> node.routePath()).containsExactly("stock/race");
     }
 
     @Test

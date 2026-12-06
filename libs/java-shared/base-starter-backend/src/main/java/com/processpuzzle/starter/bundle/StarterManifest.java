@@ -27,7 +27,7 @@ import java.util.Map;
  * @param keyPrefix    {@code manifestVersion: 3} only: what every key the starter defines starts with, followed by a
  *                     dash ({@code sailrc} for {@code sailrc-race}); required from version 3
  * @param mounts       {@code manifestVersion: 3} only: where and how the starter's modules suggest to be mounted in
- *                     the customer's application; carried, not acted on yet
+ *                     the customer's application; upgrades add new navigation children to mounts that still exist
  * @param integrity    hashes written by CI at packaging time; optional
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -87,7 +87,8 @@ public record StarterManifest(
 
     /**
      * A suggestion to mount one of the starter's modules: at {@code basePath}, with a navigation item and a launcher
-     * card. Texts are keys relative to the module's transloco scope, the image a {@code module:} asset.
+     * card. On upgrade, new navigation children are merged into an existing mount without replacing its entries. Texts
+     * are keys relative to the module's transloco scope, the image a {@code module:} asset.
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Mount(String moduleKey, String basePath, Nav nav, Launcher launcher) {

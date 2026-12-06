@@ -83,6 +83,49 @@ class ModuleMountMergerTest {
     }
 
     @Test
+    void refreshesNewNestedNavigationWithoutReplacingExistingCustomerEntries() {
+        NavItem customizedPlan = new NavItem("plan-race", "My Plan", "custom.plan", null, "my-plan", List.of());
+        NavItem customEntry = new NavItem("custom", "Custom", null, null, "custom", List.of());
+        MountHint original = new MountHint("inv-stock", "stock", new Nav("inventory", "module.name", List.of(customizedPlan, customEntry)), null);
+        AppGraph mounted = ModuleMountMerger.mount(shell(), List.of(original), MODULES).graph();
+        NavItem plan = new NavItem("plan-race", "Plan Race", "route.plan-race", null, "plan-race",
+                List.of(new NavItem("races", "Races", "route.race", null, "race", List.of())));
+        NavItem conduct = new NavItem("conduct-race", "Conduct Race", "route.conduct-race", null, "conduct-race", List.of());
+        MountHint upgraded = new MountHint("inv-stock", "stock", new Nav("inventory", "module.name", List.of(plan, conduct)), null);
+
+        ModuleMountMerger.Result result = ModuleMountMerger.refreshNavigation(mounted, List.of(upgraded), MODULES);
+        NavNode nav = sidenav(result.graph()).get(1);
+
+        assertThat(result.done()).containsExactly("inv-stock");
+        assertThat(nav.routePath()).isEqualTo("stock/overview");
+        assertThat(nav.children()).extracting(NavNode::id).containsExactly("nav-inv-stock-plan-race", "nav-inv-stock-custom", "nav-inv-stock-conduct-race");
+        assertThat(nav.children().getFirst()).satisfies(existing -> {
+            assertThat(existing.label()).isEqualTo("My Plan");
+            assertThat(existing.translocoId()).isEqualTo("inventory.custom.plan");
+            assertThat(existing.routePath()).isEqualTo("stock/my-plan");
+            assertThat(existing.children()).singleElement().satisfies(races -> {
+                assertThat(races.id()).isEqualTo("nav-inv-stock-races");
+                assertThat(races.routePath()).isEqualTo("stock/race");
+            });
+        });
+        assertThat(ModuleMountMerger.refreshNavigation(result.graph(), List.of(upgraded), MODULES).done()).isEmpty();
+    }
+
+    @Test
+    void refreshDoesNotRecreateAnUnmountedModuleOrRemovedSidenavEntry() {
+        NavItem races = new NavItem("races", "Races", "route.race", null, "race", List.of());
+        MountHint hint = new MountHint("inv-stock", "stock", new Nav("inventory", "module.name", List.of(races)), null);
+        AppGraph mounted = ModuleMountMerger.mount(shell(), List.of(stock()), MODULES).graph();
+        AppGraph withoutEntry = new AppGraph(mounted.theme(), mounted.layout(),
+                mounted.regions().stream().map(region -> "sidenav".equals(region.type()) ? region.withNavItems(List.of()) : region).toList(),
+                mounted.routes(), mounted.modules(), mounted.contexts());
+
+        assertThat(ModuleMountMerger.refreshNavigation(shell(), List.of(hint), MODULES).done()).isEmpty();
+        assertThat(ModuleMountMerger.refreshNavigation(withoutEntry, List.of(hint), MODULES).done()).isEmpty();
+        assertThat(sidenav(withoutEntry)).isEmpty();
+    }
+
+    @Test
     void moduleInfoHandlesNullEmptyAndPresentRoutes() {
         AppRoute route = new AppRoute("race", "Races", null, null, List.of(), RouteTarget.ofWidgets(List.of()));
 

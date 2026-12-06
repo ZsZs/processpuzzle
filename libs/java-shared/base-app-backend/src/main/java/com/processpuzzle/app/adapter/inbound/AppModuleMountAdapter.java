@@ -18,10 +18,11 @@ import org.springframework.stereotype.Component;
  * Mounts the modules of an installed domain starter into the organization's application (business-starters design
  * §11.3 and decision 11a), for {@code base-starter-backend}, which reaches it only through {@link ModuleMountPort}.
  *
- * <p>The mounts are written to the application's <em>draft</em>, in the install's own transaction. The application is
- * released as well only when it is still the untouched default shell — nobody has saved it since it was seeded — because
- * then there is no draft of the customer's that the release would carry along; every other application keeps the mounts as
- * draft changes for its owner to release. The modules themselves are released as they are imported, as before.
+ * <p>Mounts and upgrade navigation changes are written to the application's <em>draft</em>, in their caller's transaction.
+ * The application is released as well only when it is still the untouched default shell — nobody has saved it since it
+ * was seeded — because then there is no draft of the customer's that the release would carry along; every other
+ * application keeps the changes as draft changes for its owner to release. The modules themselves are released as they
+ * are imported, as before.
  *
  * <p>The organization's application is {@link StarterAppCreator#STARTER_APP_ID}, or the only one it has. An organization
  * with neither gets no mounts, which is reported and not an error.
@@ -47,6 +48,20 @@ public class AppModuleMountAdapter implements ModuleMountPort {
             return noApplication(hints.stream().map(MountHint::moduleKey).toList());
         }
         ModuleMountMerger.Result result = ModuleMountMerger.mount(app.get().getDraftGraph(), hints, key -> moduleInfo(orgKey, key));
+        return apply(app.get(), result);
+    }
+
+    @Override
+    public MountOutcome refreshNavigation(String orgKey, List<MountHint> hints) {
+        if (hints.isEmpty()) {
+            return MountOutcome.nothing();
+        }
+        Optional<AppDefinition> app = applicationOf(orgKey);
+        if (app.isEmpty()) {
+            return noApplication(hints.stream().map(MountHint::moduleKey).toList());
+        }
+        ModuleMountMerger.Result result = ModuleMountMerger.refreshNavigation(app.get().getDraftGraph(), hints,
+                key -> moduleInfo(orgKey, key));
         return apply(app.get(), result);
     }
 

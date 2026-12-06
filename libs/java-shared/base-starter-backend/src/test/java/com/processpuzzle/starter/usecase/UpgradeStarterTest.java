@@ -5,6 +5,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.processpuzzle.core.definition.DefinitionKinds;
+import com.processpuzzle.core.definition.ModuleMountPort;
+import com.processpuzzle.core.definition.ModuleMountPort.MountHint;
+import com.processpuzzle.core.definition.ModuleMountPort.MountOutcome;
 import com.processpuzzle.core.tenancy.OrganizationAccessPolicy;
 import com.processpuzzle.core.tenancy.OrganizationGuard;
 import com.processpuzzle.starter.StarterProperties;
@@ -67,10 +70,13 @@ class UpgradeStarterTest {
 
     private final List<String> calls = new ArrayList<>();
     private final Map<String, byte[]> bundles = new LinkedHashMap<>();
+    private final RecordingMountPort mountPort = new RecordingMountPort();
     private StarterCatalog catalog;
     private FakeParticipant entities;
     private FakeParticipant rules;
+    private FakeParticipant modules;
     private UpgradeStarter upgrade;
+    private InstallStarter installer;
     private final List<com.processpuzzle.core.definition.MigrationStep> queued = new ArrayList<>();
     private boolean hostMigrates;
     private OfferStarterVersion offer;
@@ -92,11 +98,14 @@ class UpgradeStarterTest {
         entities = new FakeParticipant(DefinitionKinds.ENTITY, DefinitionKinds.ENTITY_ORDER, calls);
         entities.upgradeable = true;
         rules = new FakeParticipant(DefinitionKinds.RULE, DefinitionKinds.RULE_ORDER, calls);
-        ImportParticipants participants = ImportParticipants.of(List.of(entities, rules));
+        modules = new FakeParticipant(DefinitionKinds.MODULE, DefinitionKinds.MODULE_ORDER, calls);
+        modules.upgradeable = true;
+        ImportParticipants participants = ImportParticipants.of(List.of(entities, rules, modules));
 
         OrganizationAccessPolicy policy = mock(OrganizationAccessPolicy.class);
         StaticListableBeanFactory factory = new StaticListableBeanFactory();
         factory.addBean("policy", policy);
+        factory.addBean("moduleMountPort", mountPort);
         OrganizationGuard guard = new OrganizationGuard(factory.getBeanProvider(OrganizationAccessPolicy.class));
         StarterRegistry registry = mock(StarterRegistry.class);
         when(registry.catalog()).thenAnswer(call -> catalog);
@@ -106,11 +115,12 @@ class UpgradeStarterTest {
         publish("2.0.0", "item\nbarn\n", "positive\n");
         CommonRules commonRules = new CommonRules(dataSpaceRepository, installedRepository, new RegisterDataSpace(dataSpaceRepository));
         ImportBundle importBundle = new ImportBundle(guard, new BundleReader(new StarterProperties()), participants,
-                provenanceRepository, installedRepository, commonRules, new KeyPrefixRules(participants), new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(com.processpuzzle.core.definition.ModuleMountPort.class), transactionManager, provider());
-        InstallStarter installer = new InstallStarter(guard, new BrowseCatalog(registry), registry, importBundle);
+                provenanceRepository, installedRepository, commonRules, new KeyPrefixRules(participants), factory.getBeanProvider(ModuleMountPort.class), transactionManager, provider());
+        installer = new InstallStarter(guard, new BrowseCatalog(registry), registry, importBundle);
         upgrade = new UpgradeStarter(guard, installer, registry, new BundleReader(new StarterProperties()),
                 new UpgradePlanner(participants, provenanceRepository), commonRules, new KeyPrefixRules(participants), provenanceRepository,
-                installedRepository, offeredRepository, queueProvider(), recordsProvider(), recordQueueProvider(), transactionManager, provider());
+                installedRepository, offeredRepository, queueProvider(), recordsProvider(), recordQueueProvider(), transactionManager, provider(),
+                provider(), factory.getBeanProvider(ModuleMountPort.class));
         offer = new OfferStarterVersion(new BrowseCatalog(registry), installer, new BundleReader(new StarterProperties()), commonRules,
                 offeredRepository, provider());
         listing = new ListInstalledStarters(guard, installedRepository, provenanceRepository, participants, offeredRepository);
@@ -230,10 +240,105 @@ class UpgradeStarterTest {
                 null, null, null, versions)));
     }
 
+    private void installDomainStarterWithOlderNavigation() {
+        installedRepository.deleteAll();
+        provenanceRepository.deleteAll();
+        entities.store.clear();
+        rules.store.clear();
+        bundles.clear();
+        byte[] oldBundle = domainStarterBundle("1.0.0", "");
+        byte[] upgradedBundle = domainStarterBundle("2.0.0", "      children:\n"
+                + "        - id: plan-race\n"
+                + "          label: Plan Race\n"
+                + "          labelKey: route.plan-race\n"
+                + "          routePath: plan-race\n"
+                + "          children:\n"
+                + "            - id: races\n"
+                + "              label: Races\n"
+                + "              labelKey: route.races\n"
+                + "              routePath: race\n");
+        String oldPath = "inventory/1.0.0/bundle.zip";
+        String upgradedPath = "inventory/2.0.0/bundle.zip";
+        bundles.put(oldPath, oldBundle);
+        bundles.put(upgradedPath, upgradedBundle);
+        catalog = new StarterCatalog(1, List.of(new StarterCatalog.Starter("inventory", "Inventory", null, null, null, null, null, null,
+                List.of(
+                        new StarterCatalog.Version("1.0.0", null, null, 1, BundleReader.sha256(oldBundle), oldPath),
+                        new StarterCatalog.Version("2.0.0", null, null, 1, BundleReader.sha256(upgradedBundle), upgradedPath)))));
+        installer.provision(ORG, "inventory", "1.0.0", "staff");
+        mountPort.refreshCalls.clear();
+    }
+
+    private static byte[] domainStarterBundle(String version, String navChildren) {
+        String manifest = """
+                manifestVersion: 3
+                id: inventory
+                name: Inventory
+                version: %s
+                definitionSchemaVersion: 1
+                keyPrefix: inv
+                contents:
+                  entities:
+                    - entities/item.yaml
+                  rules:
+                    - rules/item-rules.yaml
+                  modules:
+                    - modules/stock.yaml
+                mounts:
+                  - moduleKey: inv-stock
+                    basePath: stock
+                    nav:
+                      icon: inventory
+                      labelKey: nav.title
+                %s
+                """.formatted(version, navChildren);
+        return TestBundles.zip(Map.of("manifest.yaml", manifest, "entities/item.yaml", "inv-item\n", "rules/item-rules.yaml", "inv-positive\n",
+                "modules/stock.yaml", "inv-stock\n"));
+    }
+
+    @Test
+    void anUpgradeRefreshesNavigationHintsForAnAlreadyMountedModule() {
+        installDomainStarterWithOlderNavigation();
+
+        UpgradeReport report = upgrade.provision(ORG, "inventory", "2.0.0", "staff");
+
+        assertThat(report.status()).isEqualTo(UpgradeReport.Status.APPLIED);
+        assertThat(mountPort.refreshCalls).singleElement().satisfies(hints -> {
+            assertThat(hints).singleElement().satisfies(hint -> {
+                assertThat(hint.moduleKey()).isEqualTo("inv-stock");
+                assertThat(hint.nav().children()).singleElement().satisfies(plan -> {
+                    assertThat(plan.id()).isEqualTo("plan-race");
+                    assertThat(plan.children()).singleElement().satisfies(races -> assertThat(races.id()).isEqualTo("races"));
+                });
+            });
+        });
+    }
+
     private Map<String, String> items(UpgradeReport report) {
         Map<String, String> byKey = new LinkedHashMap<>();
         report.items().forEach(item -> byKey.put(item.kind() + ":" + item.key(), item.action().name()));
         return byKey;
+    }
+
+    private static final class RecordingMountPort implements ModuleMountPort {
+
+        final List<List<MountHint>> refreshCalls = new ArrayList<>();
+
+        @Override
+        public MountOutcome mount(String orgKey, List<MountHint> hints) {
+            return MountOutcome.nothing();
+        }
+
+        @Override
+        public MountOutcome refreshNavigation(String orgKey, List<MountHint> hints) {
+            refreshCalls.add(List.copyOf(hints));
+            return MountOutcome.nothing();
+        }
+
+        @Override
+        public MountOutcome unmount(String orgKey, java.util.Collection<String> moduleKeys) {
+            return MountOutcome.nothing();
+        }
     }
 
     @Test

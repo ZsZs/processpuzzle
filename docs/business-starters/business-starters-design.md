@@ -333,6 +333,11 @@ organization without an application — is **skipped and reported as a warning**
 remove the mounts and entries afterwards. Uninstalling the starter takes its mounts and entries out again, by the same
 rule. A mount is not a definition: it has no provenance row.
 
+On upgrade, the new version's nested navigation is merged into a module that is still mounted: entries with matching ids
+keep the customer's labels, routes and other edits, while newly introduced entries are appended. If the mount or its
+sidenav entry was removed, the upgrade does not recreate it. These changes follow the release rule below: an untouched
+default shell is released; every other application's changes remain in its draft for its owner to release.
+
 The launcher's texts (`titleKey`, `subtitleKey`, `contentKeys`) are keys of the module's own translations, relative to its
 scope, and `image` is an asset of the module, so a module carries everything it needs to appear in any application.
 The sidenav entry is labelled with the module's name, untranslated: module scopes load lazily, so a translation key would
@@ -365,7 +370,7 @@ placeholder; a shell a designer has saved stays.
 |---|---|---|
 | 1. Manifest v3 | core: packager, `BundleReader`, `ImportBundle` | **Done** (#1377). `manifestVersion: 3`, `keyPrefix`, `mounts`; refuses app content and keys outside the prefix (`KeyPrefixRules`); catalog-wide prefix uniqueness in the packager. |
 | 2. Additive importer | `base-starter-backend`, SPI | **Done** (#1380). Additive install with collision and already-installed refusals (409), per-starter provenance, `starter_installed.domain_starter`; keyed `InstanceDataProbe.definitionKind()` / `count(orgKey, keys)`; uninstall endpoint; replacing installs refused while a domain starter exists. Uninstall removes drafts only, as an upgrade does; released rows follow with the next release. |
-| 3a. Mounting (backend) | `base-app-backend` | **Done** (#1380). `ModuleMountPort`, `ModuleMountMerger`, `AppModuleMountAdapter`, the release rule of 11a, `ModuleMount.launcher` in the contract, `DefaultShell`, report `warnings`. |
+| 3a. Mounting (backend) | `base-app-backend` | **Done** (#1380). `ModuleMountPort`, `ModuleMountMerger`, `AppModuleMountAdapter`, the release rule of 11a, `ModuleMount.launcher` in the contract, `DefaultShell`, report `warnings`; upgrades merge newly introduced nested navigation into existing mounts. |
 | 3b. Launcher (frontend) | `base-widget-frontend`, `base-app-frontend` | **Done** (#1383). `module-launcher` widget, shell context, `ModuleMount.launcher` in TypeScript, default shell on by default, legacy import replaces an untouched shell. |
 | 4. Commons | core, `base-starter-backend`, base-entity | **Done.** `DataSpaceDirectory.commonsOf(orgKey)` replaces `commonOf`: an organization is a member of the common of *each* starter it installed that has one (by key; a common is not a member of itself). Every consumer sees all of them: the designer lists and reads the shared types of all the member's commons, a shared type resolves to the common that defines it (a code is shared by at most one, the keys of two starters never meet), a release resolves references to any of them, the storage seam names the right common, and a code is reserved against every common of the organization. A common of a starter the organization did not install stays out of sight. |
 | 5. Sign-up, Admin, Designer | processpuzzle-biz | Open. Sign-up multi-select; SeedJob `starter_ids[]`, installed one by one, failures recorded per starter; Designer lists installed starters with install, uninstall and the warnings an install reports. |

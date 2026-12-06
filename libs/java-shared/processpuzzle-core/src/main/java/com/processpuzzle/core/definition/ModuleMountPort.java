@@ -9,7 +9,7 @@ import java.util.Map;
  * Declared here, implemented by {@code base-app}, called by {@code base-starter-backend}: the starter feature knows
  * nothing of applications, and the application nothing of starters (business-starters design §11.3).
  *
- * <p>Both calls write through the transaction they are called in and must not commit it, as a
+ * <p>All calls write through the transaction they are called in and must not commit it, as a
  * {@link DefinitionImportParticipant} must not, so a dry run that rolls the install back rolls the mounts back too.
  * What is written is the application's <em>draft</em>; whether it is released at once is the implementation's rule
  * (business-starters design, decision 11a), and {@link MountOutcome#released()} says what it did.
@@ -23,6 +23,14 @@ public interface ModuleMountPort {
      * the modules are installed either way and the customer can mount them by hand.
      */
     MountOutcome mount(String orgKey, List<MountHint> hints);
+
+    /**
+     * Adds navigation entries introduced by a newer version to modules already mounted in the application's draft.
+     * Existing entries are retained, and a mount or sidenav entry the customer removed is not recreated.
+     */
+    default MountOutcome refreshNavigation(String orgKey, List<MountHint> hints) {
+        return MountOutcome.nothing();
+    }
 
     /** Removes the mounts of {@code moduleKeys}, with the sidenav entries made for them; keys not mounted are ignored. */
     MountOutcome unmount(String orgKey, Collection<String> moduleKeys);
@@ -75,7 +83,7 @@ public interface ModuleMountPort {
     /**
      * What a call did.
      *
-     * @param done     the module keys mounted, or unmounted
+     * @param done     the module keys mounted, refreshed, or unmounted
      * @param skipped  the module keys it did not touch, with the reason
      * @param released whether the application was released as well, because it was still the untouched default shell
      */
