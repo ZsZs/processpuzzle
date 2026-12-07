@@ -805,6 +805,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ImportError"
+        warnings:
+          type: array
+          description: Changes, such as starter navigation, that remain in the application's draft until it is released.
+          items:
+            type: string
 
     UpgradeMigrationStep:
       type: object

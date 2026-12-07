@@ -9,10 +9,11 @@ import java.util.List;
  * @param fromVersion  the version the organization had installed; null when the starter is not installed
  * @param skippedKinds kinds the bundle brings that cannot be upgraded definition by definition yet; left as they are
  * @param migrationSteps the steps the bundle's migration brought, queued to run with the next release
+ * @param warnings changes that remain in the application's draft until it is released
  */
 public record UpgradeReport(boolean dryRun, Status status, String starterId, String fromVersion, String toVersion,
                             List<Item> items, List<String> skippedKinds, List<ImportReport.Error> errors,
-                            List<MigrationStepInfo> migrationSteps) {
+                            List<MigrationStepInfo> migrationSteps, List<String> warnings) {
 
     public enum Status {
         APPLIED, WOULD_APPLY, REJECTED
@@ -45,11 +46,18 @@ public record UpgradeReport(boolean dryRun, Status status, String starterId, Str
         skippedKinds = skippedKinds == null ? List.of() : List.copyOf(skippedKinds);
         errors = errors == null ? List.of() : List.copyOf(errors);
         migrationSteps = migrationSteps == null ? List.of() : List.copyOf(migrationSteps);
+        warnings = warnings == null ? List.of() : List.copyOf(warnings);
+    }
+
+    public UpgradeReport(boolean dryRun, Status status, String starterId, String fromVersion, String toVersion,
+                         List<Item> items, List<String> skippedKinds, List<ImportReport.Error> errors,
+                         List<MigrationStepInfo> migrationSteps) {
+        this(dryRun, status, starterId, fromVersion, toVersion, items, skippedKinds, errors, migrationSteps, List.of());
     }
 
     public UpgradeReport(boolean dryRun, Status status, String starterId, String fromVersion, String toVersion,
                          List<Item> items, List<String> skippedKinds, List<ImportReport.Error> errors) {
-        this(dryRun, status, starterId, fromVersion, toVersion, items, skippedKinds, errors, List.of());
+        this(dryRun, status, starterId, fromVersion, toVersion, items, skippedKinds, errors, List.of(), List.of());
     }
 
     public static UpgradeReport rejected(boolean dryRun, String starterId, String fromVersion, String toVersion,
