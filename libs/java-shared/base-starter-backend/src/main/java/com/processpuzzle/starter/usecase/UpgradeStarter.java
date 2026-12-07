@@ -263,7 +263,7 @@ public class UpgradeStarter {
             return UpgradeReport.rejected(dryRun, manifest.id(), from, manifest.version(),
                 List.of(new ImportReport.Error(MigrationFile.pathOf(from, manifest.version()), queueProblem)));
         }
-        refreshNavigation(orgKey, manifest);
+        List<String> warnings = refreshNavigation(orgKey, manifest);
         if (dryRun) {
             status.setRollbackOnly();
         } else {
@@ -271,17 +271,21 @@ public class UpgradeStarter {
         }
         return new UpgradeReport(dryRun, dryRun ? UpgradeReport.Status.WOULD_APPLY : UpgradeReport.Status.APPLIED,
             manifest.id(), from, manifest.version(), items, plan.skippedKinds(), List.of(),
-            steps.stream().map(step -> new UpgradeReport.MigrationStepInfo(step.kind(), step.key(), step.operation(), step.subject())).toList());
+            steps.stream().map(step -> new UpgradeReport.MigrationStepInfo(step.kind(), step.key(), step.operation(), step.subject())).toList(), warnings);
     }
 
-    private void refreshNavigation(String orgKey, StarterManifest manifest) {
+    private List<String> refreshNavigation(String orgKey, StarterManifest manifest) {
         if (!manifest.isDomainStarter() || manifest.isCommon() || manifest.mounts().isEmpty() || moduleMountPort == null) {
-            return;
+            return List.of();
         }
         ModuleMountPort port = moduleMountPort.getIfAvailable();
-        if (port != null) {
-            port.refreshNavigation(orgKey, manifest.mounts().stream().map(UpgradeStarter::mountHintOf).toList());
+        if (port == null) {
+            return List.of();
         }
+        ModuleMountPort.MountOutcome outcome = port.refreshNavigation(orgKey, manifest.mounts().stream().map(UpgradeStarter::mountHintOf).toList());
+        return !outcome.done().isEmpty() && !outcome.released()
+                ? List.of("Navigation changes are in the application's draft; release the application to make them visible.")
+                : List.of();
     }
 
     private static MountHint mountHintOf(StarterManifest.Mount mount) {

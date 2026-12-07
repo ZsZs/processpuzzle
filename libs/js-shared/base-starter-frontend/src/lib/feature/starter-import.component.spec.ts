@@ -188,6 +188,7 @@ describe('StarterImportComponent', () => {
       starterId: 'inventory',
       fromVersion: '1.0.0',
       toVersion: '1.1.0',
+      warnings: ["Navigation changes are in the application's draft; release the application to make them visible."],
       skippedKinds: ['calculation'],
       migrationSteps: [{ kind: 'entity', key: 'item', operation: 'renameAttribute', subject: 'name' }],
       items: [
@@ -215,6 +216,7 @@ describe('StarterImportComponent', () => {
       expect(byTestId('upgrade-report-summary')?.textContent).toContain('1 to change, 1 kept');
       expect(byTestId('upgrade-report-items')?.textContent).toContain('changed by the organization');
       expect(byTestId('upgrade-report-drafts')?.textContent).toContain('Review the drafts');
+      expect(byTestId('upgrade-report-warnings')?.textContent).toContain('release the application to make them visible');
       expect(byTestId('upgrade-report-skipped')?.textContent).toContain('calculation');
       expect(byTestId('upgrade-report-migrations')?.textContent).toContain('1 migration steps will run.');
       expect(byTestId('upgrade-report-migrations')?.textContent).toContain('renameAttribute');
