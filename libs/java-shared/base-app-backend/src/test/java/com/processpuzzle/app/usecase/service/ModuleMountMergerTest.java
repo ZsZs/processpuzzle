@@ -253,4 +253,61 @@ class ModuleMountMergerTest {
 
         assertThat(sidenav(after)).singleElement().satisfies(group -> assertThat(group.children()).isEmpty());
     }
+
+    private static MountHint stockWith(String image, String link, List<String> content) {
+        return new MountHint("inv-stock", "stock", new Nav("inventory", "nav.title"),
+                new Launcher(image, "launcher.title", "launcher.subtitle", content, link));
+    }
+
+    @Test
+    void refreshBringsAnUntouchedLauncherCardAndLandingRouteUpToDate() {
+        MountHint previous = stockWith("module:launcher.svg", "items", List.of("launcher.content"));
+        MountHint upgraded = stockWith("module:card.svg", "overview", List.of("launcher.content", "launcher.more"));
+        AppGraph mounted = ModuleMountMerger.mount(shell(), List.of(previous), MODULES).graph();
+
+        ModuleMountMerger.Result result = ModuleMountMerger.refreshNavigation(mounted, List.of(upgraded), List.of(previous), MODULES);
+
+        assertThat(result.done()).containsExactly("inv-stock");
+        assertThat(result.graph().modules()).singleElement().satisfies(mount -> assertThat(mount.launcher())
+                .isEqualTo(new ModuleMount.Launcher("module:card.svg", "launcher.title", "launcher.subtitle", List.of("launcher.content", "launcher.more"), "overview")));
+        assertThat(sidenav(result.graph()).get(1).routePath()).isEqualTo("stock/overview");
+        assertThat(ModuleMountMerger.refreshNavigation(result.graph(), List.of(upgraded), List.of(previous), MODULES).done()).isEmpty();
+    }
+
+    @Test
+    void refreshLeavesACardAndLandingRouteTheCustomerChanged() {
+        MountHint previous = stockWith("module:launcher.svg", "items", List.of("launcher.content"));
+        MountHint upgraded = stockWith("module:card.svg", "overview", List.of("launcher.content"));
+        AppGraph mounted = ModuleMountMerger.mount(shell(), List.of(previous), MODULES).graph();
+        ModuleMount customCard = new ModuleMount("inv-stock", "stock",
+                new ModuleMount.Launcher("module:mine.svg", "launcher.title", "launcher.subtitle", List.of("launcher.content"), "items"));
+        AppGraph customized = new AppGraph(mounted.theme(), mounted.layout(),
+                mounted.regions().stream().map(region -> "sidenav".equals(region.type())
+                        ? region.withNavItems(region.navItems().stream().map(node -> "nav-inv-stock".equals(node.id())
+                                ? new NavNode(node.id(), node.label(), node.translocoId(), node.icon(), "stock/mine", node.roles(), node.children()) : node).toList())
+                        : region).toList(),
+                mounted.routes(), List.of(customCard), mounted.contexts());
+
+        ModuleMountMerger.Result result = ModuleMountMerger.refreshNavigation(customized, List.of(upgraded), List.of(previous), MODULES);
+
+        assertThat(result.done()).isEmpty();
+        assertThat(result.graph().modules()).containsExactly(customCard);
+        assertThat(sidenav(result.graph()).get(1).routePath()).isEqualTo("stock/mine");
+    }
+
+    @Test
+    void refreshChangesNoCardWhenThePreviousVersionIsUnknownOrNamedNoLink() {
+        MountHint previous = stockWith("module:launcher.svg", "items", List.of("launcher.content"));
+        MountHint upgraded = stockWith("module:card.svg", "overview", List.of("launcher.content"));
+        AppGraph mounted = ModuleMountMerger.mount(shell(), List.of(previous), MODULES).graph();
+
+        assertThat(ModuleMountMerger.refreshNavigation(mounted, List.of(upgraded), List.of(), MODULES).done()).isEmpty();
+
+        MountHint noLink = stockWith("module:launcher.svg", null, List.of("launcher.content"));
+        AppGraph first = ModuleMountMerger.mount(shell(), List.of(noLink), MODULES).graph();
+        ModuleMountMerger.Result result = ModuleMountMerger.refreshNavigation(first, List.of(upgraded), List.of(noLink), MODULES);
+
+        assertThat(result.graph().modules().getFirst().launcher().image()).isEqualTo("module:card.svg");
+        assertThat(sidenav(result.graph()).get(1).routePath()).isEqualTo("stock/overview");
+    }
 }
