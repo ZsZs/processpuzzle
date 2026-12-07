@@ -3,6 +3,11 @@ package com.processpuzzle.starter.usecase;
 import com.processpuzzle.core.definition.DefinitionRemoval;
 import com.processpuzzle.core.definition.MigrationStep;
 import com.processpuzzle.core.definition.MigrationStepQueue;
+import com.processpuzzle.core.definition.ModuleMountPort;
+import com.processpuzzle.core.definition.ModuleMountPort.Launcher;
+import com.processpuzzle.core.definition.ModuleMountPort.MountHint;
+import com.processpuzzle.core.definition.ModuleMountPort.Nav;
+import com.processpuzzle.core.definition.ModuleMountPort.NavItem;
 import com.processpuzzle.core.definition.ParticipantResult;
 import com.processpuzzle.core.definition.RecordLoad;
 import com.processpuzzle.core.definition.RecordProvenancePort;
@@ -43,6 +48,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * {@link UpgradePlanner} for what happens to each. The result is <em>drafts</em>: the definitions are written the way
  * the designer would write them, and the organization's administrator reviews and releases. Unlike a replace-install,
  * an upgrade does not need an empty organization: it keeps what the organization customized, and its data stays.
+ * A domain starter's new nested navigation entries are added to modules that remain mounted, without replacing existing
+ * navigation or recreating a mount the customer removed. Application changes follow the mount release rule: only an
+ * untouched default shell is released; every other application's changes remain in its draft.
  *
  * <p>A bundle may carry `migrations/<installed>-to-<target>.yaml`: the steps that change the organization's existing
  * objects to fit the new definitions. They are queued with the drafts, in the same transaction, and run when the
@@ -70,6 +78,7 @@ public class UpgradeStarter {
     private final ObjectProvider<RecordImportParticipant> records;
     private final ObjectProvider<PendingRecordQueue> pendingRecords;
     private final ObjectProvider<RecordProvenancePort> recordProvenance;
+    private final ObjectProvider<ModuleMountPort> moduleMountPort;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
@@ -95,7 +104,6 @@ public class UpgradeStarter {
             offered, queue, records, pendingRecords, transactionManager, clock, null);
     }
 
-    @Autowired
     public UpgradeStarter(OrganizationGuard guard, InstallStarter installer, StarterRegistry registry, BundleReader reader,
                           UpgradePlanner planner, CommonRules commonRules, KeyPrefixRules keyPrefixRules,
                           DefinitionProvenanceRepository provenanceRepository, InstalledStarterRepository installedRepository,
@@ -103,7 +111,20 @@ public class UpgradeStarter {
                           ObjectProvider<RecordImportParticipant> records, ObjectProvider<PendingRecordQueue> pendingRecords,
                           PlatformTransactionManager transactionManager, ObjectProvider<Clock> clock,
                           ObjectProvider<RecordProvenancePort> recordProvenance) {
+        this(guard, installer, registry, reader, planner, commonRules, keyPrefixRules, provenanceRepository, installedRepository,
+                offered, queue, records, pendingRecords, transactionManager, clock, recordProvenance, null);
+    }
+
+    @Autowired
+    public UpgradeStarter(OrganizationGuard guard, InstallStarter installer, StarterRegistry registry, BundleReader reader,
+                          UpgradePlanner planner, CommonRules commonRules, KeyPrefixRules keyPrefixRules,
+                          DefinitionProvenanceRepository provenanceRepository, InstalledStarterRepository installedRepository,
+                          OfferedVersionRepository offered, ObjectProvider<MigrationStepQueue> queue,
+                          ObjectProvider<RecordImportParticipant> records, ObjectProvider<PendingRecordQueue> pendingRecords,
+                          PlatformTransactionManager transactionManager, ObjectProvider<Clock> clock,
+                          ObjectProvider<RecordProvenancePort> recordProvenance, ObjectProvider<ModuleMountPort> moduleMountPort) {
         this.recordProvenance = recordProvenance;
+        this.moduleMountPort = moduleMountPort;
         this.pendingRecords = pendingRecords;
         this.guard = guard;
         this.installer = installer;
@@ -242,6 +263,7 @@ public class UpgradeStarter {
             return UpgradeReport.rejected(dryRun, manifest.id(), from, manifest.version(),
                 List.of(new ImportReport.Error(MigrationFile.pathOf(from, manifest.version()), queueProblem)));
         }
+        refreshNavigation(orgKey, manifest);
         if (dryRun) {
             status.setRollbackOnly();
         } else {
@@ -250,6 +272,30 @@ public class UpgradeStarter {
         return new UpgradeReport(dryRun, dryRun ? UpgradeReport.Status.WOULD_APPLY : UpgradeReport.Status.APPLIED,
             manifest.id(), from, manifest.version(), items, plan.skippedKinds(), List.of(),
             steps.stream().map(step -> new UpgradeReport.MigrationStepInfo(step.kind(), step.key(), step.operation(), step.subject())).toList());
+    }
+
+    private void refreshNavigation(String orgKey, StarterManifest manifest) {
+        if (!manifest.isDomainStarter() || manifest.isCommon() || manifest.mounts().isEmpty() || moduleMountPort == null) {
+            return;
+        }
+        ModuleMountPort port = moduleMountPort.getIfAvailable();
+        if (port != null) {
+            port.refreshNavigation(orgKey, manifest.mounts().stream().map(UpgradeStarter::mountHintOf).toList());
+        }
+    }
+
+    private static MountHint mountHintOf(StarterManifest.Mount mount) {
+        StarterManifest.Nav nav = mount.nav();
+        Nav navHint = nav == null ? null : new Nav(nav.icon(), nav.labelKey(), nav.children().stream().map(UpgradeStarter::navItemOf).toList());
+        StarterManifest.Launcher launcher = mount.launcher();
+        Launcher launcherHint = launcher == null ? null
+                : new Launcher(launcher.image(), launcher.titleKey(), launcher.subtitleKey(), launcher.contentKeys(), launcher.link());
+        return new MountHint(mount.moduleKey(), mount.basePath(), navHint, launcherHint);
+    }
+
+    private static NavItem navItemOf(StarterManifest.NavItem item) {
+        return new NavItem(item.id(), item.label(), item.labelKey(), item.icon(), item.routePath(),
+                item.children().stream().map(UpgradeStarter::navItemOf).toList());
     }
 
     /** The steps the bundle brings for exactly this step of versions, from the installed one to the target. */

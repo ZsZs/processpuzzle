@@ -945,6 +945,11 @@ class ImportBundleTest {
         }
 
         @Override
+        public MountOutcome refreshNavigation(String orgKey, List<MountHint> hints) {
+            return next;
+        }
+
+        @Override
         public MountOutcome unmount(String orgKey, java.util.Collection<String> moduleKeys) {
             unmountCalls.add(List.copyOf(moduleKeys));
             return next;
