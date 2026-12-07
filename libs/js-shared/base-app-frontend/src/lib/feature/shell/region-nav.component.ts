@@ -1,8 +1,12 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatIconButton } from '@angular/material/button';
+import { MatIcon } from '@angular/material/icon';
 import { MatListItem, MatListItemIcon, MatListItemTitle, MatNavList } from '@angular/material/list';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { EntityLabelPipe, WorkingContextService } from '@processpuzzle/base-entity';
+import { filter } from 'rxjs';
 import { ContextLink, resolveContextLink, trimSlashes } from './app-shell.model';
 import { NavItem } from '../../domain/app-definition';
 
@@ -90,15 +94,15 @@ function normalize(routePath: string | undefined): string | undefined {
 @Component({
   selector: 'pp-region-nav',
   standalone: true,
-  imports: [MatNavList, MatListItem, MatListItemIcon, MatListItemTitle, NgTemplateOutlet, RouterLink, RouterLinkActive, EntityLabelPipe],
+  imports: [MatNavList, MatListItem, MatListItemIcon, MatListItemTitle, MatIconButton, MatIcon, NgTemplateOutlet, RouterLink, RouterLinkActive, EntityLabelPipe],
   template: `
     @if (compact()) {
       <nav class="pp-region-nav--compact">
-        <ng-container *ngTemplateOutlet="compactRowList; context: { $implicit: rows() }"></ng-container>
+        <ng-container *ngTemplateOutlet="compactRowList; context: { $implicit: rows(), ancestorIds: [] }"></ng-container>
       </nav>
     } @else {
       <mat-nav-list [class.pp-region-nav--horizontal]="orientation() === 'horizontal'">
-        <ng-container *ngTemplateOutlet="rowList; context: { $implicit: rows(), depth: 0 }"></ng-container>
+        <ng-container *ngTemplateOutlet="rowList; context: { $implicit: rows(), depth: 0, ancestorIds: [] }"></ng-container>
       </mat-nav-list>
     }
 
@@ -111,9 +115,57 @@ function normalize(routePath: string | undefined): string | undefined {
       ngTemplateOutlet is one opaque node to it, and lands in the unprojected slot beside the title. That is
       what put the icon on a line of its own above every label.
     -->
-    <ng-template #rowList let-rows let-depth="depth">
+    <ng-template #rowList let-rows let-depth="depth" let-ancestorIds="ancestorIds">
       @for (row of rows; track row.id) {
-        @if (row.routePath; as routePath) {
+        @if (row.children.length && orientation() === 'vertical') {
+          @if (row.routePath; as routePath) {
+            <div class="pp-region-nav__branch" [style.padding-inline-start.px]="depth * 12">
+              <a
+                mat-list-item
+                class="pp-region-nav__item"
+                [routerLink]="routePath"
+                routerLinkActive="pp-region-nav__item--active"
+                [attr.data-testid]="'nav-' + row.id"
+              >
+                @if (row.icon) {
+                  <span matListItemIcon class="material-symbols-outlined">{{ row.icon }}</span>
+                }
+                <div matListItemTitle>{{ row.translocoId | ppLabel: row.label }}</div>
+              </a>
+              <button
+                mat-icon-button
+                type="button"
+                class="pp-region-nav__toggle"
+                [attr.aria-label]="(isExpanded(row, ancestorIds) ? 'Collapse ' : 'Expand ') + row.label"
+                [attr.aria-expanded]="isExpanded(row, ancestorIds)"
+                [attr.data-testid]="'nav-toggle-' + row.id"
+                (click)="toggle(row, ancestorIds)"
+              >
+                <mat-icon aria-hidden="true">{{ isExpanded(row, ancestorIds) ? 'expand_more' : 'chevron_right' }}</mat-icon>
+              </button>
+            </div>
+          } @else {
+            <button
+              mat-list-item
+              type="button"
+              class="pp-region-nav__item pp-region-nav__group"
+              [class.pp-region-nav__item--unresolved]="row.unresolved"
+              [title]="row.unresolved ? 'No route of this application matches this navigation entry yet.' : ''"
+              [style.padding-inline-start.px]="depth * 12"
+              [attr.aria-expanded]="isExpanded(row, ancestorIds)"
+              [attr.data-testid]="'nav-' + row.id"
+              (click)="toggle(row, ancestorIds)"
+            >
+              @if (row.icon) {
+                <span matListItemIcon class="material-symbols-outlined">{{ row.icon }}</span>
+              }
+              <div matListItemTitle class="pp-region-nav__group-label">
+                <span>{{ row.translocoId | ppLabel: row.label }}</span>
+                <mat-icon aria-hidden="true">{{ isExpanded(row, ancestorIds) ? 'expand_more' : 'chevron_right' }}</mat-icon>
+              </div>
+            </button>
+          }
+        } @else if (row.routePath; as routePath) {
           <!-- An anchor, not a bare list item: RouterLink only writes href onto one, and without it the row
                is not a real link — no middle-click, no open-in-new-tab, no keyboard activation. -->
           <a
@@ -143,8 +195,8 @@ function normalize(routePath: string | undefined): string | undefined {
             <div matListItemTitle>{{ row.translocoId | ppLabel: row.label }}</div>
           </mat-list-item>
         }
-        @if (row.children.length) {
-          <ng-container *ngTemplateOutlet="rowList; context: { $implicit: row.children, depth: depth + 1 }"></ng-container>
+        @if (row.children.length && (orientation() !== 'vertical' || isExpanded(row, ancestorIds))) {
+          <ng-container *ngTemplateOutlet="rowList; context: { $implicit: row.children, depth: depth + 1, ancestorIds: [...ancestorIds, row.id] }"></ng-container>
         }
       }
     </ng-template>
@@ -154,9 +206,46 @@ function normalize(routePath: string | undefined): string | undefined {
       slot are exactly the row layout this replaces. Nesting is shown by order alone; a rail has no room for
       indentation.
     -->
-    <ng-template #compactRowList let-rows>
+    <ng-template #compactRowList let-rows let-ancestorIds="ancestorIds">
       @for (row of rows; track row.id) {
-        @if (row.routePath; as routePath) {
+        @if (row.children.length && orientation() === 'vertical') {
+          @if (row.routePath; as routePath) {
+            <div class="pp-region-nav__compact-branch">
+              <a class="pp-region-nav__compact-item" [routerLink]="routePath" routerLinkActive="pp-region-nav__item--active" [attr.data-testid]="'nav-' + row.id">
+                @if (row.icon) {
+                  <span class="material-symbols-outlined pp-region-nav__compact-icon">{{ row.icon }}</span>
+                }
+                <span class="pp-region-nav__compact-label">{{ row.translocoId | ppLabel: row.label }}</span>
+              </a>
+              <button
+                type="button"
+                class="pp-region-nav__compact-toggle"
+                [attr.aria-label]="(isExpanded(row, ancestorIds) ? 'Collapse ' : 'Expand ') + row.label"
+                [attr.aria-expanded]="isExpanded(row, ancestorIds)"
+                [attr.data-testid]="'nav-toggle-' + row.id"
+                (click)="toggle(row, ancestorIds)"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">{{ isExpanded(row, ancestorIds) ? 'expand_more' : 'chevron_right' }}</span>
+              </button>
+            </div>
+          } @else {
+            <button
+              type="button"
+              class="pp-region-nav__compact-item pp-region-nav__compact-group"
+              [class.pp-region-nav__item--unresolved]="row.unresolved"
+              [title]="row.unresolved ? 'No route of this application matches this navigation entry yet.' : ''"
+              [attr.aria-expanded]="isExpanded(row, ancestorIds)"
+              [attr.data-testid]="'nav-' + row.id"
+              (click)="toggle(row, ancestorIds)"
+            >
+              @if (row.icon) {
+                <span class="material-symbols-outlined pp-region-nav__compact-icon">{{ row.icon }}</span>
+              }
+              <span class="pp-region-nav__compact-label">{{ row.translocoId | ppLabel: row.label }}</span>
+              <span class="material-symbols-outlined pp-region-nav__compact-group-toggle" aria-hidden="true">{{ isExpanded(row, ancestorIds) ? 'expand_more' : 'chevron_right' }}</span>
+            </button>
+          }
+        } @else if (row.routePath; as routePath) {
           <a class="pp-region-nav__compact-item" [routerLink]="routePath" routerLinkActive="pp-region-nav__item--active" [attr.data-testid]="'nav-' + row.id">
             @if (row.icon) {
               <span class="material-symbols-outlined pp-region-nav__compact-icon">{{ row.icon }}</span>
@@ -176,8 +265,8 @@ function normalize(routePath: string | undefined): string | undefined {
             <span class="pp-region-nav__compact-label">{{ row.translocoId | ppLabel: row.label }}</span>
           </span>
         }
-        @if (row.children.length) {
-          <ng-container *ngTemplateOutlet="compactRowList; context: { $implicit: row.children }"></ng-container>
+        @if (row.children.length && (orientation() !== 'vertical' || isExpanded(row, ancestorIds))) {
+          <ng-container *ngTemplateOutlet="compactRowList; context: { $implicit: row.children, ancestorIds: [...ancestorIds, row.id] }"></ng-container>
         }
       }
     </ng-template>
@@ -193,6 +282,28 @@ function normalize(routePath: string | undefined): string | undefined {
       }
       .pp-region-nav--horizontal .pp-region-nav__item {
         width: auto;
+      }
+      .pp-region-nav__branch {
+        align-items: center;
+        display: flex;
+      }
+      .pp-region-nav__branch .pp-region-nav__item {
+        flex: 1;
+        min-width: 0;
+        width: auto;
+      }
+      .pp-region-nav__toggle {
+        flex: none;
+        margin-inline-end: 8px;
+      }
+      .pp-region-nav__group-label {
+        align-items: center;
+        display: flex;
+        justify-content: space-between;
+      }
+      .pp-region-nav__group-label mat-icon {
+        flex: none;
+        margin-inline-start: 8px;
       }
       .pp-region-nav--compact {
         display: flex;
@@ -210,7 +321,39 @@ function normalize(routePath: string | undefined): string | undefined {
         padding: 6px 4px;
         text-decoration: none;
       }
+      button.pp-region-nav__compact-item {
+        background: none;
+        border: 0;
+        color: inherit;
+        cursor: pointer;
+        font: inherit;
+      }
+      .pp-region-nav__compact-branch {
+        align-items: center;
+        display: flex;
+      }
+      .pp-region-nav__compact-branch > a {
+        flex: 1;
+        min-width: 0;
+      }
+      .pp-region-nav__compact-toggle {
+        background: none;
+        border: 0;
+        color: inherit;
+        cursor: pointer;
+        padding: 2px;
+      }
+      .pp-region-nav__compact-group {
+        position: relative;
+      }
+      .pp-region-nav__compact-group-toggle {
+        font-size: 14px;
+        position: absolute;
+        right: 2px;
+        top: 2px;
+      }
       a.pp-region-nav__compact-item:hover,
+      button.pp-region-nav__compact-item:hover,
       .pp-region-nav__compact-item.pp-region-nav__item--active {
         background-color: color-mix(in srgb, currentColor 12%, transparent);
       }
@@ -243,10 +386,37 @@ export class RegionNavComponent {
   /** Routes bound to a working context, supplied by `AppRegionRenderer`: their nav entries lead into the context. */
   readonly contextLinks = input<ContextLink[]>([]);
 
+  private readonly router = inject(Router);
+  private readonly currentUrl = signal(this.router.url);
+  private readonly manualExpandedPath = signal<string[] | undefined>(undefined);
   private readonly workingContext = inject(WorkingContextService);
   private readonly activeIds = computed(() => Object.fromEntries(this.workingContext.active().map((context) => [context.name, context.id])));
 
   protected readonly rows = computed(() => this.withContextLinks(toNavRows(this.navItems(), this.knownPaths())));
+  private readonly activeExpandedPath = computed(() => activeNavPath(this.rows(), this.currentUrl()));
+  private readonly expandedPath = computed(() => this.manualExpandedPath() ?? this.activeExpandedPath());
+
+  constructor() {
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe((event) => {
+        this.currentUrl.set(event.urlAfterRedirects);
+        this.manualExpandedPath.set(undefined);
+      });
+  }
+
+  protected isExpanded(row: NavRow, ancestorIds: string[]): boolean {
+    const path = this.expandedPath();
+    return ancestorIds.every((id, index) => path[index] === id) && path[ancestorIds.length] === row.id;
+  }
+
+  protected toggle(row: NavRow, ancestorIds: string[]): void {
+    const path = this.expandedPath();
+    this.manualExpandedPath.set(this.isExpanded(row, ancestorIds) ? path.slice(0, ancestorIds.length) : [...ancestorIds, row.id]);
+  }
 
   private withContextLinks(rows: NavRow[]): NavRow[] {
     const links = this.contextLinks();
@@ -254,4 +424,37 @@ export class RegionNavComponent {
     const activeIds = this.activeIds();
     return rows.map((row) => ({ ...row, ...(row.routePath ? { routePath: resolveContextLink(row.routePath, links, activeIds) } : {}), children: this.withContextLinks(row.children) }));
   }
+}
+
+/** Ancestors of the deepest navigation route represented in the current URL. */
+export function activeNavPath(rows: NavRow[], url: string): string[] {
+  const urlSegments = pathSegments(url);
+  let best: { ids: string[]; routeLength: number } | undefined;
+
+  const visit = (items: NavRow[], ancestors: string[]) => {
+    for (const row of items) {
+      const routeSegments = pathSegments(row.routePath);
+      const ids = [...ancestors, row.id];
+      if (
+        routeSegments.length > 0 &&
+        containsSegments(urlSegments, routeSegments) &&
+        (!best || routeSegments.length > best.routeLength || (routeSegments.length === best.routeLength && ids.length > best.ids.length))
+      ) {
+        best = { ids, routeLength: routeSegments.length };
+      }
+      visit(row.children, ids);
+    }
+  };
+
+  visit(rows, []);
+  return best?.ids ?? [];
+}
+
+function pathSegments(path: string | undefined): string[] {
+  const withoutQueryOrFragment = (path ?? '').split(/[?#]/, 1)[0];
+  return trimSlashes(withoutQueryOrFragment).split('/').filter(Boolean);
+}
+
+function containsSegments(path: string[], candidate: string[]): boolean {
+  return candidate.length <= path.length && path.some((_, index) => candidate.every((segment, offset) => path[index + offset] === segment));
 }
