@@ -18,11 +18,12 @@ import java.util.Set;
 import java.util.function.Function;
 
 /**
- * Adds a domain starter's module mounts to an application graph, and takes them out again — the pure part of
- * {@code ModuleMountPort}, with no repository in it (business-starters design §11.3).
+ * Adds a domain starter's module mounts and newer navigation entries to an application graph, and takes mounts out again
+ * — the pure part of {@code ModuleMountPort}, with no repository in it (business-starters design §11.3).
  *
- * <p>Only what the hint asks for is added: a {@link ModuleMount} carrying the launcher card, and a sidenav entry named
- * for the module. Theme, routes, other regions and every other mount are copied as they are, so a customer's design is
+ * <p>An initial mount adds only what the hint asks for: a {@link ModuleMount} carrying the launcher card, and a sidenav
+ * entry named for the module. On upgrade, missing nested navigation is added to an existing entry without replacing its
+ * existing nodes. Theme, routes, other regions and every other mount are copied as they are, so a customer's design is
  * never rewritten. A hint that cannot be honoured is skipped with its reason, not refused: the starter's modules are
  * installed either way.
  */
@@ -95,6 +96,43 @@ public final class ModuleMountMerger {
         return new Result(new AppGraph(graph.theme(), graph.layout(), regions, graph.routes(), mounts, graph.contexts()), done, skipped);
     }
 
+    /** Adds missing entries from newer starter hints to mounts and sidenav entries that still exist. */
+    public static Result refreshNavigation(AppGraph graph, List<MountHint> hints, Function<String, ModuleInfo> modules) {
+        AppGraph refreshed = graph;
+        List<String> done = new ArrayList<>();
+        Map<String, String> skipped = new LinkedHashMap<>();
+        for (MountHint hint : hints) {
+            ModuleMount mount = refreshed.modules().stream().filter(each -> each.moduleKey().equals(hint.moduleKey())).findFirst().orElse(null);
+            if (mount == null) {
+                skipped.put(hint.moduleKey(), "the module is not mounted");
+                continue;
+            }
+            if (hint.nav() == null || hint.nav().children().isEmpty()) {
+                continue;
+            }
+            ModuleInfo module = modules.apply(hint.moduleKey());
+            if (module == null) {
+                skipped.put(hint.moduleKey(), "the module does not exist");
+                continue;
+            }
+            String navId = navIdOf(hint.moduleKey());
+            NavNode navNode = findNavNodeInRegions(refreshed.regions(), navId);
+            if (navNode == null) {
+                skipped.put(hint.moduleKey(), "the module's sidenav entry is no longer present");
+                continue;
+            }
+            List<NavNode> children = mergeMissingNavItems(navNode.children(),
+                    navChildren(hint.moduleKey(), module.translocoScope(), mount.basePath(), hint.nav().children()));
+            if (!children.equals(navNode.children())) {
+                List<Region> regions = withNavChildrenInRegions(refreshed.regions(), navId, children);
+                refreshed = new AppGraph(refreshed.theme(), refreshed.layout(), regions, refreshed.routes(), refreshed.modules(),
+                        refreshed.contexts());
+                done.add(hint.moduleKey());
+            }
+        }
+        return new Result(refreshed, done, skipped);
+    }
+
     /** Removes the mounts of {@code moduleKeys} and their sidenav entries; a key that is not mounted is skipped. */
     public static Result unmount(AppGraph graph, Collection<String> moduleKeys) {
         Set<String> mounted = new LinkedHashSet<>();
@@ -132,6 +170,63 @@ public final class ModuleMountMerger {
         return items.stream().map(item -> new NavNode("nav-" + moduleKey + "-" + item.id(), item.label(),
                 translocoId(translocoScope, item.labelKey()), item.icon(), mountedRoutePath(basePath, item.routePath()), List.of(),
                 navChildren(moduleKey, translocoScope, basePath, item.children()))).toList();
+    }
+
+    private static List<NavNode> mergeMissingNavItems(List<NavNode> existing, List<NavNode> suggested) {
+        List<NavNode> merged = new ArrayList<>(existing);
+        for (NavNode suggestion : suggested) {
+            int existingIndex = -1;
+            for (int index = 0; index < merged.size(); index++) {
+                if (merged.get(index).id().equals(suggestion.id())) {
+                    existingIndex = index;
+                    break;
+                }
+            }
+            if (existingIndex < 0) {
+                merged.add(suggestion);
+            } else {
+                NavNode current = merged.get(existingIndex);
+                List<NavNode> children = mergeMissingNavItems(current.children(), suggestion.children());
+                if (!children.equals(current.children())) {
+                    merged.set(existingIndex, current.withChildren(children));
+                }
+            }
+        }
+        return List.copyOf(merged);
+    }
+
+    private static NavNode findNavNodeInRegions(List<Region> regions, String id) {
+        return regions.stream().filter(region -> "sidenav".equals(region.type()))
+                .map(region -> findNavNodeInItems(region.navItems(), id)).filter(node -> node != null).findFirst().orElse(null);
+    }
+
+    private static NavNode findNavNodeInItems(List<NavNode> nodes, String id) {
+        for (NavNode node : nodes) {
+            if (node.id().equals(id)) {
+                return node;
+            }
+            NavNode nested = findNavNodeInItems(node.children(), id);
+            if (nested != null) {
+                return nested;
+            }
+        }
+        return null;
+    }
+
+    private static List<Region> withNavChildrenInRegions(List<Region> regions, String id, List<NavNode> children) {
+        return regions.stream().map(region -> "sidenav".equals(region.type())
+                ? region.withNavItems(withNavChildrenInItems(region.navItems(), id, children))
+                : region).toList();
+    }
+
+    private static List<NavNode> withNavChildrenInItems(List<NavNode> nodes, String id, List<NavNode> children) {
+        List<NavNode> updated = new ArrayList<>(nodes.size());
+        for (NavNode node : nodes) {
+            updated.add(node.id().equals(id) ? node.withChildren(children)
+                    : node.withChildren(withNavChildrenInItems(node.children(), id, children)));
+        }
+        List<NavNode> result = List.copyOf(updated);
+        return result.equals(nodes) ? nodes : result;
     }
 
     private static String translocoId(String scope, String labelKey) {
