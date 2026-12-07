@@ -274,14 +274,24 @@ describe('AppShellComponent', () => {
       expect(fixture.nativeElement.querySelector('pp-region-nav')).toBeNull();
     });
 
-    it('renders nested nav items, a group before the children it expands', async () => {
+    it('keeps nested nav items collapsed until their group is expanded', async () => {
       await render(
         withSidenav({
           regions: [{ type: 'sidenav', navItems: [{ id: 'group', label: 'Back office', children: [{ id: 'nav-claims', label: 'Claims', routePath: 'claims' }] }] }],
         }),
       );
 
-      const labels = [...fixture.nativeElement.querySelectorAll('pp-region-nav [matListItemTitle]')].map((node) => (node as HTMLElement).textContent?.trim());
+      const group = fixture.nativeElement.querySelector('[data-testid="nav-group"]') as HTMLButtonElement;
+      expect(group.getAttribute('aria-expanded')).toBe('false');
+      expect(fixture.nativeElement.querySelector('[data-testid="nav-nav-claims"]')).toBeNull();
+
+      group.click();
+      fixture.detectChanges();
+
+      const labels = [...fixture.nativeElement.querySelectorAll('pp-region-nav [matListItemTitle]')].map((node) => {
+        const groupLabel = (node as HTMLElement).querySelector('.pp-region-nav__group-label > span');
+        return (groupLabel ?? node).textContent?.trim();
+      });
       expect(labels).toEqual(['Back office', 'Claims']);
     });
 
