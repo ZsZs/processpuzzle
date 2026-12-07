@@ -30,7 +30,7 @@
     "@processpuzzle/base-event": "^0.1.0",
     "@processpuzzle/base-release": "^0.1.0",
     "@processpuzzle/base-rule": "^0.3.0",
-    "@processpuzzle/base-starter": "^0.2.0",
+    "@processpuzzle/base-starter": "^0.2.1",
     "@processpuzzle/base-state": "^0.4.0",
     "@processpuzzle/base-workflow": "^0.2.0",
     "@processpuzzle/public-artifacts": "^0.1.0",
