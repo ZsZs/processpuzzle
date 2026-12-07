@@ -118,6 +118,8 @@ export interface UpgradeReport {
   /** Kinds the starter brings that cannot be upgraded definition by definition yet; left as they are. */
   readonly skippedKinds?: readonly string[];
   readonly errors?: readonly ImportError[];
+  /** Changes that remain in the application's draft until it is released. */
+  readonly warnings?: readonly string[];
 }
 
 /** One installable version of a catalog starter. */

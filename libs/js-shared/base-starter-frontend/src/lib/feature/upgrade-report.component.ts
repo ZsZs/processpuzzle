@@ -42,6 +42,14 @@ const KEPT: ReadonlySet<UpgradeAction> = new Set<UpgradeAction>(['keep-customize
         </ul>
       }
 
+      @if (r.warnings?.length) {
+        <ul class="report__warnings" data-testid="upgrade-report-warnings">
+          @for (warning of r.warnings; track $index) {
+            <li>{{ warning }}</li>
+          }
+        </ul>
+      }
+
       @if (r.status !== 'rejected') {
         <p class="report__drafts" data-testid="upgrade-report-drafts">{{ scope + '.drafts' | transloco }}</p>
       }
@@ -125,6 +133,10 @@ const KEPT: ReadonlySet<UpgradeAction> = new Set<UpgradeAction>(['keep-customize
       margin: 0;
       padding-left: 20px;
       color: #c62828;
+    }
+    .report__warnings {
+      margin: 0;
+      padding-left: 20px;
     }
     .report__items {
       border-collapse: collapse;

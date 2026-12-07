@@ -314,6 +314,26 @@ class UpgradeStarterTest {
         });
     }
 
+    @Test
+    void warnsWhenNewNavigationNeedsTheApplicationToBeReleased() {
+        installDomainStarterWithOlderNavigation();
+        mountPort.refreshOutcome = new MountOutcome(List.of("inv-stock"), Map.of(), false);
+
+        UpgradeReport report = upgrade.provision(ORG, "inventory", "2.0.0", "staff");
+
+        assertThat(report.warnings()).containsExactly("Navigation changes are in the application's draft; release the application to make them visible.");
+    }
+
+    @Test
+    void doesNotWarnWhenTheNavigationWasReleasedWithTheUpgrade() {
+        installDomainStarterWithOlderNavigation();
+        mountPort.refreshOutcome = new MountOutcome(List.of("inv-stock"), Map.of(), true);
+
+        UpgradeReport report = upgrade.provision(ORG, "inventory", "2.0.0", "staff");
+
+        assertThat(report.warnings()).isEmpty();
+    }
+
     private Map<String, String> items(UpgradeReport report) {
         Map<String, String> byKey = new LinkedHashMap<>();
         report.items().forEach(item -> byKey.put(item.kind() + ":" + item.key(), item.action().name()));
@@ -323,6 +343,7 @@ class UpgradeStarterTest {
     private static final class RecordingMountPort implements ModuleMountPort {
 
         final List<List<MountHint>> refreshCalls = new ArrayList<>();
+        MountOutcome refreshOutcome = MountOutcome.nothing();
 
         @Override
         public MountOutcome mount(String orgKey, List<MountHint> hints) {
@@ -332,7 +353,7 @@ class UpgradeStarterTest {
         @Override
         public MountOutcome refreshNavigation(String orgKey, List<MountHint> hints) {
             refreshCalls.add(List.copyOf(hints));
-            return MountOutcome.nothing();
+            return refreshOutcome;
         }
 
         @Override

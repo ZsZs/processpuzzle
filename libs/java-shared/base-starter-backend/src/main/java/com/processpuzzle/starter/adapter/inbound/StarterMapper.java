@@ -127,7 +127,8 @@ public class StarterMapper {
                 .starterId(report.starterId())
                 .fromVersion(report.fromVersion())
                 .toVersion(report.toVersion())
-                .skippedKinds(report.skippedKinds());
+                .skippedKinds(report.skippedKinds())
+                .warnings(report.warnings());
         report.items().forEach(item -> model.addItemsItem(new com.processpuzzle.starter.model.UpgradeReportItem()
                 .kind(DefinitionKind.fromValue(item.kind()))
                 .key(item.key())

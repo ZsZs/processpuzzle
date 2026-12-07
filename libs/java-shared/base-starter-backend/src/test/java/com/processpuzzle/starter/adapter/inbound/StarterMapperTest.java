@@ -178,4 +178,13 @@ class StarterMapperTest {
         assertThat(model.getCarried()).containsExactly("seed/units.yaml");
         assertThat(model.getWarnings()).containsExactly("warning");
     }
+
+    @Test
+    void mapsUpgradeWarnings() {
+        var report = new com.processpuzzle.starter.usecase.UpgradeReport(false,
+                com.processpuzzle.starter.usecase.UpgradeReport.Status.APPLIED, "sailrc", "0.1.3", "0.1.4",
+                List.of(), List.of(), List.of(), List.of(), List.of("Release the application to make new navigation visible."));
+
+        assertThat(mapper.toModel(report).getWarnings()).containsExactly("Release the application to make new navigation visible.");
+    }
 }
