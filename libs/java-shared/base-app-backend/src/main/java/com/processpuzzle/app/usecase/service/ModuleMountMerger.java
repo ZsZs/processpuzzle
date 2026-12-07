@@ -133,6 +133,73 @@ public final class ModuleMountMerger {
         return new Result(refreshed, done, skipped);
     }
 
+    /**
+     * {@link #refreshNavigation(AppGraph, List, Function)}, after bringing the launcher card and the sidenav entry's landing
+     * route of each mount up to date — but only where they are still exactly what the previous version's hint made. A card or
+     * a route the customer changed is not touched, and a hint with no previous one (or none with a link) changes nothing.
+     */
+    public static Result refreshNavigation(AppGraph graph, List<MountHint> hints, List<MountHint> previousHints,
+                                           Function<String, ModuleInfo> modules) {
+        AppGraph current = graph;
+        List<String> refreshed = new ArrayList<>();
+        for (MountHint hint : hints) {
+            MountHint previous = previousHints.stream().filter(each -> each.moduleKey().equals(hint.moduleKey())).findFirst().orElse(null);
+            ModuleMount mount = current.modules().stream().filter(each -> each.moduleKey().equals(hint.moduleKey())).findFirst().orElse(null);
+            ModuleInfo module = modules.apply(hint.moduleKey());
+            if (previous == null || mount == null || module == null) {
+                continue;
+            }
+            AppGraph next = withRefreshedLauncher(current, mount, hint, previous);
+            next = withRefreshedLanding(next, mount, hint, previous, module);
+            if (!next.equals(current)) {
+                current = next;
+                refreshed.add(hint.moduleKey());
+            }
+        }
+        Result navigation = refreshNavigation(current, hints, modules);
+        List<String> done = new ArrayList<>(refreshed);
+        navigation.done().stream().filter(key -> !done.contains(key)).forEach(done::add);
+        return new Result(navigation.graph(), done, navigation.skipped());
+    }
+
+    private static AppGraph withRefreshedLauncher(AppGraph graph, ModuleMount mount, MountHint hint, MountHint previous) {
+        ModuleMount.Launcher wanted = launcherOf(hint.launcher());
+        if (wanted == null || previous.launcher() == null || wanted.equals(mount.launcher())
+                || !launcherOf(previous.launcher()).equals(mount.launcher())) {
+            return graph;
+        }
+        List<ModuleMount> mounts = graph.modules().stream()
+                .map(each -> each.moduleKey().equals(mount.moduleKey()) ? new ModuleMount(each.moduleKey(), each.basePath(), wanted) : each).toList();
+        return new AppGraph(graph.theme(), graph.layout(), graph.regions(), graph.routes(), mounts, graph.contexts());
+    }
+
+    /** The old landing is only known when the previous hint named it, so an entry made from "the module's first route" stays. */
+    private static AppGraph withRefreshedLanding(AppGraph graph, ModuleMount mount, MountHint hint, MountHint previous, ModuleInfo module) {
+        if (previous.launcher() == null || previous.launcher().link() == null || hint.nav() == null) {
+            return graph;
+        }
+        String navId = navIdOf(hint.moduleKey());
+        NavNode node = findNavNodeInRegions(graph.regions(), navId);
+        String wanted = routePathOf(hint, module);
+        if (node == null || wanted.equals(node.routePath()) || !routePathOf(previous, module).equals(node.routePath())) {
+            return graph;
+        }
+        return new AppGraph(graph.theme(), graph.layout(), withRoutePathInRegions(graph.regions(), navId, wanted), graph.routes(),
+                graph.modules(), graph.contexts());
+    }
+
+    private static List<Region> withRoutePathInRegions(List<Region> regions, String id, String routePath) {
+        return regions.stream().map(region -> "sidenav".equals(region.type())
+                ? region.withNavItems(withRoutePathInItems(region.navItems(), id, routePath))
+                : region).toList();
+    }
+
+    private static List<NavNode> withRoutePathInItems(List<NavNode> nodes, String id, String routePath) {
+        return nodes.stream().map(node -> node.id().equals(id)
+                ? new NavNode(node.id(), node.label(), node.translocoId(), node.icon(), routePath, node.roles(), node.children())
+                : node.withChildren(withRoutePathInItems(node.children(), id, routePath))).toList();
+    }
+
     /** Removes the mounts of {@code moduleKeys} and their sidenav entries; a key that is not mounted is skipped. */
     public static Result unmount(AppGraph graph, Collection<String> moduleKeys) {
         Set<String> mounted = new LinkedHashSet<>();

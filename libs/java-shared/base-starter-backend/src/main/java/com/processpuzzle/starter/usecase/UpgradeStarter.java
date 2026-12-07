@@ -263,7 +263,7 @@ public class UpgradeStarter {
             return UpgradeReport.rejected(dryRun, manifest.id(), from, manifest.version(),
                 List.of(new ImportReport.Error(MigrationFile.pathOf(from, manifest.version()), queueProblem)));
         }
-        List<String> warnings = refreshNavigation(orgKey, manifest);
+        List<String> warnings = refreshNavigation(orgKey, manifest, from);
         if (dryRun) {
             status.setRollbackOnly();
         } else {
@@ -274,7 +274,7 @@ public class UpgradeStarter {
             steps.stream().map(step -> new UpgradeReport.MigrationStepInfo(step.kind(), step.key(), step.operation(), step.subject())).toList(), warnings);
     }
 
-    private List<String> refreshNavigation(String orgKey, StarterManifest manifest) {
+    private List<String> refreshNavigation(String orgKey, StarterManifest manifest, String from) {
         if (!manifest.isDomainStarter() || manifest.isCommon() || manifest.mounts().isEmpty() || moduleMountPort == null) {
             return List.of();
         }
@@ -282,10 +282,25 @@ public class UpgradeStarter {
         if (port == null) {
             return List.of();
         }
-        ModuleMountPort.MountOutcome outcome = port.refreshNavigation(orgKey, manifest.mounts().stream().map(UpgradeStarter::mountHintOf).toList());
+        ModuleMountPort.MountOutcome outcome = port.refreshNavigation(orgKey,
+            manifest.mounts().stream().map(UpgradeStarter::mountHintOf).toList(), previousHints(manifest.id(), from));
         return !outcome.done().isEmpty() && !outcome.released()
                 ? List.of("Navigation changes are in the application's draft; release the application to make them visible.")
                 : List.of();
+    }
+
+    /**
+     * The mount hints of the version being upgraded from, which tell the port what an untouched launcher card and landing
+     * route look like. Published versions are immutable, so the bundle is read again; when it cannot be, nothing is known
+     * and the port leaves existing cards alone.
+     */
+    private List<MountHint> previousHints(String starterId, String from) {
+        try {
+            StarterBundle previous = reader.read(new ByteArrayInputStream(installer.download(starterId, from, true)));
+            return previous.manifest().mounts().stream().map(UpgradeStarter::mountHintOf).toList();
+        } catch (RuntimeException e) {
+            return List.of();
+        }
     }
 
     private static MountHint mountHintOf(StarterManifest.Mount mount) {
