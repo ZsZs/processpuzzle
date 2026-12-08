@@ -32,6 +32,15 @@ public interface ModuleMountPort {
         return MountOutcome.nothing();
     }
 
+    /**
+     * As {@link #refreshNavigation(String, List)}, and also brings the launcher card and the sidenav entry's landing route of
+     * a mount up to date when they still are what {@code previousHints} — the hints of the version being upgraded from —
+     * made. A card or route the customer changed is left as it is.
+     */
+    default MountOutcome refreshNavigation(String orgKey, List<MountHint> hints, List<MountHint> previousHints) {
+        return refreshNavigation(orgKey, hints);
+    }
+
     /** Removes the mounts of {@code moduleKeys}, with the sidenav entries made for them; keys not mounted are ignored. */
     MountOutcome unmount(String orgKey, Collection<String> moduleKeys);
 

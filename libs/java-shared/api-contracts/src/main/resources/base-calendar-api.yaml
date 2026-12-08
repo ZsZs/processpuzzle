@@ -616,6 +616,13 @@ components:
           nullable: true
           minimum: 1
           description: How far ahead an entry may start. Omit for no limit.
+        eventSubscriptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarEventSubscription"
+          description: >-
+            The catalogued events this calendar reacts to by creating, changing or cancelling derived entries.
+            TEAM calendars only. Omit for none.
         version:
           type: integer
           format: int64
@@ -672,6 +679,10 @@ components:
         horizonDays:
           type: integer
           nullable: true
+        eventSubscriptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarEventSubscription"
         version:
           type: integer
           format: int64
@@ -685,6 +696,69 @@ components:
           allOf:
             - $ref: "#/components/schemas/ReleaseState"
           readOnly: true
+
+    CalendarEventAction:
+      type: string
+      enum: [ UPSERT, CANCEL ]
+      description: UPSERT creates or updates the entry derived from the event's subject; CANCEL marks it cancelled.
+
+    CalendarEventEntryKind:
+      type: string
+      enum: [ TIMED, ALL_DAY ]
+
+    CalendarEventFieldMapping:
+      type: object
+      description: The value of one field — a parameter the event declares, or a literal. Set exactly one.
+      properties:
+        param:
+          type: string
+          nullable: true
+          description: The name of a declared parameter of the event.
+        literal:
+          type: string
+          nullable: true
+
+    CalendarEventEntryTemplate:
+      type: object
+      required: [ kind, title, start, end ]
+      properties:
+        kind:
+          $ref: "#/components/schemas/CalendarEventEntryKind"
+        title:
+          $ref: "#/components/schemas/CalendarEventFieldMapping"
+        start:
+          $ref: "#/components/schemas/CalendarEventFieldMapping"
+        end:
+          $ref: "#/components/schemas/CalendarEventFieldMapping"
+        category:
+          $ref: "#/components/schemas/CalendarEventFieldMapping"
+        location:
+          $ref: "#/components/schemas/CalendarEventFieldMapping"
+        reference:
+          type: boolean
+          default: false
+          description: Whether the entry links to the subject record.
+
+    CalendarEventSubscription:
+      type: object
+      required: [ id, event, action ]
+      properties:
+        id:
+          type: string
+          pattern: "^[a-z][a-z0-9-]*$"
+          description: Unique within the calendar definition.
+        event:
+          type: string
+          description: The id of a released catalogued event.
+        action:
+          $ref: "#/components/schemas/CalendarEventAction"
+        entry:
+          $ref: "#/components/schemas/CalendarEventEntryTemplate"
+          description: UPSERT only.
+        target:
+          type: string
+          nullable: true
+          description: CANCEL only — the id of the UPSERT subscription whose entries it cancels.
 
     CalendarPermissions:
       type: object

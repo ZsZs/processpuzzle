@@ -50,6 +50,21 @@ class FindEventDefinitionTest {
         assertThat(find.parametersOf("org-1", null, Channel.DRAFT)).isEmpty();
     }
 
+    @Test
+    void describesTheReleasedEventWithExposedTypesOnly() {
+        EventParameter title = EventParameter.builder().name("title").type(EventParameterType.STRING).build();
+        when(repository.findByOrgKeyAndIdAndChannel("org-1", "RaceAnnounced", Channel.RELEASED))
+                .thenReturn(Optional.of(EventDefinition.builder().id("RaceAnnounced").kind(EventKind.SYSTEM)
+                        .subjectType("sailrc-race").action(PlatformEventAction.STATE_CHANGED).state("ANNOUNCED")
+                        .parameters(new ArrayList<>(List.of(title))).build()));
+
+        assertThat(find.releasedEvent("org-1", "RaceAnnounced")).contains(new ReleasedEvent(
+                com.processpuzzle.shared.event.CatalogEventKind.SYSTEM, "sailrc-race",
+                List.of(new DeclaredParameter("title", EventParameterType.STRING, null, false))));
+        assertThat(find.releasedEvent("org-1", "Nope")).isEmpty();
+        assertThat(find.releasedEvent("org-1", null)).isEmpty();
+    }
+
     private void draft(EventDefinition definition) {
         when(repository.findByOrgKeyAndIdAndChannel("org-1", definition.getId(), Channel.DRAFT)).thenReturn(Optional.of(definition));
     }

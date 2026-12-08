@@ -37,7 +37,7 @@ class SaveCalendarDefinitionTest {
         repository = mock(CalendarDefinitionRepository.class);
         guard = mock(OrganizationGuard.class);
         when(repository.save(any(CalendarDefinition.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        save = new SaveCalendarDefinition(repository, guard);
+        save = new SaveCalendarDefinition(repository, guard, ImportCalendarDefinitionsTest.noCatalog());
     }
 
     private static CalendarDefinition desired() {

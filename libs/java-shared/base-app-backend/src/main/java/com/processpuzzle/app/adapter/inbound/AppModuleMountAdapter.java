@@ -66,6 +66,20 @@ public class AppModuleMountAdapter implements ModuleMountPort {
     }
 
     @Override
+    public MountOutcome refreshNavigation(String orgKey, List<MountHint> hints, List<MountHint> previousHints) {
+        if (hints.isEmpty()) {
+            return MountOutcome.nothing();
+        }
+        Optional<AppDefinition> app = applicationOf(orgKey);
+        if (app.isEmpty()) {
+            return noApplication(hints.stream().map(MountHint::moduleKey).toList());
+        }
+        ModuleMountMerger.Result result = ModuleMountMerger.refreshNavigation(app.get().getDraftGraph(), hints, previousHints,
+                key -> moduleInfo(orgKey, key));
+        return apply(app.get(), result);
+    }
+
+    @Override
     public MountOutcome unmount(String orgKey, Collection<String> moduleKeys) {
         Optional<AppDefinition> app = applicationOf(orgKey);
         if (moduleKeys.isEmpty() || app.isEmpty()) {

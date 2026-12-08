@@ -62,7 +62,7 @@ jobs:
           echo "current_sha=$CURRENT_SHA" >> $GITHUB_OUTPUT
 
   # ---------------------------------------------------------------------------
-  # Browser jobs: run e2e tests against STAGE for each browser
+  # Browser jobs: run e2e tests concurrently against STAGE for each browser.
   # Each browser is a separate job so the summary can read per-browser results.
   # ---------------------------------------------------------------------------
   chromium:
@@ -98,7 +98,7 @@ jobs:
 
   firefox:
     needs: gate
-    if: needs.gate.outputs.has_changes == 'true'
+    if: ${{ !cancelled() && needs.gate.outputs.has_changes == 'true' }}
     runs-on: ubuntu-latest
     # Up to 45 minutes of waiting for a quiet stage, then the run (about 35 to 50 minutes).
     timeout-minutes: 120
@@ -129,7 +129,7 @@ jobs:
 
   webkit:
     needs: gate
-    if: needs.gate.outputs.has_changes == 'true'
+    if: ${{ !cancelled() && needs.gate.outputs.has_changes == 'true' }}
     runs-on: ubuntu-latest
     # Up to 45 minutes of waiting for a quiet stage, then the run (about 35 to 50 minutes).
     timeout-minutes: 120
@@ -160,7 +160,7 @@ jobs:
 
   edge:
     needs: gate
-    if: needs.gate.outputs.has_changes == 'true'
+    if: ${{ !cancelled() && needs.gate.outputs.has_changes == 'true' }}
     runs-on: ubuntu-latest
     # Up to 45 minutes of waiting for a quiet stage, then the run (about 35 to 50 minutes).
     timeout-minutes: 120

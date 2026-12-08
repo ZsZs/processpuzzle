@@ -6,6 +6,7 @@ import com.processpuzzle.calendar.definition.usecases.exception.InvalidCalendarD
 import com.processpuzzle.calendar.definition.usecases.exception.StaleCalendarDefinitionException;
 import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.core.tenancy.OrganizationGuard;
+import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,9 +24,13 @@ public class SaveCalendarDefinition {
     private final CalendarDefinitionRepository repository;
     private final OrganizationGuard guard;
 
-    public SaveCalendarDefinition(CalendarDefinitionRepository repository, OrganizationGuard guard) {
+    private final EventSubscriptionCheck eventSubscriptions;
+
+    public SaveCalendarDefinition(CalendarDefinitionRepository repository, OrganizationGuard guard,
+                                  EventSubscriptionCheck eventSubscriptions) {
         this.repository = repository;
         this.guard = guard;
+        this.eventSubscriptions = eventSubscriptions;
     }
 
     public CalendarDefinition save(String orgKey, String definitionKey, CalendarDefinition desiredState) {
@@ -33,7 +38,10 @@ public class SaveCalendarDefinition {
         CalendarDefinition definition = repository.findByOrgKeyAndDefinitionKeyAndChannel(orgKey, definitionKey, Channel.DRAFT)
                 .map(existing -> replace(existing, desiredState))
                 .orElseGet(() -> create(orgKey, definitionKey, desiredState));
-        List<String> errors = definition.validate();
+        List<String> errors = new ArrayList<>(definition.validate());
+        if (errors.isEmpty()) {
+            errors.addAll(eventSubscriptions.violations(orgKey, definition));
+        }
         if (!errors.isEmpty()) {
             throw new InvalidCalendarDefinitionException(definitionKey, errors);
         }
