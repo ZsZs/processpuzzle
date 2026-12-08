@@ -74,7 +74,10 @@
       "accept": "Elfogadom",
       "tentative": "Talán",
       "decline": "Elutasítom"
-    }
+    },
+    "from_subject": "Forrás: {{subject}}",
+    "mapped_hint": "Az esemény, amely ezt a bejegyzést írja, megadja a címét, az időpontjait és a hozzárendelt mezőket. Ezek itt nem módosíthatók.",
+    "cancelled": "Lemondva"
   },
   "attendance": {
     "NEEDS_ACTION": "Nincs válasz",

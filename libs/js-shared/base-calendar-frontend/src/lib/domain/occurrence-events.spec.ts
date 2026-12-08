@@ -27,7 +27,7 @@ describe('toCalendarEvent', () => {
       editable: true,
       color: 'var(--pp-calendar-color-0)',
       className: 'pp-calendar__event pp-calendar__event--mine',
-      extendedProps: { entryId: 'e-1', calendarKey: 'team', busy: false, mine: true, canEdit: true, location: 'Room 1', category: 'meeting' },
+      extendedProps: { entryId: 'e-1', calendarKey: 'team', busy: false, mine: true, canEdit: true, cancelled: false, derived: false, location: 'Room 1', category: 'meeting' },
     });
   });
 
@@ -65,6 +65,24 @@ describe('toCalendarEvent', () => {
     expect(event.editable).toBe(false);
     expect(event.extendedProps.canEdit).toBe(true);
     expect(event.className.split(' ')).toContain('pp-calendar__event--recurring');
+  });
+
+  it('strikes a cancelled derived occurrence through and marks it derived', () => {
+    const event = toCalendarEvent({ ...TIMED, derived: true, cancelled: true }, 0, 'Busy');
+
+    expect(event.className.split(' ')).toEqual(expect.arrayContaining(['pp-calendar__event--cancelled', 'pp-calendar__event--derived']));
+    expect(event.extendedProps).toMatchObject({ cancelled: true, derived: true });
+  });
+
+  it('is not draggable when the event sets its time, though the caller may edit the rest', () => {
+    const derived: Occurrence = { ...TIMED, derived: true, mappedFields: ['title', 'time'] };
+
+    expect(toCalendarEvent(derived, 0, 'Busy').editable).toBe(false);
+    expect(toCalendarEvent({ ...TIMED, derived: true, mappedFields: ['title', 'time', 'location'] }, 0, 'Busy').editable).toBe(false);
+  });
+
+  it('stays draggable for a derived occurrence whose time is not mapped', () => {
+    expect(toCalendarEvent({ ...TIMED, derived: true, mappedFields: [] }, 0, 'Busy').editable).toBe(true);
   });
 
   it('is not editable without the server saying so', () => {

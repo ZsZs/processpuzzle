@@ -9,7 +9,7 @@ import { provideTranslocoScope, TranslocoPipe, TranslocoService } from '@jsverse
 import { BASE_CALENDAR_TRANSLOCO_ALIAS, BASE_CALENDAR_TRANSLOCO_SCOPE } from '../../base-calendar.i18n';
 import { failureKindOf, failureTextOf } from '../../domain/calendar.service';
 import { CalendarStore } from '../../domain/calendar.store';
-import { AttendanceAnswerValue, AttendeeDraft, CalendarEntry, CalendarFailureKind, CalendarInfo, CalendarRecurrence, CalendarSlot, DirectoryMatch, EntryKind } from '../../domain/calendar.types';
+import { AttendanceAnswerValue, AttendeeDraft, CalendarEntry, CalendarFailureKind, CalendarInfo, CalendarRecurrence, CalendarSlot, DirectoryMatch, EntryKind, MappedField } from '../../domain/calendar.types';
 import { bookableKinds, EntryFormValue, formForEntry, formForSlot, isFormComplete, RepeatForm, RepeatFrequency, repeatsAllowed, toEntryInput, templateKindOf } from '../../domain/entry-form';
 
 /**
@@ -82,30 +82,37 @@ const FAILURE_KEYS: Record<CalendarFailureKind, string> = {
               </mat-select>
             </mat-form-field>
           }
+          @if (data.mode === 'edit' && data.entry.derived) {
+            <p class="pp-entry-dialog__source" data-testid="entry-source">{{ 'base_calendar.entry.from_subject' | transloco: { subject: data.entry.sourceSubjectType ?? '' } }}</p>
+            <p class="pp-entry-dialog__hint" data-testid="entry-mapped-hint">{{ 'base_calendar.entry.mapped_hint' | transloco }}</p>
+          }
+          @if (data.mode === 'edit' && data.entry.cancelled) {
+            <p class="pp-entry-dialog__cancelled" data-testid="entry-cancelled">{{ 'base_calendar.entry.cancelled' | transloco }}</p>
+          }
           <mat-form-field>
             <mat-label>{{ 'base_calendar.entry.title' | transloco }}</mat-label>
-            <input matInput name="title" data-testid="entry-title" maxlength="200" required [ngModel]="value().title" (ngModelChange)="patch({ title: $event })" />
+            <input matInput name="title" data-testid="entry-title" maxlength="200" required [disabled]="isLocked('title')" [ngModel]="value().title" (ngModelChange)="patch({ title: $event })" />
           </mat-form-field>
           @if (value().kind === 'ALL_DAY') {
             <div class="pp-entry-dialog__row">
               <mat-form-field>
                 <mat-label>{{ 'base_calendar.entry.first_day' | transloco }}</mat-label>
-                <input matInput type="date" name="startDay" data-testid="entry-start-day" [ngModel]="value().startDay" (ngModelChange)="patch({ startDay: $event })" />
+                <input matInput type="date" name="startDay" data-testid="entry-start-day" [disabled]="isLocked('time')" [ngModel]="value().startDay" (ngModelChange)="patch({ startDay: $event })" />
               </mat-form-field>
               <mat-form-field>
                 <mat-label>{{ 'base_calendar.entry.last_day' | transloco }}</mat-label>
-                <input matInput type="date" name="lastDay" data-testid="entry-last-day" [ngModel]="value().lastDay" (ngModelChange)="patch({ lastDay: $event })" />
+                <input matInput type="date" name="lastDay" data-testid="entry-last-day" [disabled]="isLocked('time')" [ngModel]="value().lastDay" (ngModelChange)="patch({ lastDay: $event })" />
               </mat-form-field>
             </div>
           } @else {
             <div class="pp-entry-dialog__row">
               <mat-form-field>
                 <mat-label>{{ 'base_calendar.entry.start' | transloco }}</mat-label>
-                <input matInput type="datetime-local" name="startLocal" data-testid="entry-start" [ngModel]="value().startLocal" (ngModelChange)="patch({ startLocal: $event })" />
+                <input matInput type="datetime-local" name="startLocal" data-testid="entry-start" [disabled]="isLocked('time')" [ngModel]="value().startLocal" (ngModelChange)="patch({ startLocal: $event })" />
               </mat-form-field>
               <mat-form-field>
                 <mat-label>{{ 'base_calendar.entry.end' | transloco }}</mat-label>
-                <input matInput type="datetime-local" name="endLocal" data-testid="entry-end" [ngModel]="value().endLocal" (ngModelChange)="patch({ endLocal: $event })" />
+                <input matInput type="datetime-local" name="endLocal" data-testid="entry-end" [disabled]="isLocked('time')" [ngModel]="value().endLocal" (ngModelChange)="patch({ endLocal: $event })" />
               </mat-form-field>
             </div>
           }
@@ -144,11 +151,11 @@ const FAILURE_KEYS: Record<CalendarFailureKind, string> = {
           }
           <mat-form-field>
             <mat-label>{{ 'base_calendar.entry.location' | transloco }}</mat-label>
-            <input matInput name="location" data-testid="entry-location" maxlength="200" [ngModel]="value().location" (ngModelChange)="patch({ location: $event })" />
+            <input matInput name="location" data-testid="entry-location" maxlength="200" [disabled]="isLocked('location')" [ngModel]="value().location" (ngModelChange)="patch({ location: $event })" />
           </mat-form-field>
           <mat-form-field>
             <mat-label>{{ 'base_calendar.entry.category' | transloco }}</mat-label>
-            <input matInput name="category" data-testid="entry-category" maxlength="64" [ngModel]="value().category" (ngModelChange)="patch({ category: $event })" />
+            <input matInput name="category" data-testid="entry-category" maxlength="64" [disabled]="isLocked('category')" [ngModel]="value().category" (ngModelChange)="patch({ category: $event })" />
           </mat-form-field>
           <mat-form-field>
             <mat-label>{{ 'base_calendar.entry.description' | transloco }}</mat-label>
@@ -368,6 +375,11 @@ export class EntryDialogComponent {
   protected readonly answered = signal(false);
 
   protected readonly editable = computed(() => this.data.mode !== 'view');
+
+  /** Whether the event that writes this entry sets the field, so a person may not change it. */
+  protected isLocked(field: MappedField): boolean {
+    return this.data.mode === 'edit' && (this.data.entry.mappedFields ?? []).includes(field);
+  }
   protected readonly kinds = computed(() => bookableKinds(this.calendar()));
   /** The Repeats control: offered when the calendar takes repeating entries, or when this entry already repeats. */
   protected readonly repeatAllowed = computed(() => repeatsAllowed(this.calendar()) || this.value().repeat.frequency !== 'NEVER');
