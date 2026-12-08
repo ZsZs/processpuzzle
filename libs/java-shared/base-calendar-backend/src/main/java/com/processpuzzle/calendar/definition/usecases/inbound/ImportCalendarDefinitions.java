@@ -11,6 +11,7 @@ import com.processpuzzle.calendar.definition.domain.CalendarDefinitionRepository
 import com.processpuzzle.calendar.definition.domain.CalendarKind;
 import com.processpuzzle.calendar.definition.domain.CalendarVisibility;
 import com.processpuzzle.calendar.definition.domain.EntryKind;
+import com.processpuzzle.calendar.definition.domain.EventSubscription;
 import com.processpuzzle.calendar.definition.domain.PublicDetail;
 import com.processpuzzle.core.definition.Channel;
 import java.io.IOException;
@@ -38,8 +39,11 @@ public class ImportCalendarDefinitions {
     private final ObjectMapper yamlMapper = new ObjectMapper(new YAMLFactory())
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
-    public ImportCalendarDefinitions(CalendarDefinitionRepository repository) {
+    private final EventSubscriptionCheck eventSubscriptions;
+
+    public ImportCalendarDefinitions(CalendarDefinitionRepository repository, EventSubscriptionCheck eventSubscriptions) {
         this.repository = repository;
+        this.eventSubscriptions = eventSubscriptions;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -48,7 +52,10 @@ public class ImportCalendarDefinitions {
         List<String> errors = new ArrayList<>();
         for (Entry entry : parse(input)) {
             CalendarDefinition definition = entry.toDomain(orgKey);
-            List<String> violations = definition.validate();
+            List<String> violations = new ArrayList<>(definition.validate());
+            if (violations.isEmpty()) {
+                violations.addAll(eventSubscriptions.violations(orgKey, definition));
+            }
             if (!violations.isEmpty()) {
                 errors.add("'%s': %s".formatted(definition.getDefinitionKey(), String.join("; ", violations)));
             } else if (byKey.put(definition.getDefinitionKey(), definition) != null) {
@@ -122,7 +129,7 @@ public class ImportCalendarDefinitions {
     record Entry(String key, String name, String description, CalendarKind kind, CalendarVisibility visibility,
                  List<String> readRoles, List<String> bookRoles, List<String> manageRoles, PublicDetail publicDetail,
                  List<EntryKind> allowedKinds, Integer capacity, Integer slotMinutes, Integer minDurationMinutes,
-                 Integer maxDurationMinutes, Integer horizonDays) {
+                 Integer maxDurationMinutes, Integer horizonDays, List<EventSubscription> eventSubscriptions) {
 
         CalendarDefinition toDomain(String orgKey) {
             return CalendarDefinition.builder()
@@ -142,6 +149,7 @@ public class ImportCalendarDefinitions {
                     .minDurationMinutes(minDurationMinutes)
                     .maxDurationMinutes(maxDurationMinutes)
                     .horizonDays(horizonDays)
+                    .eventSubscriptions(copy(eventSubscriptions))
                     .build();
         }
 

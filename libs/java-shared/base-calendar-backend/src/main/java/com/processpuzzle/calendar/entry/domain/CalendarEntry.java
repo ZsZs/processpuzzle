@@ -56,7 +56,9 @@ import lombok.ToString;
 @Table(name = "calendar_entry", indexes = {
         @Index(name = "idx_calendar_entry_timed", columnList = "org_key, calendar_key, start_utc"),
         @Index(name = "idx_calendar_entry_all_day", columnList = "org_key, calendar_key, start_date"),
-        @Index(name = "idx_calendar_entry_organizer", columnList = "org_key, organizer_sub")})
+        @Index(name = "idx_calendar_entry_organizer", columnList = "org_key, organizer_sub")},
+        uniqueConstraints = @UniqueConstraint(name = "uk_calendar_entry_source",
+                columnNames = {"org_key", "calendar_key", "source_subscription_id", "source_subject_id"}))
 public class CalendarEntry {
 
     @Id
@@ -142,6 +144,29 @@ public class CalendarEntry {
     @Column(name = "series_last_day")
     private LocalDate seriesLastDay;
 
+    /** The organizer of an entry a subscription derived; the entry is not anybody's booking. */
+    public static final String SYSTEM_ORGANIZER = "system";
+
+    /** Derived entries only: the event subscription that writes it; null for an entry booked by hand. */
+    @Column(name = "source_subscription_id", length = 64)
+    private String sourceSubscriptionId;
+
+    /** Derived entries only: the catalogued subject the entry follows, e.g. a race. */
+    @Column(name = "source_subject_type", length = 64)
+    private String sourceSubjectType;
+
+    @Column(name = "source_subject_id", length = 128)
+    private String sourceSubjectId;
+
+    /** Derived entries only: when the occurrence last applied happened; an older occurrence is ignored. */
+    @Column(name = "source_occurred_at")
+    private Instant sourceOccurredAt;
+
+    /** Derived entries only: set by a CANCEL occurrence. The entry stays visible, struck through, and is not busy. */
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean cancelled = false;
+
     @Version
     private Long version;
 
@@ -158,6 +183,11 @@ public class CalendarEntry {
     @PreUpdate
     void onUpdate() {
         updatedAt = Instant.now();
+    }
+
+    /** Whether a subscription wrote this entry, rather than a person booking it. */
+    public boolean isDerived() {
+        return sourceSubscriptionId != null;
     }
 
     /**

@@ -37,6 +37,20 @@ public class FindEventDefinition {
     }
 
     /**
+     * The released event of that id, described with exposed types only: what a consumer outside this module needs to
+     * know about it, without reading the definition. Empty when the organization released none of that id.
+     */
+    public Optional<ReleasedEvent> releasedEvent(String orgKey, String id) {
+        return released(orgKey, id).map(definition -> new ReleasedEvent(
+                CatalogEventKind.valueOf(definition.getKind().name()),
+                definition.getSubjectType(),
+                definition.getParameters().stream()
+                        .map(parameter -> new DeclaredParameter(parameter.getName(), parameter.getType(),
+                                parameter.getEntityType(), parameter.isRequired()))
+                        .toList()));
+    }
+
+    /**
      * The kind of the draft of that id. Asked by base-workflow while a designer saves a workflow, so about the drafts
      * the workflow is designed against.
      */
