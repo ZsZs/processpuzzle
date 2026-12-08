@@ -119,6 +119,24 @@ class MappedFieldsTest {
     }
 
     @Test
+    void theReadOnlyFieldsAreTheOnesTheEventSets() {
+        CalendarEntry stored = derived();
+        EntryWiring wiring = wired(stored, calendarWith(new Mapping("venue", null)));
+
+        EntryView view = wiring.get().get(ORG, CALENDAR, stored.getId());
+
+        assertThat(view.mappedFields()).containsExactly("title", "time", "location");
+    }
+
+    @Test
+    void aHandWrittenEntryHasNoReadOnlyFields() {
+        CalendarEntry stored = timedEntry(ALICE, EntryVisibility.PUBLIC);
+        EntryWiring wiring = wired(stored, calendarWith(new Mapping("venue", null)));
+
+        assertThat(wiring.get().get(ORG, CALENDAR, stored.getId()).mappedFields()).isEmpty();
+    }
+
+    @Test
     void aHandWrittenEntryIsNeverRefused() {
         CalendarEntry stored = timedEntry(ALICE, EntryVisibility.PUBLIC);
         EntryWiring wiring = wired(stored, calendarWith(new Mapping("venue", null)));

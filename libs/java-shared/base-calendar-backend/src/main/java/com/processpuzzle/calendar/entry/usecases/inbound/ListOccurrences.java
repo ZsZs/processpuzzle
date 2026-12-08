@@ -71,7 +71,7 @@ public class ListOccurrences {
         return entries.findOverlapping(orgKey, readable.keySet(), from, to, firstDay.minusDays(1), lastDay.plusDays(1)).stream()
                 .flatMap(entry -> entry.spansWithin(from, to, zone).stream()
                         .filter(span -> span.overlaps(from, to, firstDay, lastDay))
-                        .map(span -> new OccurrenceView(views.of(entry, readable.get(entry.getCalendarKey()).access()), span)))
+                        .map(span -> new OccurrenceView(views.of(entry, readable.get(entry.getCalendarKey())), span)))
                 .sorted(Comparator.comparing((OccurrenceView occurrence) -> occurrence.span().startsAt(zone))
                         .thenComparing(occurrence -> occurrence.view().entry().getId()))
                 .toList();

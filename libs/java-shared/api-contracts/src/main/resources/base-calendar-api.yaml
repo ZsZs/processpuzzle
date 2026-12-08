@@ -898,6 +898,22 @@ components:
         cancelled:
           type: boolean
           description: Derived entries only. A cancelled entry stays visible, struck through, and takes no place in a resource's capacity.
+        derived:
+          type: boolean
+          description: Written by an event subscription rather than booked by a person.
+        sourceSubjectType:
+          type: string
+          nullable: true
+          description: Derived entries only, and not when busy — the catalogued subject the entry follows, e.g. `race`.
+        sourceSubjectId:
+          type: string
+          nullable: true
+          description: Derived entries only, and not when busy — the id of that subject.
+        mappedFields:
+          type: array
+          description: The fields the caller may not change by hand, for a derived entry — `title`, `time`, `location`, `category`.
+          items:
+            type: string
         title:
           type: string
           nullable: true
@@ -982,6 +998,22 @@ components:
         cancelled:
           type: boolean
           description: Derived entries only. A cancelled entry stays in the occurrences and does not count as busy.
+        derived:
+          type: boolean
+          description: Written by an event subscription rather than booked by a person.
+        sourceSubjectType:
+          type: string
+          nullable: true
+          description: Derived entries only, and not when busy — the catalogued subject the entry follows, e.g. `race`.
+        sourceSubjectId:
+          type: string
+          nullable: true
+          description: Derived entries only, and not when busy — the id of that subject.
+        mappedFields:
+          type: array
+          description: The fields the caller may not change by hand, for a derived entry — `title`, `time`, `location`, `category`.
+          items:
+            type: string
         title:
           type: string
           nullable: true

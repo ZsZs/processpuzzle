@@ -74,7 +74,10 @@
       "accept": "Accept",
       "tentative": "Tentative",
       "decline": "Decline"
-    }
+    },
+    "from_subject": "From {{subject}}",
+    "mapped_hint": "The event that writes this entry sets its title, its times and any field it maps. Those cannot be changed here.",
+    "cancelled": "Cancelled"
   },
   "attendance": {
     "NEEDS_ACTION": "No answer yet",

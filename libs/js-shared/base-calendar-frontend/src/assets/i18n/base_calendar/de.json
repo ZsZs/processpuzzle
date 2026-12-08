@@ -74,7 +74,10 @@
       "accept": "Zusagen",
       "tentative": "Vielleicht",
       "decline": "Absagen"
-    }
+    },
+    "from_subject": "Von {{subject}}",
+    "mapped_hint": "Das Ereignis, das diesen Eintrag schreibt, legt Titel, Zeiten und alle zugeordneten Felder fest. Diese lassen sich hier nicht ändern.",
+    "cancelled": "Abgesagt"
   },
   "attendance": {
     "NEEDS_ACTION": "Keine Antwort",

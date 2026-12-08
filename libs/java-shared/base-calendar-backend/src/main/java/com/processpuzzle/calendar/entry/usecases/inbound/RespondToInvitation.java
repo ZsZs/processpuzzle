@@ -52,6 +52,6 @@ public class RespondToInvitation {
                 .orElseThrow(() -> new CalendarAccessDeniedException("You are not invited to this entry by name"));
         invitation.answer(answer, clock.instant());
         CalendarEntry saved = entries.save(entry);
-        return views.of(saved, calendar.access());
+        return views.of(saved, calendar);
     }
 }
