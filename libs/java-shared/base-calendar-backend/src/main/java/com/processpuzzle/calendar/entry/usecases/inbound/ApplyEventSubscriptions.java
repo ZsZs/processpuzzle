@@ -15,7 +15,6 @@ import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -201,15 +200,12 @@ public class ApplyEventSubscriptions {
         }
     }
 
+    /** A timestamp without an offset, read in the organization's zone. Instant.parse already takes an offset. */
     private static Instant parseLocalInstant(String text, ZoneId zone) {
         try {
-            return OffsetDateTime.parse(text).toInstant();
-        } catch (DateTimeException notWithOffset) {
-            try {
-                return LocalDateTime.parse(text).atZone(zone).toInstant();
-            } catch (DateTimeException notLocal) {
-                return null;
-            }
+            return LocalDateTime.parse(text).atZone(zone).toInstant();
+        } catch (DateTimeException notLocal) {
+            return null;
         }
     }
 
