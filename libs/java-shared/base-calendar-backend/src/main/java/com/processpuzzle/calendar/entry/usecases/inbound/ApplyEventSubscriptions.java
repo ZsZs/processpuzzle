@@ -97,8 +97,13 @@ public class ApplyEventSubscriptions {
         }
         boolean isNew = existing.isEmpty();
         entry.setTitle(title.strip());
-        entry.setCategory(text(occurred, template.category()));
-        entry.setLocation(text(occurred, template.location()));
+        // Only a mapped field is the event's to write; an unmapped one stays as the organizer left it.
+        if (template.category() != null) {
+            entry.setCategory(text(occurred, template.category()));
+        }
+        if (template.location() != null) {
+            entry.setLocation(text(occurred, template.location()));
+        }
         entry.setCancelled(false);
         entry.setSourceOccurredAt(occurred.occurredAt());
         CalendarEntry saved = entries.save(entry);

@@ -79,6 +79,7 @@ public class UpdateEntry {
             throw new InvalidBookingException(List.of("the kind of an entry cannot change"));
         }
         CalendarEntry replacement = CalendarEntry.of(orgKey, calendarKey, request, zone);
+        MappedFields.refuseChanges(calendar.definition(), entry, replacement);
         List<String> full = capacity.violations(orgKey, calendar.definition(), replacement, entryId, zone);
         if (!full.isEmpty()) {
             throw new InvalidBookingException(full);

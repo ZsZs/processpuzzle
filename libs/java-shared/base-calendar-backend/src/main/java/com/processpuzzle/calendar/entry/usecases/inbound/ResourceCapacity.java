@@ -70,7 +70,7 @@ public class ResourceCapacity {
         int taken = 0;
         // One day either side, as in the occurrence query: a timed occurrence's local day may be in its own zone.
         for (CalendarEntry other : entries.findOverlapping(orgKey, Set.of(calendarKey), start, end, firstDay.minusDays(1), lastDay.plusDays(1))) {
-            if (selfId != null && selfId.equals(other.getId())) {
+            if (other.isCancelled() || selfId != null && selfId.equals(other.getId())) {
                 continue;
             }
             for (OccurrenceSpan otherSpan : other.spansWithin(start, end, zone)) {
