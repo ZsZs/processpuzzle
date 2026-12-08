@@ -22,6 +22,9 @@ public interface EventDefinitionRepository extends JpaRepository<EventDefinition
 
     Optional<EventDefinition> findByOrgKeyAndIdAndChannel(String orgKey, String id, Channel channel);
 
+    /** Deletes every definition of one revision in the organization; a starter install replaces the drafts it carries. */
+    long deleteByOrgKeyAndChannel(String orgKey, Channel channel);
+
     boolean existsByOrgKeyAndIdAndChannel(String orgKey, String id, Channel channel);
 
     List<EventDefinition> findByOrgKeyAndChannelOrderByIdAsc(String orgKey, Channel channel);
