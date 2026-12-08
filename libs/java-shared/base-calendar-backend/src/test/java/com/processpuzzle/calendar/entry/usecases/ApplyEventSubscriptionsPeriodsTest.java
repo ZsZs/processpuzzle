@@ -26,6 +26,7 @@ import com.processpuzzle.shared.event.DefinedEventOccurred;
 import com.processpuzzle.shared.event.EventParameterType;
 import com.processpuzzle.shared.event.OccurredParameter;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -79,8 +80,8 @@ class ApplyEventSubscriptionsPeriodsTest {
 
         CalendarEntry entry = store.get(0);
         assertThat(entry.getKind()).isEqualTo(EntryKind.ALL_DAY);
-        assertThat(entry.getStartDate().toString()).isEqualTo("2026-12-05");
-        assertThat(entry.getEndDate().toString()).isEqualTo("2026-12-07");
+        assertThat(entry.getStartDate()).isEqualTo(LocalDate.of(2026, 12, 5));
+        assertThat(entry.getEndDate()).isEqualTo(LocalDate.of(2026, 12, 7));
         assertThat(entry.getStartUtc()).isNull();
     }
 
@@ -92,7 +93,7 @@ class ApplyEventSubscriptionsPeriodsTest {
                 param("fromDate", EventParameterType.DATE, "2026-12-05"),
                 param("toDate", EventParameterType.DATE, "2026-12-05"))));
 
-        assertThat(store.get(0).getEndDate().toString()).isEqualTo("2026-12-06");
+        assertThat(store.get(0).getEndDate()).isEqualTo(LocalDate.of(2026, 12, 6));
     }
 
     @Test

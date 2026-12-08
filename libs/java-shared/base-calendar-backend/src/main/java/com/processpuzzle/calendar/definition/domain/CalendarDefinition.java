@@ -248,11 +248,10 @@ public class CalendarDefinition {
             }
         }
         for (EventSubscription subscription : getEventSubscriptions()) {
-            if (subscription != null && subscription.action() == EventSubscription.Action.CANCEL) {
-                if (!targetsUpsert(subscription.target())) {
-                    errors.add("CANCEL subscription '%s' must target an UPSERT subscription of this calendar"
-                            .formatted(subscription.id()));
-                }
+            if (subscription != null && subscription.action() == EventSubscription.Action.CANCEL
+                    && !targetsUpsert(subscription.target())) {
+                errors.add("CANCEL subscription '%s' must target an UPSERT subscription of this calendar"
+                        .formatted(subscription.id()));
             }
         }
     }

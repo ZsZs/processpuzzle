@@ -2,7 +2,9 @@ package com.processpuzzle.calendar.definition.usecases;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.processpuzzle.calendar.definition.domain.CalendarDefinition;
@@ -59,7 +61,7 @@ class ImportEventSubscriptionsTest {
 
         assertThat(outcome.errors()).isEmpty();
         ArgumentCaptor<CalendarDefinition> saved = ArgumentCaptor.forClass(CalendarDefinition.class);
-        org.mockito.Mockito.verify(repository, org.mockito.Mockito.atLeastOnce()).save(saved.capture());
+        verify(repository, atLeastOnce()).save(saved.capture());
         List<CalendarDefinition> released = new ArrayList<>();
         saved.getAllValues().stream().filter(row -> row.getChannel() == Channel.RELEASED).forEach(released::add);
         assertThat(released).hasSize(1);

@@ -24,11 +24,13 @@ import com.processpuzzle.shared.event.DefinedEventOccurred;
 import com.processpuzzle.shared.event.EventParameterType;
 import com.processpuzzle.shared.event.OccurredParameter;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /** The all-day readings of {@link ApplyEventSubscriptions} and the subscriptions it has to skip over. */
@@ -52,7 +54,7 @@ class ApplyEventSubscriptionsDatesTest {
             return call.getArgument(0);
         });
         when(entries.findByOrgKeyAndCalendarKeyAndSourceSubscriptionIdAndSourceSubjectId(anyString(), anyString(),
-                anyString(), anyString())).thenReturn(java.util.Optional.empty());
+                anyString(), anyString())).thenReturn(Optional.empty());
         return new ApplyEventSubscriptions(definitions, entries, zones, mock(EntryPlatformFacts.class));
     }
 
@@ -63,8 +65,8 @@ class ApplyEventSubscriptionsDatesTest {
         apply.apply(announced("2026-12-05T09:00:00Z", "2026-12-07T18:00:00Z"));
 
         assertThat(saved).hasSize(1);
-        assertThat(saved.get(0).getStartDate().toString()).isEqualTo("2026-12-05");
-        assertThat(saved.get(0).getEndDate().toString()).isEqualTo("2026-12-07");
+        assertThat(saved.get(0).getStartDate()).isEqualTo(LocalDate.of(2026, 12, 5));
+        assertThat(saved.get(0).getEndDate()).isEqualTo(LocalDate.of(2026, 12, 7));
     }
 
     @Test
