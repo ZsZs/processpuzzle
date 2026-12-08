@@ -122,18 +122,31 @@ test.describe('Workflow modeler', () => {
     /** The offset once it has stopped changing: the canvas is still fitting itself to the view just after load. */
     const settledOffset = async (page: Page) => {
       let last = await offset(page);
-      for (let attempt = 0; attempt < 10; attempt++) {
-        await page.waitForTimeout(300);
-        const now = await offset(page);
-        if (near(now, last, 0.02)) return now;
-        last = now;
-      }
+      await expect
+        .poll(
+          async () => {
+            const now = await offset(page);
+            const settled = near(now, last, 0.02);
+            last = now;
+            return settled;
+          },
+          { timeout: 3_000 },
+        )
+        .toBe(true);
       return last;
     };
 
     const openModeler = async (page: Page) => {
-      await page.goto(`/base-workflow/samples/workflow/${own.workflow}/modeler`);
+      await page.goto(`/base-workflow/samples/workflow/${own.workflow}/modeler?dragDiagnostics=1`);
       await expect(node(page, 'task')).toHaveCount(2, { timeout: DIAGRAM_TIMEOUT });
+    };
+
+    const captureDragDiagnostics = (page: Page) => {
+      const diagnostics: string[] = [];
+      page.on('console', (message) => {
+        if (message.text().startsWith('[workflow-diagram:drag]')) diagnostics.push(message.text());
+      });
+      return diagnostics;
     };
 
     /** Drags the second task down and to the right of where the automatic layout puts it. */
@@ -152,9 +165,13 @@ test.describe('Workflow modeler', () => {
       expect(await platform.workflowLayout(own.workflow), 'never arranged yet').toBeUndefined();
       const automatic = await settledOffset(page);
 
+      const diagnostics = captureDragDiagnostics(page);
       await moveSecondTask(page);
       const moved = await settledOffset(page);
-      expect(near(moved, automatic, DIFFERENT), `the drag moved the task: ${JSON.stringify(automatic)} -> ${JSON.stringify(moved)}`).toBe(false);
+      expect(
+        near(moved, automatic, DIFFERENT),
+        `the drag moved the task: ${JSON.stringify(automatic)} -> ${JSON.stringify(moved)}\n${diagnostics.join('\n') || 'No drag lifecycle events were emitted.'}`,
+      ).toBe(false);
 
       await page.getByTestId('workflow-modeler-save').click();
       await expect.poll(() => platform.workflowLayout(own.workflow), { message: 'the layout is stored' }).toBeDefined();
@@ -169,9 +186,13 @@ test.describe('Workflow modeler', () => {
     test('a layout that was not saved is not kept', async ({ page }) => {
       await openModeler(page);
       const automatic = await settledOffset(page);
+      const diagnostics = captureDragDiagnostics(page);
       await moveSecondTask(page);
       const moved = await settledOffset(page);
-      expect(near(moved, automatic, DIFFERENT), 'the drag moved the task').toBe(false);
+      expect(
+        near(moved, automatic, DIFFERENT),
+        `the drag moved the task\n${diagnostics.join('\n') || 'No drag lifecycle events were emitted.'}`,
+      ).toBe(false);
 
       await page.reload();
       await expect(node(page, 'task')).toHaveCount(2, { timeout: DIAGRAM_TIMEOUT });

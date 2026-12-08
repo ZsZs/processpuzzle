@@ -1,6 +1,7 @@
 import { Component, DestroyRef, effect, ElementRef, inject, Injector, Input, OnChanges, signal, SimpleChanges } from '@angular/core';
 import {
   ConnectionValidationContext,
+  GestureCancelReason,
   initializeModel,
   NgDiagramComponent,
   NgDiagramConfig,
@@ -118,7 +119,16 @@ export interface WorkflowGraphLayout {
   imports: [NgDiagramComponent, EdgeRoutingMenuComponent],
   providers: [provideNgDiagram(), EdgeContextMenuService],
   template: `
-    <ng-diagram [model]="model" [config]="config" [nodeTemplateMap]="nodeTemplateMap" [edgeTemplateMap]="edgeTemplateMap" (selectionChanged)="onSelectionChanged($event)" />
+    <ng-diagram
+      [model]="model"
+      [config]="config"
+      [nodeTemplateMap]="nodeTemplateMap"
+      [edgeTemplateMap]="edgeTemplateMap"
+      (selectionChanged)="onSelectionChanged($event)"
+      (nodeDragStarted)="logDragDiagnostic('nodeDragStarted', $event.nodes)"
+      (selectionMoved)="logDragDiagnostic('selectionMoved', $event.nodes)"
+      (nodeDragEnded)="logDragDiagnostic('nodeDragEnded', $event.nodes, $event.cancelReason)"
+    />
 
     @if (editable && contextMenu.target(); as target) {
       <pp-edge-routing-menu
@@ -330,6 +340,23 @@ export class WorkflowDiagramComponent implements OnChanges {
     } else if (selectedEdges.length === 1 && selectedNodes.length === 0) {
       this.selection.selectRelation((selectedEdges[0].data ?? {}) as WorkflowEdgeData);
     } else this.selection.clear();
+  }
+
+  /** Opt-in drag diagnostics: add `?dragDiagnostics=1` to report lifecycle events and live node positions. */
+  protected logDragDiagnostic(
+    event: 'nodeDragStarted' | 'selectionMoved' | 'nodeDragEnded',
+    draggedNodes: Node[],
+    cancelReason?: GestureCancelReason,
+  ): void {
+    const search = this.host.nativeElement.ownerDocument.defaultView?.location.search ?? '';
+    if (!new URLSearchParams(search).has('dragDiagnostics')) return;
+
+    const positions = this.model.getNodes().map((node) => ({
+      id: node.id,
+      isGroup: 'isGroup' in node,
+      position: { x: node.position.x, y: node.position.y },
+    }));
+    console.debug(`[workflow-diagram:drag] ${JSON.stringify({ event, draggedNodeIds: draggedNodes.map((node) => node.id), positions, cancelReason })}`);
   }
 
   /**
