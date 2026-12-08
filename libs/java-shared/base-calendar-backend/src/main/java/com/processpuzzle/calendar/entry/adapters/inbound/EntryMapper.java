@@ -93,6 +93,7 @@ public class EntryMapper {
                 .invited(view.invited())
                 .canRespond(view.canRespond())
                 .canEdit(view.canEdit())
+                .cancelled(entry.isCancelled())
                 .version(entry.getVersion())
                 .createdAt(offset(entry.getCreatedAt()))
                 .updatedAt(offset(entry.getUpdatedAt()));
@@ -131,7 +132,8 @@ public class EntryMapper {
                 .endDate(span.endDate())
                 .mine(view.mine())
                 .invited(view.invited())
-                .canEdit(view.canEdit());
+                .canEdit(view.canEdit())
+                .cancelled(entry.isCancelled());
         if (!view.busy()) {
             result.title(entry.getTitle()).location(entry.getLocation()).category(entry.getCategory());
         }

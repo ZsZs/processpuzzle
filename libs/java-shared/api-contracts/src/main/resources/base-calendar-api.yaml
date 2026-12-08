@@ -895,6 +895,9 @@ components:
           description: >-
             True when the caller sees only the times: `title`, `description`, `location`, `category` and
             `organizerDisplayName` are then absent.
+        cancelled:
+          type: boolean
+          description: Derived entries only. A cancelled entry stays visible, struck through, and takes no place in a resource's capacity.
         title:
           type: string
           nullable: true
@@ -976,6 +979,9 @@ components:
         busy:
           type: boolean
           description: The caller sees only when it takes place; `title`, `location` and `category` are then absent.
+        cancelled:
+          type: boolean
+          description: Derived entries only. A cancelled entry stays in the occurrences and does not count as busy.
         title:
           type: string
           nullable: true
