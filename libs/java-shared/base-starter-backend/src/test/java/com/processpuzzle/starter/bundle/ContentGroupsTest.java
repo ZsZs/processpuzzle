@@ -35,8 +35,14 @@ class ContentGroupsTest {
 
     @Test
     void aKindNoGroupCarriesHasNoGroup() {
-        assertThat(ContentGroups.groupOf(DefinitionKinds.EVENT)).isEmpty();
+        assertThat(ContentGroups.groupOf(DefinitionKinds.ARTIFACT)).isEmpty();
         assertThat(ContentGroups.groupOf("nonsense")).isEmpty();
+    }
+
+    @Test
+    void eventsAreAGroupOfTheirOwn() {
+        assertThat(ContentGroups.groupOf(DefinitionKinds.EVENT)).contains("events");
+        assertThat(ContentGroups.kindOf("events")).contains(DefinitionKinds.EVENT);
     }
 
     @Test
