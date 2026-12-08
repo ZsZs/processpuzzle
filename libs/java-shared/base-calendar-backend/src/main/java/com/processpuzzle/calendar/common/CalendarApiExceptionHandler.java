@@ -8,6 +8,7 @@ import com.processpuzzle.calendar.entry.usecases.exception.CalendarAccessDeniedE
 import com.processpuzzle.calendar.entry.usecases.exception.CalendarNotFoundException;
 import com.processpuzzle.calendar.entry.usecases.exception.EntryNotFoundException;
 import com.processpuzzle.calendar.entry.usecases.exception.InvalidBookingException;
+import com.processpuzzle.calendar.entry.usecases.exception.MappedFieldReadOnlyException;
 import com.processpuzzle.calendar.entry.usecases.exception.InvalidEntryRequestException;
 import com.processpuzzle.calendar.entry.usecases.exception.StaleEntryException;
 import com.processpuzzle.core.exception.ApiAdviceOrder;
@@ -69,6 +70,11 @@ public class CalendarApiExceptionHandler {
     @ExceptionHandler(InvalidBookingException.class)
     public ResponseEntity<ErrorResponse> handleInvalidBooking(InvalidBookingException e) {
         return error(HttpStatus.UNPROCESSABLE_ENTITY, "calendar.booking.invalid", e.getMessage());
+    }
+
+    @ExceptionHandler(MappedFieldReadOnlyException.class)
+    public ResponseEntity<ErrorResponse> handleMappedFieldReadOnly(MappedFieldReadOnlyException e) {
+        return error(HttpStatus.UNPROCESSABLE_ENTITY, "entry.mappedFieldReadOnly", e.getMessage());
     }
 
     @ExceptionHandler(InvalidEntryRequestException.class)

@@ -84,6 +84,16 @@ class ResourceCapacityTest {
     }
 
     @Test
+    void aCancelledBookingTakesNoPlace() {
+        CalendarEntry cancelled = booked("2026-12-01T08:00:00Z", "2026-12-01T09:00:00Z");
+        cancelled.setCancelled(true);
+        EntryWiring wiring = withBookings(room(CalendarKind.RESOURCE, 1), cancelled);
+
+        assertThat(wiring.book().book(ORG, CALENDAR, timed("2026-12-01T08:30:00Z", "2026-12-01T09:30:00Z")).entry().getTitle())
+                .isEqualTo("Use");
+    }
+
+    @Test
     void theEntryBeingChangedDoesNotCountAgainstItself() {
         CalendarEntry mine = booked("2026-12-01T08:00:00Z", "2026-12-01T09:00:00Z");
         mine.setOrganizerSub(ALICE);
