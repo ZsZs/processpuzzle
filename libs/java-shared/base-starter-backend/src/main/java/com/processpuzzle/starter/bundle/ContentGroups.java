@@ -18,6 +18,7 @@ public final class ContentGroups {
             Map.entry("widgets", DefinitionKinds.WIDGET),
             Map.entry("chats", DefinitionKinds.CHAT),
             Map.entry("documents", DefinitionKinds.DOCUMENT),
+            Map.entry("events", DefinitionKinds.EVENT),
             Map.entry("workflows", DefinitionKinds.WORKFLOW),
             Map.entry("modules", DefinitionKinds.MODULE),
             Map.entry("apps", DefinitionKinds.APP),
