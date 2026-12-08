@@ -385,3 +385,134 @@ Simplified on purpose, after the decisions of 2026-11-20:
   released calendar row is locked for the booking or change, so concurrent bookings take turns. A series is checked
   for two years of occurrences; beyond that it is not checked. Capacity counts bookings, not units, so no `quantity`
   exists. Not built: release and import of participants, `RolesReferenced`, and the definition authoring screen.
+
+## 15. Event subscriptions (2026-12-08, design)
+
+A calendar can create, change and cancel entries when an event of the organization's catalog occurs. The first use
+is Sail Race Control: a club announces a race (`sailrc-race` enters `ANNOUNCED`) and its calendar gets an entry for
+it. The mechanism is a **subscription** on the calendar definition; widgets, entities and workflows get their own
+subscription shapes later (§15.7).
+
+### 15.1 Decisions
+
+| # | Decision | Reason |
+| --- | --- | --- |
+| E1 | Entry-based events only: a SYSTEM event binds `subjectType` + `STATE_CHANGED` + the state entered (`EventDefinition.state`). Transition-bound events are postponed. | Entering a state is enough for the first use. `PlatformEvent` does not carry the transition, and adding it is a separate change. |
+| E2 | Subscriptions are part of `CalendarDefinition` and are released with it. | Same lifecycle, access and org scope as the rest of the calendar's configuration (D2). |
+| E3 | The calendar listens to `DefinedEventOccurred` from `api-contracts` only. | Feature libs have no compile dependency on each other (D3, D6). base-workflow reacts the same way. |
+| E4 | A derived entry links to its subject; it does not copy what the subject holds beyond the mapped fields. Authorization is resolved at the link. | The calendar must not widen who can read the subject (§15.5). |
+| E5 | Delivery is idempotent, keyed by the subject. | The publication registry delivers at least once (`PlatformEvent`). |
+| E6 | A cancel event **marks** the entry cancelled; it does not delete it. Announcing again reinstates it. | The calendar keeps the history; a cancelled race stays visible, struck through. |
+| E7 | The mapped fields of a derived entry are read-only in the UI; the source owns them. Unmapped fields (description, attendees) stay editable. | Hand edits to a mapped field would be overwritten by the next event. |
+| E8 | Subscriptions are allowed on `TEAM` calendars only in the first version. | A system-created booking on a `RESOURCE` calendar needs a policy for a full capacity. |
+
+### 15.2 Definition
+
+```yaml
+key: club-calendar
+kind: TEAM
+eventSubscriptions:
+  - id: race-announced
+    event: RaceAnnounced           # catalog event id; SYSTEM, MESSAGE or SIGNAL
+    action: UPSERT                 # UPSERT | CANCEL
+    entry:
+      kind: TIMED                  # TIMED | ALL_DAY
+      title: { param: title }      # a declared parameter of the event, or { literal: "…" }
+      start: { param: fromDate }
+      end:   { param: toDate }
+      category: { literal: race }
+      location: { param: sailingPlace }
+      reference: SUBJECT           # an ENTITY_OBJECT reference to the event's subject
+  - id: race-canceled
+    event: RaceCanceled
+    action: CANCEL
+    target: race-announced         # whose entries this cancels
+```
+
+- A mapped field takes a literal or the **name of a parameter the event declares**. There is no expression
+  language (docs/event-parameters.md: "No new DSL"). The implicit `subject` parameter is what `reference: SUBJECT`
+  and the source marker use.
+- `UPSERT` needs `title` and the time fields of its `kind`; `CANCEL` needs `target`, a sibling `UPSERT`.
+- A `DELETED` fact is just another event: bind a catalog event to it and subscribe with `CANCEL`.
+
+### 15.3 Derived entries
+
+`calendar_entry` gets a nullable `source` — `subscription_id`, `subject_type`, `subject_id`, `occurrence_id` — and a
+`cancelled` flag.
+
+- Unique index on `(org_key, calendar_key, subscription_id, subject_id)`. `UPSERT` finds the entry by it and updates
+  the mapped fields, or creates the entry; a redelivered or repeated event changes nothing the second time.
+  `occurrence_id` records the last occurrence applied, so an older occurrence arriving late is ignored.
+- `CANCEL` sets `cancelled` on the entry of the `target` subscription for the same subject; no entry means nothing
+  to do. `UPSERT` clears the flag.
+- A cancelled entry stays in occurrences with `cancelled: true`, and does not count as busy.
+- Editing a mapped field of a derived entry is refused with 422 `entry.mappedFieldReadOnly`; deleting it is allowed
+  and the next `UPSERT` for the subject creates it again. Moving the time resets attendee responses, as for any entry
+  (§4a).
+
+### 15.4 Backend
+
+- `EventSubscriptionListener`: `@TransactionalEventListener` with `@Transactional(REQUIRES_NEW)`, like base-workflow's
+  listeners, on `DefinedEventOccurred`. It reads the organization's released calendars with a subscription to
+  `eventDefinitionId` and applies each. It acts as the system: `bookRoles` and `visibility` do not apply, and it
+  needs no `CurrentPrincipal`. The organizer is the system, shown as "automatic" (a null `organizerSub` with a
+  display name).
+- It publishes the entry's `calendar-entry` fact like any write, through `EntryPlatformFacts`.
+- `CalendarEventCatalogPort` (outbound, permitting by default, adapter in the composition root from base-event):
+  `parametersOf(eventId)` — kind, subject type, declared parameters with their types. The release check uses it.
+- **Release check** (`CalendarReleaseParticipant`): the event exists in the catalog; every `param` names a declared
+  parameter of a type its field accepts (`DATE` or `DATE_TIME` for times, `STRING` for text); `kind: TIMED` needs
+  `start` and `end`; `CANCEL` names an `UPSERT` of the same calendar whose event has the same subject type; the
+  calendar is `TEAM`; and no subscription is on an event bound to `calendar-entry` — creating an entry would
+  trigger itself.
+- A parameter the occurrence did not carry (null) skips the `UPSERT` for that occurrence and logs it; it does not
+  fail the listener, because the registry would redeliver it forever.
+
+### 15.5 Visibility
+
+The calendar's `readRoles` decide who sees a derived entry. What the entry shows is what the definition maps, so a
+designer who maps `title` and `fromDate` of a race exposes them to everyone who reads the calendar, even if they
+cannot read the race. The editor says so next to the mapping. The `reference: SUBJECT` link opens the record, where
+the subject's own authorization applies; a reader without access sees the entry and gets a 403 from the link.
+
+### 15.6 Frontend
+
+- The calendar definition authoring screen (phase 5, not built yet) gets an **Event subscriptions** list, an
+  embedded list as for a workflow's start events: choose the event from the catalog, then each field from the
+  event's declared parameters. The catalog and parameters come through a frontend port the host supplies, so the
+  library does not import base-event.
+- A derived entry shows a "from <label>" chip with the link, and a cancelled one is struck through and not
+  draggable. Its mapped fields are disabled in the entry dialog.
+- Changes made by another user's action appear on the next load or navigation; there is no push (settled
+  2026-12-08, WebSocket only when it is needed).
+
+### 15.7 Other consumers
+
+Widgets, entities and workflows subscribe to the same events in their own libs, each with its own shape (`event`,
+a mapping or an action, an idempotency rule). Nothing is shared between them in code; if a second consumer shows
+common parts — the mapping notation, the catalog port — they move to `api-contracts` then. base-workflow already
+reacts through TRIGGERING_EVENT start events and catch events and is the reference.
+
+### 15.8 Sail Race Control
+
+- Events in `sail-race-control/common`: `RaceAnnounced` (`sailrc-race`, `STATE_CHANGED`, state `ANNOUNCED`) and
+  `RaceCanceled` (state `CANCELED`, the spelling of `states/race-lifecycle.yaml`; it is entered from DRAFT, ANNOUNCED
+  and STARTED, and for a race that never had an entry the `CANCEL` is a no-op), each declaring `title`,
+  `fromDate`, `toDate`, `sailingPlace`.
+- A club calendar definition with the two subscriptions.
+- **Sharing limits it.** `sailrc-race` is written by its organizing club and visible to all. A `PlatformEvent` carries
+  the writing organization, so only the **organizing club's** calendar gets the entry. A member club that wants the
+  races of others needs another mechanism (an upcoming-races widget over the shared list); it is not covered here.
+- `fromDate` and `toDate` are `DATE_TIME`; an `ALL_DAY` mapping takes the local date in the organization's time zone.
+
+### 15.9 Phases
+
+| Phase | Scope | Done when |
+| --- | --- | --- |
+| 7a Backend | Subscriptions in the definition, `source` and `cancelled` on the entry, listener, catalog port, release check, YAML import | Same event twice yields one entry; a later event updates it; cancel marks it and a new announce reinstates it; a release naming an unknown parameter is refused |
+| 7b Widget | Chip, cancelled style, read-only mapped fields; subscription editor once the authoring screen exists | Playwright: announce a race in the form, see the entry in the calendar after reload; cancel it, see it struck through |
+| 7c SailRC | Catalog events and calendar definition in the starter, version bump | Stage: announcing a seeded race adds it to the club calendar |
+
+### 15.10 Open
+
+- The "automatic" organizer: a fixed display name in the translations or a per-subscription `organizerLabel`.
