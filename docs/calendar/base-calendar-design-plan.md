@@ -455,8 +455,8 @@ eventSubscriptions:
 - `EventSubscriptionListener`: `@TransactionalEventListener` with `@Transactional(REQUIRES_NEW)`, like base-workflow's
   listeners, on `DefinedEventOccurred`. It reads the organization's released calendars with a subscription to
   `eventDefinitionId` and applies each. It acts as the system: `bookRoles` and `visibility` do not apply, and it
-  needs no `CurrentPrincipal`. The organizer is the system, shown as "automatic" (a null `organizerSub` with a
-  display name).
+  needs no `CurrentPrincipal`. The organizer is the sentinel `system` (`CalendarEntry.SYSTEM_ORGANIZER`), since
+  `organizer_sub` is NOT NULL and `ddl-auto` does not relax it; the UI labels it "automatic".
 - It publishes the entry's `calendar-entry` fact like any write, through `EntryPlatformFacts`.
 - `CalendarEventCatalogPort` (outbound, permitting by default, adapter in the composition root from base-event):
   `parametersOf(eventId)` — kind, subject type, declared parameters with their types. The release check uses it.

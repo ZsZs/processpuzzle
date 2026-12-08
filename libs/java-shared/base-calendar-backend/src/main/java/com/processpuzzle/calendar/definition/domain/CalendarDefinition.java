@@ -126,6 +126,12 @@ public class CalendarDefinition {
     @Builder.Default
     private int capacity = 1;
 
+    /** The catalogued events this calendar reacts to by creating, changing or cancelling derived entries (§15). */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    @Builder.Default
+    private List<EventSubscription> eventSubscriptions = new ArrayList<>();
+
     /** A timed entry starts and ends on a multiple of this many minutes; null allows any time. */
     private Integer slotMinutes;
 
@@ -185,6 +191,11 @@ public class CalendarDefinition {
         return effectiveKinds().contains(entryKind);
     }
 
+    public List<EventSubscription> getEventSubscriptions() {
+        eventSubscriptions = eventSubscriptions == null ? new ArrayList<>() : eventSubscriptions;
+        return eventSubscriptions;
+    }
+
     /** Every role this definition names, once each — what the organization's role catalog has to contain. */
     public Set<String> allRoles() {
         Set<String> roles = new LinkedHashSet<>();
@@ -214,7 +225,42 @@ public class CalendarDefinition {
             errors.add("roles must not be blank");
         }
         validateBookingRules(errors);
+        validateEventSubscriptions(errors);
         return errors;
+    }
+
+    private void validateEventSubscriptions(List<String> errors) {
+        if (getEventSubscriptions().isEmpty()) {
+            return;
+        }
+        if (kind != CalendarKind.TEAM) {
+            errors.add("event subscriptions are only supported on a TEAM calendar");
+        }
+        Set<String> ids = new LinkedHashSet<>();
+        for (EventSubscription subscription : getEventSubscriptions()) {
+            if (subscription == null) {
+                errors.add("event subscriptions must not be blank");
+                continue;
+            }
+            errors.addAll(subscription.validate());
+            if (subscription.id() != null && !ids.add(subscription.id())) {
+                errors.add("event subscription id '%s' is declared twice".formatted(subscription.id()));
+            }
+        }
+        for (EventSubscription subscription : getEventSubscriptions()) {
+            if (subscription != null && subscription.action() == EventSubscription.Action.CANCEL) {
+                if (!targetsUpsert(subscription.target())) {
+                    errors.add("CANCEL subscription '%s' must target an UPSERT subscription of this calendar"
+                            .formatted(subscription.id()));
+                }
+            }
+        }
+    }
+
+    private boolean targetsUpsert(String target) {
+        return getEventSubscriptions().stream().anyMatch(candidate -> candidate != null
+                && candidate.action() == EventSubscription.Action.UPSERT && candidate.id() != null
+                && candidate.id().equals(target));
     }
 
     private void validateBookingRules(List<String> errors) {
@@ -260,6 +306,7 @@ public class CalendarDefinition {
         content.put("minDurationMinutes", minDurationMinutes);
         content.put("maxDurationMinutes", maxDurationMinutes);
         content.put("horizonDays", horizonDays);
+        content.put("eventSubscriptions", getEventSubscriptions());
         return CanonicalJson.of(content, Set.of());
     }
 
@@ -287,6 +334,7 @@ public class CalendarDefinition {
         this.minDurationMinutes = source.minDurationMinutes;
         this.maxDurationMinutes = source.maxDurationMinutes;
         this.horizonDays = source.horizonDays;
+        this.eventSubscriptions = new ArrayList<>(source.getEventSubscriptions());
     }
 
     private static boolean isNotPositive(Integer value) {

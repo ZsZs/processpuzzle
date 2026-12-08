@@ -57,6 +57,12 @@ public interface CalendarEntryRepository extends JpaRepository<CalendarEntry, UU
                                  @Param("from") Instant from, @Param("to") Instant to,
                                  @Param("firstDay") LocalDate firstDay, @Param("lastDay") LocalDate lastDay);
 
+    /** The entry a subscription derived for one subject, if it has been written yet. */
+    Optional<CalendarEntry> findByOrgKeyAndCalendarKeyAndSourceSubscriptionIdAndSourceSubjectId(String orgKey,
+                                                                                               String calendarKey,
+                                                                                               String sourceSubscriptionId,
+                                                                                               String sourceSubjectId);
+
     /** The entries a user organized, for erasing them. */
     List<CalendarEntry> findByOrgKeyAndOrganizerSub(String orgKey, String organizerSub);
 
