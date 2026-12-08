@@ -74,7 +74,10 @@
       "accept": "Accepter",
       "tentative": "Provisoire",
       "decline": "Refuser"
-    }
+    },
+    "from_subject": "Depuis {{subject}}",
+    "mapped_hint": "L'événement qui écrit cette entrée définit son titre, ses horaires et les champs qu'il associe. Ils ne peuvent pas être modifiés ici.",
+    "cancelled": "Annulé"
   },
   "attendance": {
     "NEEDS_ACTION": "Sans réponse",

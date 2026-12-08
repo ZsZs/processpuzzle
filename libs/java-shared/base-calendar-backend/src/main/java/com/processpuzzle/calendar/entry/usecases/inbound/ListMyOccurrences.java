@@ -5,6 +5,7 @@ import com.processpuzzle.calendar.entry.domain.CalendarEntry;
 import com.processpuzzle.calendar.entry.domain.CalendarEntryRepository;
 import com.processpuzzle.calendar.entry.domain.OccurrenceView;
 import com.processpuzzle.calendar.entry.usecases.exception.InvalidEntryRequestException;
+import com.processpuzzle.calendar.entry.usecases.inbound.ResolveCalendarAccess.ReadableCalendar;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -69,20 +70,22 @@ public class ListMyOccurrences {
         LocalDate firstDay = from.atZone(zone).toLocalDate();
         LocalDate lastDay = to.minusNanos(1).atZone(zone).toLocalDate();
 
-        Map<String, CalendarAccess> readable = new HashMap<>();
+        Map<String, Optional<ReadableCalendar>> readable = new HashMap<>();
         // One day either side: a series is found by its days, and a timed occurrence's local day is in its own zone.
         List<CalendarEntry> mine = entries.findMine(orgKey, subject.get(), roleParameter, from, to, firstDay.minusDays(1), lastDay.plusDays(1));
         return mine.stream()
-                .filter(entry -> readable.computeIfAbsent(entry.getCalendarKey(), key -> accessTo(orgKey, key)) != CalendarAccess.NONE)
+                .filter(entry -> readableTo(orgKey, entry.getCalendarKey(), readable).isPresent())
                 .flatMap(entry -> entry.spansWithin(from, to, zone).stream()
                         .filter(span -> span.overlaps(from, to, firstDay, lastDay))
-                        .map(span -> new OccurrenceView(views.of(entry, readable.get(entry.getCalendarKey())), span)))
+                        .map(span -> new OccurrenceView(views.of(entry, readableTo(orgKey, entry.getCalendarKey(), readable).orElseThrow()), span)))
                 .sorted(Comparator.comparing((OccurrenceView occurrence) -> occurrence.span().startsAt(zone))
                         .thenComparing(occurrence -> occurrence.view().entry().getId()))
                 .toList();
     }
 
-    private CalendarAccess accessTo(String orgKey, String calendarKey) {
-        return access.find(orgKey, calendarKey).map(ResolveCalendarAccess.ReadableCalendar::access).orElse(CalendarAccess.NONE);
+    /** The calendar when the caller may see any of it; empty for one they may not. */
+    private Optional<ReadableCalendar> readableTo(String orgKey, String calendarKey, Map<String, Optional<ReadableCalendar>> cache) {
+        return cache.computeIfAbsent(calendarKey, key -> access.find(orgKey, key))
+                .filter(calendar -> calendar.access() != CalendarAccess.NONE);
     }
 }

@@ -78,7 +78,7 @@ public class BookEntry {
         entry.reconcileAttendees(invited, organizerRow(organizer, entry.getOrganizerDisplayName(), now), false, now);
         CalendarEntry saved = entries.save(entry);
         facts.created(saved);
-        return views.of(saved, calendar.access());
+        return views.of(saved, calendar);
     }
 
     /** The organizer's own invitation: accepted from the start, and never asked again. */

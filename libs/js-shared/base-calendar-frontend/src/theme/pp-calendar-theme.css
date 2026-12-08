@@ -66,6 +66,15 @@
 }
 
 /* Busy time: the entry is somebody else's and shows nothing but when. Hatched, so it reads as "taken", not as an event. */
+.pp-calendar .pp-calendar__event--cancelled {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.pp-calendar .pp-calendar__event--derived {
+  border-left: 3px solid currentColor;
+}
+
 .pp-calendar .pp-calendar__event--busy {
   opacity: 0.75;
   background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgb(255 255 255 / 25%) 6px 12px);

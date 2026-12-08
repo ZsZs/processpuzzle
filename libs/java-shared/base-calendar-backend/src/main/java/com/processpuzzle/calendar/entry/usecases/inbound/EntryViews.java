@@ -3,6 +3,7 @@ package com.processpuzzle.calendar.entry.usecases.inbound;
 import com.processpuzzle.calendar.entry.domain.CalendarAccess;
 import com.processpuzzle.calendar.entry.domain.CalendarEntry;
 import com.processpuzzle.calendar.entry.domain.EntryView;
+import com.processpuzzle.calendar.entry.usecases.inbound.ResolveCalendarAccess.ReadableCalendar;
 import java.util.Set;
 import org.springframework.stereotype.Component;
 
@@ -19,13 +20,15 @@ public class EntryViews {
         this.membership = membership;
     }
 
-    public EntryView of(CalendarEntry entry, CalendarAccess access) {
+    public EntryView of(CalendarEntry entry, ReadableCalendar calendar) {
+        CalendarAccess access = calendar.access();
         String organization = entry.getOrgKey();
         String subject = membership.memberSubject(organization).orElse(null);
         Set<String> roles = membership.memberRoles(organization);
         boolean mine = entry.isOrganizedBy(subject);
         boolean invited = subject != null && entry.isInvited(subject, roles);
         boolean canRespond = subject != null && entry.invitationOf(subject).isPresent();
-        return new EntryView(entry, access.seesBusyOnly(mine, invited, entry.getVisibility()), mine, access.mayEdit(mine), invited, canRespond);
+        return new EntryView(entry, access.seesBusyOnly(mine, invited, entry.getVisibility()), mine, access.mayEdit(mine), invited, canRespond,
+                MappedFields.readOnly(calendar.definition(), entry));
     }
 }

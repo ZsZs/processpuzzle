@@ -94,6 +94,8 @@ public class EntryMapper {
                 .canRespond(view.canRespond())
                 .canEdit(view.canEdit())
                 .cancelled(entry.isCancelled())
+                .derived(entry.isDerived())
+                .mappedFields(view.mappedFields())
                 .version(entry.getVersion())
                 .createdAt(offset(entry.getCreatedAt()))
                 .updatedAt(offset(entry.getUpdatedAt()));
@@ -105,6 +107,9 @@ public class EntryMapper {
                     .category(entry.getCategory())
                     .visibility(com.processpuzzle.calendar.model.EntryVisibility.valueOf(entry.getVisibility().name()))
                     .organizerDisplayName(entry.getOrganizerDisplayName());
+        }
+        if (entry.isDerived() && !view.busy()) {
+            model.sourceSubjectType(entry.getSourceSubjectType()).sourceSubjectId(entry.getSourceSubjectId());
         }
         return model;
     }
@@ -133,9 +138,14 @@ public class EntryMapper {
                 .mine(view.mine())
                 .invited(view.invited())
                 .canEdit(view.canEdit())
-                .cancelled(entry.isCancelled());
+                .cancelled(entry.isCancelled())
+                .derived(entry.isDerived())
+                .mappedFields(view.mappedFields());
         if (!view.busy()) {
             result.title(entry.getTitle()).location(entry.getLocation()).category(entry.getCategory());
+            if (entry.isDerived()) {
+                result.sourceSubjectType(entry.getSourceSubjectType()).sourceSubjectId(entry.getSourceSubjectId());
+            }
         }
         return result;
     }

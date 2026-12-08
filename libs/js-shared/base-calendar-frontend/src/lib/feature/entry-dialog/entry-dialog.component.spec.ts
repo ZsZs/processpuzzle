@@ -266,6 +266,26 @@ describe('EntryDialogComponent', () => {
       expect(q('entry-calendar')).toBeNull();
     });
 
+    it('cannot change the fields its event sets, and says where they come from', async () => {
+      const derived: CalendarEntry = { ...ENTRY, derived: true, sourceSubjectType: 'race', sourceSubjectId: 'r-1', mappedFields: ['title', 'time', 'location'] };
+      await open({ mode: 'edit', calendars: [TEAM], entry: derived });
+
+      expect((q('entry-title') as HTMLInputElement).disabled).toBe(true);
+      expect((q('entry-start') as HTMLInputElement).disabled).toBe(true);
+      expect((q('entry-end') as HTMLInputElement).disabled).toBe(true);
+      expect((q('entry-location') as HTMLInputElement).disabled).toBe(true);
+      expect((q('entry-category') as HTMLInputElement).disabled).toBe(false);
+      expect((q('entry-description') as HTMLTextAreaElement).disabled).toBe(false);
+      expect(text('entry-source')).toContain('race');
+    });
+
+    it('shows a cancelled entry as cancelled', async () => {
+      const cancelled: CalendarEntry = { ...ENTRY, derived: true, cancelled: true, mappedFields: [] };
+      await open({ mode: 'edit', calendars: [TEAM], entry: cancelled });
+
+      expect(text('entry-cancelled')).toBe('Cancelled');
+    });
+
     it('is replaced with the version it was read at, so a concurrent edit is refused rather than overwritten', async () => {
       await open({ mode: 'edit', calendars: [TEAM], entry: ENTRY });
       await type('entry-title', 'Renamed');

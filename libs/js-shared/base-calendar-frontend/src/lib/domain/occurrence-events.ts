@@ -1,4 +1,4 @@
-import { Occurrence } from './calendar.types';
+import { MappedField, Occurrence } from './calendar.types';
 
 /** How many distinct calendar colors the theme defines (`--pp-calendar-color-0` … `-5`). */
 export const CALENDAR_COLOR_COUNT = 6;
@@ -24,12 +24,19 @@ export interface CalendarEventInput {
     canEdit: boolean;
     location?: string;
     category?: string;
+    cancelled: boolean;
+    derived: boolean;
   };
 }
 
 /** The CSS color of the calendar at {@code index} among those shown; the theme maps the variables to its palette. */
 export function calendarColor(index: number): string {
   return `var(--pp-calendar-color-${Math.max(0, index) % CALENDAR_COLOR_COUNT})`;
+}
+
+/** The fields the event sets on a derived occurrence; none for an entry booked by hand. */
+function mappedFields(occurrence: Occurrence): MappedField[] {
+  return occurrence.mappedFields ?? [];
 }
 
 /** Unique across calendars and, for a recurring entry, across its occurrences. */
@@ -55,13 +62,17 @@ export function toCalendarEvent(occurrence: Occurrence, colorIndex: number, busy
   if (recurring) className.push('pp-calendar__event--recurring');
   if (occurrence.mine) className.push('pp-calendar__event--mine');
   if (occurrence.invited) className.push('pp-calendar__event--invited');
+  if (occurrence.cancelled) className.push('pp-calendar__event--cancelled');
+  if (occurrence.derived) className.push('pp-calendar__event--derived');
+  // A derived entry's time belongs to its event: dragging it would change what the event sets.
+  const timeMapped = mappedFields(occurrence).includes('time');
   return {
     id: eventId(occurrence),
     title: occurrence.busy ? busyLabel : (occurrence.title ?? ''),
     start: (allDay ? occurrence.startDate : occurrence.start) ?? '',
     end: (allDay ? occurrence.endDate : occurrence.end) ?? '',
     allDay,
-    editable: canEdit && !recurring,
+    editable: canEdit && !recurring && !timeMapped,
     color: calendarColor(colorIndex),
     className: className.join(' '),
     extendedProps: {
@@ -70,6 +81,8 @@ export function toCalendarEvent(occurrence: Occurrence, colorIndex: number, busy
       busy: occurrence.busy,
       mine: occurrence.mine === true,
       canEdit,
+      cancelled: occurrence.cancelled === true,
+      derived: occurrence.derived === true,
       ...(occurrence.location ? { location: occurrence.location } : {}),
       ...(occurrence.category ? { category: occurrence.category } : {}),
     },

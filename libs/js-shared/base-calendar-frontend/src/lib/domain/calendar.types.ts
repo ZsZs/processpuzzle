@@ -80,6 +80,9 @@ export interface CalendarInfo {
   permissions: CalendarPermissions;
 }
 
+/** A field of a derived entry that the event sets: its title, its time, its location or its category. */
+export type MappedField = 'title' | 'time' | 'location' | 'category';
+
 /**
  * One booking. When `busy` is true the caller sees only when it takes place: title, description, location, category
  * and organizer are absent.
@@ -114,6 +117,15 @@ export interface CalendarEntry {
   invited?: boolean;
   /** Whether the caller may answer the invitation. */
   canRespond?: boolean;
+  /** Written by an event subscription rather than booked by a person. */
+  derived?: boolean;
+  /** A derived entry whose subject was cancelled: shown struck through, and it takes no place. */
+  cancelled?: boolean;
+  /** Derived entries, when the caller sees the times: the catalogued subject the entry follows, e.g. `race`. */
+  sourceSubjectType?: string | null;
+  sourceSubjectId?: string | null;
+  /** Derived entries: the fields a person may not change by hand. */
+  mappedFields?: MappedField[];
   version?: number;
   createdAt?: string;
   updatedAt?: string;
@@ -158,6 +170,11 @@ export interface Occurrence {
   endDate?: string | null;
   mine?: boolean;
   canEdit?: boolean;
+  derived?: boolean;
+  cancelled?: boolean;
+  sourceSubjectType?: string | null;
+  sourceSubjectId?: string | null;
+  mappedFields?: MappedField[];
   invited?: boolean;
 }
 

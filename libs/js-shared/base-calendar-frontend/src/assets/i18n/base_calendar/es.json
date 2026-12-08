@@ -74,7 +74,10 @@
       "accept": "Aceptar",
       "tentative": "Provisional",
       "decline": "Rechazar"
-    }
+    },
+    "from_subject": "De {{subject}}",
+    "mapped_hint": "El evento que escribe esta entrada define su título, sus horarios y los campos que asigna. Aquí no se pueden cambiar.",
+    "cancelled": "Cancelado"
   },
   "attendance": {
     "NEEDS_ACTION": "Sin respuesta",

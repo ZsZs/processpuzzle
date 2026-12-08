@@ -93,7 +93,7 @@ public class UpdateEntry {
         entry.reconcileAttendees(invited, organizer, timeMoved, now);
         CalendarEntry saved = entries.save(entry);
         facts.updated(saved);
-        return views.of(saved, calendar.access());
+        return views.of(saved, calendar);
     }
 
     /** The invitees as they are now, without the organizer, to be written back unchanged. */

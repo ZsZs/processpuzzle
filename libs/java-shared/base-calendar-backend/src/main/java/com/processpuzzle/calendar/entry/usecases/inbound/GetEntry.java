@@ -26,7 +26,7 @@ public class GetEntry {
     public EntryView get(String orgKey, String calendarKey, UUID entryId) {
         ReadableCalendar calendar = access.readable(orgKey, calendarKey);
         return entries.findByIdAndOrgKeyAndCalendarKey(entryId, orgKey, calendarKey)
-                .map(entry -> views.of(entry, calendar.access()))
+                .map(entry -> views.of(entry, calendar))
                 .orElseThrow(EntryNotFoundException::new);
     }
 }
