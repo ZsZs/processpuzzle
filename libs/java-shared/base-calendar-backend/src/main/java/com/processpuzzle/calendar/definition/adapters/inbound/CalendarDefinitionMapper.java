@@ -4,8 +4,12 @@ import com.processpuzzle.calendar.definition.domain.CalendarDefinition;
 import com.processpuzzle.calendar.definition.domain.CalendarKind;
 import com.processpuzzle.calendar.definition.domain.CalendarVisibility;
 import com.processpuzzle.calendar.definition.domain.EntryKind;
+import com.processpuzzle.calendar.definition.domain.EventSubscription;
 import com.processpuzzle.calendar.definition.domain.PublicDetail;
 import com.processpuzzle.calendar.model.CalendarDefinitionInput;
+import com.processpuzzle.calendar.model.CalendarEventEntryTemplate;
+import com.processpuzzle.calendar.model.CalendarEventFieldMapping;
+import com.processpuzzle.calendar.model.CalendarEventSubscription;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -39,6 +43,7 @@ public class CalendarDefinitionMapper {
                 .minDurationMinutes(input.getMinDurationMinutes())
                 .maxDurationMinutes(input.getMaxDurationMinutes())
                 .horizonDays(input.getHorizonDays())
+                .eventSubscriptions(subscriptions(input.getEventSubscriptions()))
                 .version(input.getVersion())
                 .build();
     }
@@ -61,6 +66,7 @@ public class CalendarDefinitionMapper {
                 .minDurationMinutes(definition.getMinDurationMinutes())
                 .maxDurationMinutes(definition.getMaxDurationMinutes())
                 .horizonDays(definition.getHorizonDays())
+                .eventSubscriptions(modelSubscriptions(definition.getEventSubscriptions()))
                 .version(definition.getVersion())
                 .createdAt(offset(definition.getCreatedAt()))
                 .updatedAt(offset(definition.getUpdatedAt()));
@@ -74,6 +80,66 @@ public class CalendarDefinitionMapper {
         return values == null
                 ? new ArrayList<>()
                 : new ArrayList<>(values.stream().map(kind -> kind == null ? null : EntryKind.valueOf(kind.name())).toList());
+    }
+
+    private static List<EventSubscription> subscriptions(List<CalendarEventSubscription> values) {
+        if (values == null) {
+            return new ArrayList<>();
+        }
+        List<EventSubscription> domain = new ArrayList<>();
+        for (CalendarEventSubscription value : values) {
+            domain.add(value == null ? null : new EventSubscription(value.getId(), value.getEvent(),
+                    value.getAction() == null ? null : EventSubscription.Action.valueOf(value.getAction().name()),
+                    template(value.getEntry()), value.getTarget()));
+        }
+        return domain;
+    }
+
+    private static EventSubscription.EntryTemplate template(CalendarEventEntryTemplate value) {
+        if (value == null) {
+            return null;
+        }
+        return new EventSubscription.EntryTemplate(
+                value.getKind() == null ? null : EventSubscription.EntryKindName.valueOf(value.getKind().name()),
+                mapping(value.getTitle()), mapping(value.getStart()), mapping(value.getEnd()),
+                mapping(value.getCategory()), mapping(value.getLocation()), Boolean.TRUE.equals(value.getReference()));
+    }
+
+    private static EventSubscription.Mapping mapping(CalendarEventFieldMapping value) {
+        return value == null ? null : new EventSubscription.Mapping(value.getParam(), value.getLiteral());
+    }
+
+    private static List<CalendarEventSubscription> modelSubscriptions(List<EventSubscription> values) {
+        List<CalendarEventSubscription> model = new ArrayList<>();
+        for (EventSubscription value : values) {
+            model.add(value == null ? null : new CalendarEventSubscription()
+                    .id(value.id())
+                    .event(value.event())
+                    .action(value.action() == null ? null
+                            : com.processpuzzle.calendar.model.CalendarEventAction.valueOf(value.action().name()))
+                    .entry(modelTemplate(value.entry()))
+                    .target(value.target()));
+        }
+        return model;
+    }
+
+    private static CalendarEventEntryTemplate modelTemplate(EventSubscription.EntryTemplate value) {
+        if (value == null) {
+            return null;
+        }
+        return new CalendarEventEntryTemplate()
+                .kind(value.kind() == null ? null
+                        : com.processpuzzle.calendar.model.CalendarEventEntryKind.valueOf(value.kind().name()))
+                .title(modelMapping(value.title()))
+                .start(modelMapping(value.start()))
+                .end(modelMapping(value.end()))
+                .category(modelMapping(value.category()))
+                .location(modelMapping(value.location()))
+                .reference(value.reference());
+    }
+
+    private static CalendarEventFieldMapping modelMapping(EventSubscription.Mapping value) {
+        return value == null ? null : new CalendarEventFieldMapping().param(value.param()).literal(value.literal());
     }
 
     private static OffsetDateTime offset(Instant instant) {

@@ -98,7 +98,7 @@ public class ApplyEventSubscriptions {
         }
         boolean isNew = existing.isEmpty();
         entry.setTitle(title.strip());
-        entry.setCategory(template.category());
+        entry.setCategory(text(occurred, template.category()));
         entry.setLocation(text(occurred, template.location()));
         entry.setCancelled(false);
         entry.setSourceOccurredAt(occurred.occurredAt());

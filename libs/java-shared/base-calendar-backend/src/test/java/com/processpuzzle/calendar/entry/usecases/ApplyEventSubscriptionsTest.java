@@ -148,8 +148,8 @@ class ApplyEventSubscriptionsTest {
 
     private static CalendarDefinition clubCalendar() {
         EventSubscription announce = new EventSubscription("race-announced", ANNOUNCED, Action.UPSERT,
-                new EntryTemplate(EntryKindName.TIMED, param("title"), param("fromDate"), param("toDate"), "race", null,
-                        true), null);
+                new EntryTemplate(EntryKindName.TIMED, param("title"), param("fromDate"), param("toDate"),
+                        new Mapping(null, "race"), param("sailingPlace"), true), null);
         EventSubscription cancel = new EventSubscription("race-canceled", CANCELED, Action.CANCEL, null,
                 "race-announced");
         return CalendarDefinition.builder().orgKey("acme").definitionKey("club-calendar").channel(Channel.RELEASED)

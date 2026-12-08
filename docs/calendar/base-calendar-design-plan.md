@@ -422,7 +422,7 @@ eventSubscriptions:
       end:   { param: toDate }
       category: { literal: race }
       location: { param: sailingPlace }
-      reference: SUBJECT           # an ENTITY_OBJECT reference to the event's subject
+      reference: true              # the entry links to the event's subject record
   - id: race-canceled
     event: RaceCanceled
     action: CANCEL
@@ -430,7 +430,7 @@ eventSubscriptions:
 ```
 
 - A mapped field takes a literal or the **name of a parameter the event declares**. There is no expression
-  language (docs/event-parameters.md: "No new DSL"). The implicit `subject` parameter is what `reference: SUBJECT`
+  language (docs/event-parameters.md: "No new DSL"). The implicit `subject` parameter is what `reference: true`
   and the source marker use.
 - `UPSERT` needs `title` and the time fields of its `kind`; `CANCEL` needs `target`, a sibling `UPSERT`.
 - A `DELETED` fact is just another event: bind a catalog event to it and subscribe with `CANCEL`.
@@ -458,21 +458,27 @@ eventSubscriptions:
   needs no `CurrentPrincipal`. The organizer is the sentinel `system` (`CalendarEntry.SYSTEM_ORGANIZER`), since
   `organizer_sub` is NOT NULL and `ddl-auto` does not relax it; the UI labels it "automatic".
 - It publishes the entry's `calendar-entry` fact like any write, through `EntryPlatformFacts`.
-- `CalendarEventCatalogPort` (outbound, permitting by default, adapter in the composition root from base-event):
-  `parametersOf(eventId)` — kind, subject type, declared parameters with their types. The release check uses it.
-- **Release check** (`CalendarReleaseParticipant`): the event exists in the catalog; every `param` names a declared
-  parameter of a type its field accepts (`DATE` or `DATE_TIME` for times, `STRING` for text); `kind: TIMED` needs
-  `start` and `end`; `CANCEL` names an `UPSERT` of the same calendar whose event has the same subject type; the
-  calendar is `TEAM`; and no subscription is on an event bound to `calendar-entry` — creating an entry would
-  trigger itself.
+- `CalendarEventCatalogPort` (outbound; adapter `CalendarEventCatalogAdapter` in the testbed composition root over
+  base-event's `FindEventDefinition.released`). `releasedEvent(orgKey, eventId)` returns the subject type, whether the
+  event is SYSTEM, and its declared parameters with their types (a SYSTEM event also has the implicit `subject`). A host
+  without an adapter gets no check.
+- **Release check** (`EventSubscriptionCheck`, run by `SaveCalendarDefinition` and `ImportCalendarDefinitions`, so both
+  drafts and released rows are checked; there is no separate release participant): the event exists in the released
+  catalog; every mapped `param` is a declared parameter; the time fields map a `STRING` or `DATE` parameter (`DATE_TIME`
+  does not exist in `EventParameterType`; ISO text is `STRING`); and no subscription listens to an event whose subject
+  is `calendar-entry`, since creating an entry would trigger itself. Structural rules (`kind`, `start`/`end` present,
+  `CANCEL` targeting an `UPSERT`, `TEAM` only, unique ids, each field a `param` or a `literal`) are checked by
+  `CalendarDefinition.validate()`.
 - A parameter the occurrence did not carry (null) skips the `UPSERT` for that occurrence and logs it; it does not
   fail the listener, because the registry would redeliver it forever.
+- `reference` is accepted and mapped, but not stored yet: the entry's `references[]` (§4) arrives with phase 6. Until
+  then the derived entry's `source_subject_id` is the link, and the UI can resolve it from the subject type.
 
 ### 15.5 Visibility
 
 The calendar's `readRoles` decide who sees a derived entry. What the entry shows is what the definition maps, so a
 designer who maps `title` and `fromDate` of a race exposes them to everyone who reads the calendar, even if they
-cannot read the race. The editor says so next to the mapping. The `reference: SUBJECT` link opens the record, where
+cannot read the race. The editor says so next to the mapping. The `reference: true` link opens the record, where
 the subject's own authorization applies; a reader without access sees the entry and gets a 403 from the link.
 
 ### 15.6 Frontend

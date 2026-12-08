@@ -1,6 +1,7 @@
 package com.processpuzzle.calendar.definition.domain;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -23,7 +24,7 @@ public record EventSubscription(String id, String event, Action action, EntryTem
     }
 
     /** The entry an UPSERT writes. The time fields follow {@link #kind}: instants for TIMED, dates for ALL_DAY. */
-    public record EntryTemplate(EntryKindName kind, Mapping title, Mapping start, Mapping end, String category,
+    public record EntryTemplate(EntryKindName kind, Mapping title, Mapping start, Mapping end, Mapping category,
                                 Mapping location, boolean reference) {
 
         public EntryTemplate {
@@ -47,6 +48,11 @@ public record EventSubscription(String id, String event, Action action, EntryTem
         /** Whether the mapping names a parameter (rather than a literal). */
         public boolean isParameter() {
             return param != null && !param.isBlank();
+        }
+
+        /** Exactly one of {@code param} and {@code literal} is set. */
+        public boolean isWellFormed() {
+            return isParameter() != (literal != null);
         }
     }
 
@@ -85,12 +91,21 @@ public record EventSubscription(String id, String event, Action action, EntryTem
         if (!isSet(entry.start()) || !isSet(entry.end())) {
             errors.add("subscription '%s' needs 'start' and 'end'".formatted(id));
         }
+        // Arrays.asList, not List.of: an omitted optional field is null here.
+        List<Mapping> mappings = Arrays.asList(entry.title(), entry.start(), entry.end(), entry.category(),
+                entry.location());
+        for (Mapping mapping : mappings) {
+            if (mapping != null && !mapping.isWellFormed()) {
+                errors.add("subscription '%s': a field names either a 'param' or a 'literal', not both or neither"
+                        .formatted(id));
+            }
+        }
         if (target != null && !target.isBlank()) {
             errors.add("UPSERT subscription '%s' names a 'target', which only CANCEL takes".formatted(id));
         }
     }
 
     private static boolean isSet(Mapping mapping) {
-        return mapping != null && (mapping.isParameter() || mapping.literal() != null);
+        return mapping != null && mapping.isWellFormed();
     }
 }

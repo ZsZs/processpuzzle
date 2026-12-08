@@ -14,6 +14,7 @@ import com.processpuzzle.calendar.definition.domain.CalendarKind;
 import com.processpuzzle.calendar.definition.domain.CalendarVisibility;
 import com.processpuzzle.calendar.definition.domain.EntryKind;
 import com.processpuzzle.calendar.definition.domain.PublicDetail;
+import com.processpuzzle.calendar.definition.usecases.inbound.EventSubscriptionCheck;
 import com.processpuzzle.calendar.definition.usecases.inbound.ImportCalendarDefinitions;
 import com.processpuzzle.calendar.definition.usecases.inbound.ImportOutcome;
 import com.processpuzzle.core.definition.Channel;
@@ -25,6 +26,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.ObjectProvider;
 
 class ImportCalendarDefinitionsTest {
 
@@ -55,7 +57,13 @@ class ImportCalendarDefinitionsTest {
     void setUp() {
         repository = mock(CalendarDefinitionRepository.class);
         when(repository.findByOrgKeyAndDefinitionKeyAndChannel(any(), any(), any())).thenReturn(Optional.empty());
-        importer = new ImportCalendarDefinitions(repository);
+        importer = new ImportCalendarDefinitions(repository, noCatalog());
+    }
+
+    /** A host without an event catalog: the subscriptions are not checked against one. */
+    @SuppressWarnings("unchecked")
+    static EventSubscriptionCheck noCatalog() {
+        return new EventSubscriptionCheck(mock(ObjectProvider.class));
     }
 
     private ImportOutcome run(String yaml, boolean release) throws IOException {
