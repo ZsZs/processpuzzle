@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { FormGroup, FormControl } from '@angular/forms';
 import { provideRouter } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
-import { NgxLoggerLevel, provideLogger } from 'ngx-logging-kit';
+import { NgxLoggerLevel, provideLogger } from '@processpuzzle/util';
 import { BaseFormNavigatorSingletonStore } from '../../base-form-navigator/base-form-navigator.store';
 import { TestEntity } from '../../test-entity';
 import { RelatedEntityRefComponent, type RelatedEntityNameAttr } from './related-entity-ref.component';

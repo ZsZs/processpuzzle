@@ -4,7 +4,7 @@ import { FormControl, FormGroup } from '@angular/forms';
 import { provideRouter } from '@angular/router';
 import { BaseEntityDescriptorRegistry, FormControlType } from '@processpuzzle/base-entity';
 import { provideTranslocoTesting } from '@processpuzzle/test-util';
-import { provideLogger } from 'ngx-logging-kit';
+import { provideLogger } from '@processpuzzle/util';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppTranslationUploadReport } from './app-translation';

@@ -15,7 +15,7 @@ import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { BaseUrlSegments } from '../base-form-navigator/base-url-segments';
 import { BaseEntityFormBuilder } from './base-entity-form.builder';
-import { NGXLogger } from 'ngx-logging-kit';
+import { NGXLogger } from '@processpuzzle/util';
 import { BaseFormNavigatorSingletonStore } from '../base-form-navigator/base-form-navigator.store';
 import { BaseEntityStoreApi } from '../base-entity-store/base-entity.store';
 import { EvaluatableRule, RULE_ENGINE, RuleEvaluationResult } from '../rule-engine/rule-engine';
@@ -137,7 +137,10 @@ export class BaseEntityFormComponent<Entity extends BaseEntity> implements OnIni
 
   /** Whether the row shown is a retired record of a shared type; it can be reinstated where the entity offers it. */
   isRetired = computed(() => !this.isNewObject() && !!(this.entity() as { retiredAt?: string } | undefined)?.retiredAt);
-  canReinstate = computed(() => this.isRetired() && !this.entityReadOnly() && !!this.entityDescriptor().reinstate);
+  canReinstate = computed(() => {
+    const canWrite = (this.entity() as { canWrite?: boolean } | undefined)?.canWrite;
+    return this.isRetired() && !this.entityReadOnly() && canWrite !== false && !!this.entityDescriptor().reinstate;
+  });
 
   async onReinstate() {
     const reinstate = this.entityDescriptor().reinstate;

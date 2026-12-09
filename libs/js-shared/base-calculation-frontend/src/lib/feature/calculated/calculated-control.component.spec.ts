@@ -4,7 +4,7 @@ import { FormControl, FormGroup } from '@angular/forms';
 import { TranslocoService } from '@jsverse/transloco';
 import { BaseEntity, BaseEntityAttrDescriptor, BaseEntityDescriptorRegistry, BaseFormNavigatorSingletonStore, FormControlType } from '@processpuzzle/base-entity';
 import { provideTranslocoTesting } from '@processpuzzle/test-util';
-import { NGXLogger } from 'ngx-logging-kit';
+import { NGXLogger } from '@processpuzzle/util';
 import { firstValueFrom, Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CalculationOutput, EvaluationResult } from '../../domain/calculation-api';

@@ -12,6 +12,10 @@ export enum FormControlType {
    * state. Rendered by the component registered under `ENTITY_CALCULATED_CONTROL`, a plain label without one.
    */
   CALCULATED = 'CALCULATED',
+  /**
+   * The moment the object was created: the server writes it on create and keeps it on update; shown read-only.
+   */
+  CREATION_TIME = 'CREATION_TIME',
   CHECKBOX = 'CHECKBOX',
   /**
    * An append-only history of rich-text comments, each stamped with its author and time — the value is an

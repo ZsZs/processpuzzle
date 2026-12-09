@@ -70,6 +70,11 @@ public enum FormControlType {
      * BOOLEAN), no linkedEntityType. The form shows it read-only, recomputed from the unsaved form state.
      */
     CALCULATED,
+    /**
+     * The moment the object was created: valueKind DATE_TIME, single-valued, no linkedEntityType. The backend writes the
+     * server time when the object is created and keeps it on every later update, so the form shows it read-only.
+     */
+    CREATION_TIME,
     TAGS,
     TITLE,
     LABEL,

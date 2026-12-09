@@ -119,7 +119,7 @@ function normalize(routePath: string | undefined): string | undefined {
       @for (row of rows; track row.id) {
         @if (row.children.length && orientation() === 'vertical') {
           @if (row.routePath; as routePath) {
-            <div class="pp-region-nav__branch" [style.padding-inline-start.px]="depth * 12">
+            <div class="pp-region-nav__branch" [style.padding-inline-start.px]="depth * 24">
               <a
                 mat-list-item
                 class="pp-region-nav__item"
@@ -151,7 +151,7 @@ function normalize(routePath: string | undefined): string | undefined {
               class="pp-region-nav__item pp-region-nav__group"
               [class.pp-region-nav__item--unresolved]="row.unresolved"
               [title]="row.unresolved ? 'No route of this application matches this navigation entry yet.' : ''"
-              [style.padding-inline-start.px]="depth * 12"
+              [style.padding-inline-start.px]="depth * 24"
               [attr.aria-expanded]="isExpanded(row, ancestorIds)"
               [attr.data-testid]="'nav-' + row.id"
               (click)="toggle(row, ancestorIds)"
@@ -173,7 +173,7 @@ function normalize(routePath: string | undefined): string | undefined {
             class="pp-region-nav__item"
             [routerLink]="routePath"
             routerLinkActive="pp-region-nav__item--active"
-            [style.padding-inline-start.px]="depth * 12"
+            [style.padding-inline-start.px]="depth * 24"
             [attr.data-testid]="'nav-' + row.id"
           >
             @if (row.icon) {
@@ -186,7 +186,7 @@ function normalize(routePath: string | undefined): string | undefined {
             class="pp-region-nav__item"
             [class.pp-region-nav__item--unresolved]="row.unresolved"
             [title]="row.unresolved ? 'No route of this application matches this navigation entry yet.' : ''"
-            [style.padding-inline-start.px]="depth * 12"
+            [style.padding-inline-start.px]="depth * 24"
             [attr.data-testid]="'nav-' + row.id"
           >
             @if (row.icon) {
@@ -279,6 +279,9 @@ function normalize(routePath: string | undefined): string | undefined {
       .pp-region-nav--horizontal {
         display: flex;
         padding-top: 0;
+      }
+      mat-nav-list:not(.pp-region-nav--horizontal) {
+        --mat-list-list-item-one-line-container-height: 40px;
       }
       .pp-region-nav--horizontal .pp-region-nav__item {
         width: auto;

@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { EnvironmentProviders, Provider } from '@angular/core';
 import { provideRouter } from '@angular/router';
-import { RUNTIME_CONFIGURATION } from '@processpuzzle/util';
+import { provideLogger, RUNTIME_CONFIGURATION } from '@processpuzzle/util';
 import { provideTranslocoTesting } from '@processpuzzle/test-util';
 import { ARTIFACT_DEFINITION_DTO, OTHER_ARTIFACT_DEFINITION_DTO } from '../../domain/definition/test-artifact-definition';
 import { OTHER_ROLE_DEFINITION_DTO, ROLE_DEFINITION_DTO } from '../../domain/definition/test-role-definition';
@@ -10,7 +10,6 @@ import { OTHER_TASK_DEFINITION_DTO, TASK_DEFINITION_DTO, THIRD_TASK_DEFINITION_D
 import { OTHER_TOOL_DEFINITION_DTO, TOOL_DEFINITION_DTO } from '../../domain/definition/test-tool-definition';
 import { pageOfWorkflows, WORKFLOW_DTO } from '../../domain/definition/test-workflow';
 import { OTHER_WORKFLOW_INSTANCE_DTO, pageOfWorkflowInstances, WORKFLOW_INSTANCE_DTO } from '../../domain/execution/test-workflow-instance';
-import { provideLogger } from 'ngx-logging-kit';
 
 /**
  * What the dashboard's component specs need in common.

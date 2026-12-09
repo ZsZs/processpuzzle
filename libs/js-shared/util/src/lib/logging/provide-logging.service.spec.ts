@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { type INGXLoggerConfig, TOKEN_LOGGER_CONFIG } from 'ngx-logging-kit';
+import { provideHttpClient } from '@angular/common/http';
+import { NGXLogger } from 'ngx-logger';
 import { describe, expect, it } from 'vitest';
 import { provideLoggingService } from './provide-logging.service';
 
@@ -7,6 +8,7 @@ describe('provideLoggingService', () => {
   it('enables source-map-backed source details for trace console logging', () => {
     TestBed.configureTestingModule({
       providers: [
+        provideHttpClient(),
         provideLoggingService({
           level: 'trace',
           serverLogLevel: 'none',
@@ -14,7 +16,7 @@ describe('provideLoggingService', () => {
       ],
     });
 
-    const loggerConfig = TestBed.inject(TOKEN_LOGGER_CONFIG) as INGXLoggerConfig;
+    const loggerConfig = TestBed.inject(NGXLogger).getConfigSnapshot();
 
     expect(loggerConfig.level).toBe(0);
     expect(loggerConfig.enableSourceMaps).toBe(true);
@@ -24,6 +26,7 @@ describe('provideLoggingService', () => {
   it('enables source-map-backed source details for trace server logging', () => {
     TestBed.configureTestingModule({
       providers: [
+        provideHttpClient(),
         provideLoggingService({
           level: 'info',
           serverLogLevel: 'trace',
@@ -32,7 +35,7 @@ describe('provideLoggingService', () => {
       ],
     });
 
-    const loggerConfig = TestBed.inject(TOKEN_LOGGER_CONFIG) as INGXLoggerConfig;
+    const loggerConfig = TestBed.inject(NGXLogger).getConfigSnapshot();
 
     expect(loggerConfig.level).toBe(2);
     expect(loggerConfig.serverLogLevel).toBe(0);
@@ -43,6 +46,7 @@ describe('provideLoggingService', () => {
   it('keeps source map lookup disabled below trace', () => {
     TestBed.configureTestingModule({
       providers: [
+        provideHttpClient(),
         provideLoggingService({
           level: 'debug',
           serverLogLevel: 'error',
@@ -51,7 +55,7 @@ describe('provideLoggingService', () => {
       ],
     });
 
-    const loggerConfig = TestBed.inject(TOKEN_LOGGER_CONFIG) as INGXLoggerConfig;
+    const loggerConfig = TestBed.inject(NGXLogger).getConfigSnapshot();
 
     expect(loggerConfig.level).toBe(1);
     expect(loggerConfig.serverLogLevel).toBe(5);
@@ -67,6 +71,7 @@ describe('provideLoggingService', () => {
   ] as const)('maps %s logging level to numeric value %i', (level, expected) => {
     TestBed.configureTestingModule({
       providers: [
+        provideHttpClient(),
         provideLoggingService({
           level,
           serverLogLevel: 'none',
@@ -74,7 +79,7 @@ describe('provideLoggingService', () => {
       ],
     });
 
-    const loggerConfig = TestBed.inject(TOKEN_LOGGER_CONFIG) as INGXLoggerConfig;
+    const loggerConfig = TestBed.inject(NGXLogger).getConfigSnapshot();
 
     expect(loggerConfig.level).toBe(expected);
   });
@@ -82,6 +87,7 @@ describe('provideLoggingService', () => {
   it('omits serverLoggingUrl when server logging is disabled', () => {
     TestBed.configureTestingModule({
       providers: [
+        provideHttpClient(),
         provideLoggingService({
           level: 'info',
           serverLogLevel: 'none',
@@ -90,7 +96,7 @@ describe('provideLoggingService', () => {
       ],
     });
 
-    const loggerConfig = TestBed.inject(TOKEN_LOGGER_CONFIG) as INGXLoggerConfig;
+    const loggerConfig = TestBed.inject(NGXLogger).getConfigSnapshot();
 
     expect(loggerConfig.serverLoggingUrl).toBeUndefined();
   });
