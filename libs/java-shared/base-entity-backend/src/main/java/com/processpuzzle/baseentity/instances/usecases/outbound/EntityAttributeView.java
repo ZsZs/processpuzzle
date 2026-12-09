@@ -19,26 +19,34 @@ public record EntityAttributeView(
     /** A GEO_LOCATION attribute — one {@code {latitude, longitude, accuracy?, capturedAt?}} object. */
     boolean geoLocation,
     /** A QUANTITY, MONEY or DIMENSIONS attribute — one measure object; null for every other control. */
-    MeasureView measure
+    MeasureView measure,
+    /** A CREATION_TIME attribute — the server writes it when the object is created and keeps it on every update. */
+    boolean creationTime
 ) {
     public EntityAttributeView(String code, ValueKindView valueKind, boolean multiValued, boolean embeddedComponent,
                                String linkedEntityType, boolean required) {
-        this(code, valueKind, multiValued, embeddedComponent, linkedEntityType, required, false, false, false, null);
+        this(code, valueKind, multiValued, embeddedComponent, linkedEntityType, required, false, false, false, null, false);
     }
 
     public EntityAttributeView(String code, ValueKindView valueKind, boolean multiValued, boolean embeddedComponent,
                                String linkedEntityType, boolean required, boolean comments) {
-        this(code, valueKind, multiValued, embeddedComponent, linkedEntityType, required, comments, false, false, null);
+        this(code, valueKind, multiValued, embeddedComponent, linkedEntityType, required, comments, false, false, null, false);
     }
 
     public EntityAttributeView(String code, ValueKindView valueKind, boolean multiValued, boolean embeddedComponent,
                                String linkedEntityType, boolean required, boolean comments, boolean address) {
-        this(code, valueKind, multiValued, embeddedComponent, linkedEntityType, required, comments, address, false, null);
+        this(code, valueKind, multiValued, embeddedComponent, linkedEntityType, required, comments, address, false, null, false);
     }
 
     public EntityAttributeView(String code, ValueKindView valueKind, boolean multiValued, boolean embeddedComponent,
                                String linkedEntityType, boolean required, boolean comments, boolean address, boolean geoLocation) {
-        this(code, valueKind, multiValued, embeddedComponent, linkedEntityType, required, comments, address, geoLocation, null);
+        this(code, valueKind, multiValued, embeddedComponent, linkedEntityType, required, comments, address, geoLocation, null, false);
+    }
+
+    public EntityAttributeView(String code, ValueKindView valueKind, boolean multiValued, boolean embeddedComponent,
+                               String linkedEntityType, boolean required, boolean comments, boolean address, boolean geoLocation,
+                               MeasureView measure) {
+        this(code, valueKind, multiValued, embeddedComponent, linkedEntityType, required, comments, address, geoLocation, measure, false);
     }
 
     public enum ValueKindView {

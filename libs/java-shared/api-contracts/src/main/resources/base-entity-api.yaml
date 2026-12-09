@@ -1364,6 +1364,7 @@ components:
         - MONEY
         - DIMENSIONS
         - CALCULATED
+        - CREATION_TIME
         - TAGS
         - TITLE
         - LABEL
