@@ -302,6 +302,8 @@ export interface DynamicEntity {
   version?: number;
   /** When the record of a shared type was retired — it still resolves, but lists leave it out. */
   retiredAt?: string;
+  /** Whether the current organization may change or retire this row; reported by the backend, never sent back. */
+  canWrite?: boolean;
   [attrName: string]: unknown;
 }
 

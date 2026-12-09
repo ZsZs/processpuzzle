@@ -169,6 +169,7 @@ describe('RegionNavComponent', () => {
     expect(item('races')).not.toBeNull();
     expect(item('participants')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('[data-testid="nav-toggle-plan"]')).toBeNull();
+    expect(getComputedStyle(fixture.nativeElement.querySelector('mat-nav-list')).getPropertyValue('--mat-list-list-item-one-line-container-height').trim()).not.toBe('40px');
   });
 
   /**
@@ -194,13 +195,33 @@ describe('RegionNavComponent', () => {
     expect(row.className).toContain('mdc-list-item--with-leading-icon');
   });
 
-  it('indents a nested row below its group', async () => {
-    await render([{ id: 'group', label: 'Group', children: [{ id: 'child', label: 'Child', routePath: 'orders' }] }], ['orders']);
+  it('indents second- and third-level rows clearly below their parent groups', async () => {
+    await render(
+      [
+        {
+          id: 'group',
+          label: 'Group',
+          children: [{ id: 'child-group', label: 'Child group', children: [{ id: 'grandchild', label: 'Grandchild', routePath: 'orders' }] }],
+        },
+      ],
+      ['orders'],
+    );
 
     item('group').click();
     fixture.detectChanges();
     expect(item('group').style.paddingInlineStart).toBe('0px');
-    expect(item('child').style.paddingInlineStart).toBe('12px');
+    expect(item('child-group').style.paddingInlineStart).toBe('24px');
+
+    item('child-group').click();
+    fixture.detectChanges();
+    expect(item('grandchild').style.paddingInlineStart).toBe('48px');
+  });
+
+  it('tightens row height for vertical navigation only', async () => {
+    await render([{ id: 'nav-orders', label: 'Orders', routePath: 'orders' }], ['orders']);
+
+    const navList = fixture.nativeElement.querySelector('mat-nav-list');
+    expect(getComputedStyle(navList).getPropertyValue('--mat-list-list-item-one-line-container-height').trim()).toBe('40px');
   });
 
   describe('compact', () => {

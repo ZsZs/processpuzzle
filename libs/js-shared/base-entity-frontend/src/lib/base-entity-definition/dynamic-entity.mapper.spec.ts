@@ -30,6 +30,13 @@ describe('DynamicEntityMapper', () => {
       expect(entity.version).toBe(7);
     });
 
+    it('carries the server-calculated write permission outside the authored payload', () => {
+      const entity = mapper.fromDto({ id: 'b7e1', canWrite: true, payload: { orderNumber: 'ORD-1' } });
+
+      expect(entity).toEqual({ id: 'b7e1', canWrite: true, orderNumber: 'ORD-1' });
+      expect(mapper.toDto(entity)).toEqual({ entityDefinitionCode: 'order', payload: { orderNumber: 'ORD-1' } });
+    });
+
     it('tolerates an envelope with no payload', () => {
       expect(mapper.fromDto({ id: 'b7e1', version: 1 })).toEqual({ id: 'b7e1', version: 1 });
     });
