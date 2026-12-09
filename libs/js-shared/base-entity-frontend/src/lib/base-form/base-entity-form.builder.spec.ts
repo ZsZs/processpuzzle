@@ -16,7 +16,7 @@ import { TestEntityService } from '../base-entity-service/test-entity.service';
 import { FlexboxDescriptor, FlexDirection } from '../base-entity/flexboxDescriptor';
 import { setupMockService } from '../../test-setup';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { provideLogger } from 'ngx-logging-kit';
+import { provideLogger } from '@processpuzzle/util';
 import { provideLocaleDateAdapter } from './datepicker/locale-date.adapter';
 import { provideTranslocoTesting } from '@processpuzzle/test-util';
 import { BaseFormControlComponent } from './base-form-control.component';

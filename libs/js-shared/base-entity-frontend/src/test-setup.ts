@@ -23,7 +23,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, ROUTER_OUTLET_DATA, RouterOutlet, Routes } from '@angular/router';
 import { ENTITY_NAME_ROUTE_DATA_KEY } from './lib/base-form-navigator/entity-route.registry';
 import { TestEntityService } from './lib/base-entity-service/test-entity.service';
-import { CONFIGURATION_OPTIONS, ConfigurationService, LayoutService, RUNTIME_CONFIGURATION } from '@processpuzzle/util';
+import { CONFIGURATION_OPTIONS, ConfigurationService, LayoutService, NgxLoggerLevel, provideLogger, RUNTIME_CONFIGURATION } from '@processpuzzle/util';
 import { TestConfiguration } from './lib/test-configuration';
 import { BaseEntityTabsComponent } from './lib/base-tabs/base-entity-tabs.component';
 import { of, throwError } from 'rxjs';
@@ -31,7 +31,6 @@ import { MockBreakpointObserver, provideTranslocoTesting, type TranslationsMap }
 import { FlexboxDescriptor } from './lib/base-entity/flexboxDescriptor';
 import { Mocked, vi } from 'vitest';
 import { mock } from 'vitest-mock-extended';
-import { NgxLoggerLevel, provideLogger } from 'ngx-logging-kit';
 import type { NavigationPayload } from './lib/base-form-navigator/navigation-payload';
 import { BaseFormNavigatorSingletonStore } from './lib/base-form-navigator/base-form-navigator.store';
 

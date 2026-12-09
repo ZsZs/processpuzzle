@@ -1,5 +1,5 @@
-import { EnvironmentProviders } from '@angular/core';
-import { type INGXLoggerConfig, provideLogger } from 'ngx-logging-kit';
+import { EnvironmentProviders, importProvidersFrom } from '@angular/core';
+import { type INGXLoggerConfig, LoggerModule, NgxLoggerLevel } from 'ngx-logger';
 import { LoggingConfiguration } from './logging.service';
 
 type LoggingLevel = LoggingConfiguration['level'];
@@ -7,22 +7,26 @@ type LoggingLevel = LoggingConfiguration['level'];
 function mapLoggerLevel(level: LoggingLevel): INGXLoggerConfig['level'] {
   switch (level) {
     case 'none':
-      return 7; // OFF
+      return NgxLoggerLevel.OFF;
     case 'trace':
-      return 0; // TRACE
+      return NgxLoggerLevel.TRACE;
     case 'debug':
-      return 1; // DEBUG
+      return NgxLoggerLevel.DEBUG;
     case 'info':
-      return 2; // INFO
+      return NgxLoggerLevel.INFO;
     case 'log':
-      return 3; // LOG
+      return NgxLoggerLevel.LOG;
     case 'warn':
-      return 4; // WARN
+      return NgxLoggerLevel.WARN;
     case 'error':
-      return 5; // ERROR
+      return NgxLoggerLevel.ERROR;
     case 'fatal':
-      return 6; // FATAL
+      return NgxLoggerLevel.FATAL;
   }
+}
+
+export function provideLogger(config: INGXLoggerConfig): EnvironmentProviders {
+  return importProvidersFrom(LoggerModule.forRoot(config));
 }
 
 export function provideLoggingService(config: LoggingConfiguration): EnvironmentProviders {

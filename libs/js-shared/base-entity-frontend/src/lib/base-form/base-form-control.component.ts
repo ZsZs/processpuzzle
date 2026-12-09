@@ -1,6 +1,6 @@
 import { Component, computed, HostBinding, inject, input, InputSignal } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { NGXLogger } from 'ngx-logging-kit';
+import { NGXLogger } from '@processpuzzle/util';
 import { BaseEntity } from '../base-entity/base-entity';
 import { BaseEntityAttrDescriptor } from '../base-entity/base-entity-attr.descriptor';
 import { BaseEntityDescriptor } from '../base-entity/base-entity.descriptor';

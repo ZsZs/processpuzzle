@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { NGXLogger } from 'ngx-logging-kit';
+import { NGXLogger } from 'ngx-logger';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CentralErrorHandler } from './central-error-handler';
 import { ERROR_MESSAGE_REPORTER, ErrorMessageReporter } from './error-message-reporter';

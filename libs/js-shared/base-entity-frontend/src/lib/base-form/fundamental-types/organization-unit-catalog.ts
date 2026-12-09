@@ -2,12 +2,12 @@ import { inject, Injectable, signal } from '@angular/core';
 import {
   type CurrencyDefinition,
   type ExtraUnitData,
+  NGXLogger,
   type QuantityKindDefinition,
   STANDARD_UNIT_CATALOG,
   UnitCatalog,
   type UnitDefinition,
 } from '@processpuzzle/util';
-import { NGXLogger } from 'ngx-logging-kit';
 import { firstValueFrom } from 'rxjs';
 import { useDisplayCatalog } from './measure-format';
 import { OrganizationUnit, OrganizationUnitService } from './organization-unit.service';
