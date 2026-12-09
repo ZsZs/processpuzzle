@@ -2014,6 +2014,10 @@ components:
         version:
           type: integer
           readOnly: true
+        canWrite:
+          type: boolean
+          readOnly: true
+          description: Whether the organization addressed by this request may change or retire this object.
         payload:
           type: object
           additionalProperties: true
