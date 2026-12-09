@@ -9,8 +9,10 @@ const PAYLOAD = 'payload';
 /** Set by the server while a record of a shared type is retired; read, never sent back. */
 const RETIRED_AT = 'retiredAt';
 const RETIRED_BY = 'retiredBy';
+/** Whether the current organization may change or retire this row; server-derived, read-only metadata. */
+const CAN_WRITE = 'canWrite';
 /** Fields that travel beside the payload on a read and are never part of it on a write. */
-const ENVELOPE_ONLY = new Set([ID, VERSION, RETIRED_AT, RETIRED_BY]);
+const ENVELOPE_ONLY = new Set([ID, VERSION, RETIRED_AT, RETIRED_BY, CAN_WRITE]);
 
 /**
  * Between the contract's `EntityObject` envelope and the flat entity the generated screens bind to.
@@ -52,6 +54,7 @@ export class DynamicEntityMapper implements BaseEntityMapper<DynamicEntity> {
       ...(typeof envelope[ID] === 'string' ? { [ID]: envelope[ID] } : {}),
       ...(typeof envelope[VERSION] === 'number' ? { [VERSION]: envelope[VERSION] } : {}),
       ...(typeof envelope[RETIRED_AT] === 'string' ? { [RETIRED_AT]: envelope[RETIRED_AT] } : {}),
+      ...(typeof envelope[CAN_WRITE] === 'boolean' ? { [CAN_WRITE]: envelope[CAN_WRITE] } : {}),
     };
   }
 
