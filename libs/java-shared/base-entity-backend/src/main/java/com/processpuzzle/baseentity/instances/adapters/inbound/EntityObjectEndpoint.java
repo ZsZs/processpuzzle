@@ -56,7 +56,7 @@ public class EntityObjectEndpoint implements BaseEntitiesApi {
         Sort sortObj = SortParser.parse(sort);
         Pageable pageable = PageRequest.of(page != null ? page : 0, size != null ? size : 20, sortObj);
         return ResponseEntity.ok(mapper.toPage(searchUseCase.search(orgKey, entityDefinitionCode, rsql, pageable,
-            Boolean.TRUE.equals(includeRetired), asOf)));
+            Boolean.TRUE.equals(includeRetired), asOf), orgKey));
     }
 
     @Override
@@ -72,12 +72,12 @@ public class EntityObjectEndpoint implements BaseEntitiesApi {
             .path("/{id}")
             .buildAndExpand(created.getId())
             .toUri();
-        return ResponseEntity.created(location).body(mapper.toModel(afterCommit(orgKey, entityDefinitionCode, created)));
+        return ResponseEntity.created(location).body(mapper.toModel(afterCommit(orgKey, entityDefinitionCode, created), orgKey));
     }
 
     @Override
     public ResponseEntity<com.processpuzzle.baseentity.model.EntityObject> getEntity(String orgKey, String entityDefinitionCode, UUID id) {
-        return ResponseEntity.ok(mapper.toModel(findByIdUseCase.findById(orgKey, entityDefinitionCode, id)));
+        return ResponseEntity.ok(mapper.toModel(findByIdUseCase.findById(orgKey, entityDefinitionCode, id), orgKey));
     }
 
     @Override
@@ -86,7 +86,7 @@ public class EntityObjectEndpoint implements BaseEntitiesApi {
         Map<String, Object> payload = (Map<String, Object>) request.getPayload();
         Long version = request.getVersion() != null ? request.getVersion().longValue() : null;
         EntityObject updated = updateUseCase.update(orgKey, entityDefinitionCode, id, version, payload);
-        return ResponseEntity.ok(mapper.toModel(afterCommit(orgKey, entityDefinitionCode, updated)));
+        return ResponseEntity.ok(mapper.toModel(afterCommit(orgKey, entityDefinitionCode, updated), orgKey));
     }
 
     /**
@@ -113,7 +113,7 @@ public class EntityObjectEndpoint implements BaseEntitiesApi {
 
     @Override
     public ResponseEntity<com.processpuzzle.baseentity.model.EntityObject> reinstateEntity(String orgKey, String entityDefinitionCode, UUID id) {
-        return ResponseEntity.ok(mapper.toModel(reinstateUseCase.reinstate(orgKey, entityDefinitionCode, id)));
+        return ResponseEntity.ok(mapper.toModel(reinstateUseCase.reinstate(orgKey, entityDefinitionCode, id), orgKey));
     }
 
     @Override

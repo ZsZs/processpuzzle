@@ -83,6 +83,37 @@ describe('GenericEntityFormComponent', () => {
       expect(live.component.canReinstate()).toBe(false);
     });
 
+    it('offers Reinstate for an owner-written record only to an organization that can write it', async () => {
+      const ownerRecord = Object.assign(new TestEntity('1', 'test-entity', 'description of the entity', true), {
+        retiredAt: '2026-11-16T10:00:00Z',
+        canWrite: true,
+      });
+      const owner = await setupFormComponentTest([labelConfig, checkboxConfig], ownerRecord, false, [], {
+        isEditable: (entity) => {
+          const row = entity as TestEntity & { canWrite?: boolean; retiredAt?: string };
+          return !row.retiredAt && row.canWrite === true;
+        },
+      });
+      reinstatableWith(owner.component, vi.fn());
+
+      expect(owner.component.canReinstate()).toBe(true);
+
+      TestBed.resetTestingModule();
+      const otherRecord = Object.assign(new TestEntity('1', 'test-entity', 'description of the entity', true), {
+        retiredAt: '2026-11-16T10:00:00Z',
+        canWrite: false,
+      });
+      const other = await setupFormComponentTest([labelConfig, checkboxConfig], otherRecord, false, [], {
+        isEditable: (entity) => {
+          const row = entity as TestEntity & { canWrite?: boolean; retiredAt?: string };
+          return !row.retiredAt && row.canWrite === true;
+        },
+      });
+      reinstatableWith(other.component, vi.fn());
+
+      expect(other.component.canReinstate()).toBe(false);
+    });
+
     /** The route can render before the store has the row; that must not throw. */
     it('is not retired while the row is not loaded', async () => {
       const { component } = await setupFormComponentTest([labelConfig, checkboxConfig], testEntity);
