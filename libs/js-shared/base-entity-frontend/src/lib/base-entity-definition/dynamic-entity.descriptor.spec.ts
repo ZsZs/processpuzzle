@@ -18,6 +18,20 @@ describe('descriptorOf', () => {
     expect(descriptorOf(new EntityDefinition({ ...ORDER_DEFINITION, sharedFrom: 'starter-common' }), lookup).isReadOnly).toBe(true);
   });
 
+  it('lets an owner organization edit its own records of an owner-written shared type only', () => {
+    const definition = new EntityDefinition({
+      ...ORDER_DEFINITION,
+      sharedFrom: 'starter-common',
+      sharing: { write: 'OWNER_ORG', visibility: 'PUBLIC' },
+    });
+    const descriptor = descriptorOf(definition, lookup);
+
+    expect(descriptor.isReadOnly).toBe(false);
+    expect(descriptor.isEditable?.({ id: 'owned', canWrite: true } as never)).toBe(true);
+    expect(descriptor.isEditable?.({ id: 'other', canWrite: false } as never)).toBe(false);
+    expect(descriptor.isDeletable?.({ id: 'other', canWrite: false } as never)).toBe(false);
+  });
+
   it('shows a retired record without letting it be changed or deleted', () => {
     const descriptor = descriptorOf(ORDER_DEFINITION, lookup);
 

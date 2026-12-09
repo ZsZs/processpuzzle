@@ -104,6 +104,7 @@ export function controlTypeOf(attribute: EntityAttributeDefinition): FormControl
 export function descriptorOf(definition: EntityDefinition, lookup: DefinitionLookup): BaseEntityDescriptor {
   const attributes = [...(definition.attributes ?? [])].sort(byDisplayOrder);
   const componentParents = namesOf(definition.componentParents, lookup);
+  const ownerWrites = !!definition.sharedFrom && definition.sharing?.write === 'OWNER_ORG';
 
   return new BaseEntityDescriptor({
     entityName: definition.name,
@@ -121,13 +122,19 @@ export function descriptorOf(definition: EntityDefinition, lookup: DefinitionLoo
     // exception thrown while the router is building children.
     isEmbedded: definition.isEmbedded === true && componentParents.length > 0,
     canContextObject: definition.canContextObject === true && definition.isEmbedded !== true,
-    // A type the organization's common shares: its objects are the common's, read here and never written.
-    isReadOnly: !!definition.sharedFrom,
+    // A common's owner-written type is writable by its owning organization; other shared types are read-only here.
+    isReadOnly: !!definition.sharedFrom && !ownerWrites,
     entityDefinitionCode: definition.code,
     // A retired record of a shared type is shown, not changed: it comes back through Reinstate.
     // Undefined while the row is still loading, as for the definition descriptor.
-    isEditable: (entity) => !(entity as DynamicEntity | undefined)?.retiredAt,
-    isDeletable: (entity) => !(entity as DynamicEntity | undefined)?.retiredAt,
+    isEditable: (entity) => {
+      const dynamicEntity = entity as DynamicEntity | undefined;
+      return !dynamicEntity?.retiredAt && (!ownerWrites || dynamicEntity?.canWrite === true);
+    },
+    isDeletable: (entity) => {
+      const dynamicEntity = entity as DynamicEntity | undefined;
+      return !dynamicEntity?.retiredAt && (!ownerWrites || dynamicEntity?.canWrite === true);
+    },
   });
 }
 
