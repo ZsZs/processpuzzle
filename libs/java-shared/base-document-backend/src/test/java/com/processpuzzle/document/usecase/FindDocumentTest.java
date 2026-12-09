@@ -9,6 +9,8 @@ import com.processpuzzle.document.domain.DocumentDraftRepository;
 import com.processpuzzle.document.domain.DocumentPorts;
 import com.processpuzzle.document.domain.DocumentRepository;
 import com.processpuzzle.document.domain.DocumentRoles;
+import com.processpuzzle.document.domain.DocumentVisibility;
+import com.processpuzzle.document.usecase.port.DocumentStorageScope;
 import com.processpuzzle.document.domain.PublishedDocument;
 import com.processpuzzle.document.domain.PublishedDocumentRepository;
 import com.processpuzzle.document.usecase.exception.DocumentAccessDeniedException;
@@ -21,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -35,12 +38,14 @@ class FindDocumentTest {
     private DocumentRepository repository;
     private DocumentDraftRepository draftRepository;
     private PublishedDocumentRepository publishedRepository;
+    private DocumentStorageScope storageScope;
 
     @BeforeEach
     void setUp() {
         repository = mock(DocumentRepository.class);
         draftRepository = mock(DocumentDraftRepository.class);
         publishedRepository = mock(PublishedDocumentRepository.class);
+        storageScope = mock(DocumentStorageScope.class);
     }
 
     @Test
@@ -114,11 +119,76 @@ class FindDocumentTest {
                 .isInstanceOf(DocumentNotFoundException.class);
     }
 
+    private static final String COMMON = "sailrc-common";
+
+    @Test
+    void aMemberReadsThePublishedDocumentSharedInItsCommon() {
+        when(storageScope.commonsOf(ORG)).thenReturn(Set.of(COMMON));
+        when(repository.findByOrgKeyAndId(COMMON, ID)).thenReturn(Optional.of(sharedDocument(DocumentVisibility.PUBLIC, true)));
+        when(publishedRepository.findByOrgKeyAndDocumentId(COMMON, ID)).thenReturn(List.of(sharedSnapshot("notice")));
+        when(publishedRepository.findByOrgKeyAndDocumentIdAndLocale(COMMON, ID, "en")).thenReturn(Optional.of(sharedSnapshot("notice")));
+
+        DocumentDetails details = findDocument(TestPolicies.holding("insider")).execute(ORG, ID, "en", false);
+
+        assertThat(details.document().getOrgKey()).isEqualTo(COMMON);
+        assertThat(details.selected().content().blocks()).extracting(DocumentBlock::id).containsExactly("notice");
+        assertThat(details.states()).isEmpty();
+    }
+
+    @Test
+    void anUnpublishedSharedDocumentIsNotFoundToMembers() {
+        when(storageScope.commonsOf(ORG)).thenReturn(Set.of(COMMON));
+        when(repository.findByOrgKeyAndId(COMMON, ID)).thenReturn(Optional.of(sharedDocument(DocumentVisibility.PUBLIC, false)));
+
+        assertThatThrownBy(() -> findDocument(TestPolicies.holding("insider")).execute(ORG, ID, "en", false))
+                .isInstanceOf(DocumentNotFoundException.class);
+    }
+
+    @Test
+    void aSharedDocumentIsNeverADraftForAMember() {
+        when(storageScope.commonsOf(ORG)).thenReturn(Set.of(COMMON));
+        when(repository.findByOrgKeyAndId(COMMON, ID)).thenReturn(Optional.of(sharedDocument(DocumentVisibility.PUBLIC, true)));
+
+        assertThatThrownBy(() -> findDocument(TestPolicies.holding("editor")).execute(ORG, ID, "en", true))
+                .isInstanceOf(DocumentNotFoundException.class);
+    }
+
+    @Test
+    void anOwnerOnlySharedDocumentIsNotFoundToMembers() {
+        when(storageScope.commonsOf(ORG)).thenReturn(Set.of(COMMON));
+        when(repository.findByOrgKeyAndId(COMMON, ID)).thenReturn(Optional.of(sharedDocument(DocumentVisibility.OWNER_ONLY, true)));
+
+        assertThatThrownBy(() -> findDocument(TestPolicies.holding("insider")).execute(ORG, ID, "en", false))
+                .isInstanceOf(DocumentNotFoundException.class);
+    }
+
+    @Test
+    void anOrganizationOutsideTheCommonDoesNotSeeItsDocuments() {
+        when(repository.findByOrgKeyAndId(COMMON, ID)).thenReturn(Optional.of(sharedDocument(DocumentVisibility.PUBLIC, true)));
+
+        assertThatThrownBy(() -> findDocument(TestPolicies.holding("insider")).execute(ORG, ID, "en", false))
+                .isInstanceOf(DocumentNotFoundException.class);
+    }
+
+    private static Document sharedDocument(DocumentVisibility visibility, boolean published) {
+        Document document = new Document(COMMON, ID, "notice-of-race", "Notice of race", "en", "club-a");
+        document.shareWith("club-a", visibility);
+        if (published) {
+            document.markFirstPublication(Instant.parse("2026-01-02T03:04:05Z"));
+        }
+        return document;
+    }
+
+    private static PublishedDocument sharedSnapshot(String blockId) {
+        return new PublishedDocument(COMMON, ID, "en", DocumentContent.of(List.of(text(blockId))), 1L,
+                Instant.parse("2026-01-02T03:04:05Z"), "club-a");
+    }
+
     // region fixtures
     private FindDocument findDocument(DocumentAccessPolicy policy) {
         return new FindDocument(repository,
                 new DocumentTranslationAssembler(draftRepository, publishedRepository),
-                TestGuards.with(policy));
+                TestGuards.with(policy), storageScope);
     }
 
     private void stub(Document document, DocumentDraft draft, PublishedDocument published) {
