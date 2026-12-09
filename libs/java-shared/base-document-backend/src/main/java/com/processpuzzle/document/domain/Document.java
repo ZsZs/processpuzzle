@@ -111,6 +111,15 @@ public class Document {
     @Column(length = 20)
     private DocumentKind kind = DocumentKind.DOCUMENT;
 
+    /** The organization that wrote a shared document; null for a document only its owner holds. */
+    @Column(name = "owner_org_key", length = 63)
+    private String ownerOrgKey;
+
+    /** Who may read a shared document; null means {@link DocumentVisibility#OWNER_ONLY}. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sharing_visibility", length = 20)
+    private DocumentVisibility sharingVisibility;
+
     @Version
     @Column(name = "lock_version")
     private Long lockVersion;
@@ -249,6 +258,25 @@ public class Document {
 
     public DocumentKind getKind() {
         return kind == null ? DocumentKind.DOCUMENT : kind;
+    }
+
+    public String getOwnerOrgKey() {
+        return ownerOrgKey;
+    }
+
+    public DocumentVisibility getSharingVisibility() {
+        return sharingVisibility == null ? DocumentVisibility.OWNER_ONLY : sharingVisibility;
+    }
+
+    /** Makes the document shared: stored under its common, written by {@code ownerOrgKey}. */
+    public void shareWith(String ownerOrgKey, DocumentVisibility visibility) {
+        this.ownerOrgKey = ownerOrgKey;
+        this.sharingVisibility = visibility == null ? DocumentVisibility.OWNER_ONLY : visibility;
+    }
+
+    /** Whether the members of the common it is stored in may read it: {@link DocumentVisibility#PUBLIC}, and published. */
+    public boolean isSharedWithMembers() {
+        return getSharingVisibility() == DocumentVisibility.PUBLIC && publishedAt != null;
     }
 
     /** Kept apart from {@link #replaceProperties} so that its many positional call sites stay as they are. */
