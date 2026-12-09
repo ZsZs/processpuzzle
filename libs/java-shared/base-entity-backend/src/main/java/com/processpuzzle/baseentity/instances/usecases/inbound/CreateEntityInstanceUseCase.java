@@ -46,6 +46,7 @@ public class CreateEntityInstanceUseCase {
         }
 
         payload = EmbeddedItemIdentity.withIdentities(definition, payload, code -> definitionLookupPort.findByCode(orgKey, code));
+        payload = CreationTimes.stamp(definition, payload, Instant.now());
         payloadValidatorPort.validate(orgKey, definition, payload);
         payload = MeasureNormalizer.withDerivedValues(definition, payload, code -> definitionLookupPort.findByCode(orgKey, code));
         payload = EntitySnapshots.withSnapshots(payload, definitionLookupPort.snapshotsOf(orgKey, entityDefinitionCode), null,

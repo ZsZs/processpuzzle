@@ -164,7 +164,7 @@ export class BaseEntityFormBuilder<Entity extends BaseEntity> {
     // `form.value`, which leaves disabled controls out. The state changes only by firing a transition.
     // A CALCULATED control is disabled for the same reason: the stored value stays out of the PUT, and the backend
     // keeps what a calculation wrote anyway.
-    const disabled = column.disabled || column.formControlType === FormControlType.STATE || column.formControlType === FormControlType.CALCULATED;
+    const disabled = column.disabled || column.formControlType === FormControlType.STATE || column.formControlType === FormControlType.CALCULATED || column.formControlType === FormControlType.CREATION_TIME;
     return new FormControl({ value: currentAttrValue, disabled }, validators);
   }
 

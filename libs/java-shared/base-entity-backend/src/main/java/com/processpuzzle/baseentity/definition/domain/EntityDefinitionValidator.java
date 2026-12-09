@@ -190,6 +190,7 @@ public class EntityDefinitionValidator {
         validateSnapshot(attribute, violations);
         validateMultiplicity(attribute, violations);
         validateComments(attribute, violations);
+        validateCreationTime(attribute, violations);
         validateAddress(attribute, violations);
         validateGeoLocation(attribute, violations);
         MeasureAttributeValidator.validate(catalog, attribute, violations);
@@ -282,6 +283,18 @@ public class EntityDefinitionValidator {
         }
         if (fields.stream().distinct().count() != fields.size()) {
             violations.add(new Violation(attribute.getCode(), "snapshotFields must not name an attribute twice"));
+        }
+    }
+
+    /** A creation-time attribute is one date-time the server writes when the object is created, so it is not multi-valued. */
+    private void validateCreationTime(BaseEntityAttribute attribute, List<Violation> violations) {
+        if (attribute.getFormControlType() != FormControlType.CREATION_TIME) {
+            return;
+        }
+        if (attribute.getValueKind() != ValueKind.DATE_TIME || attribute.isMultiValued()
+            || (attribute.getLinkedEntityType() != null && !attribute.getLinkedEntityType().isBlank())) {
+            violations.add(new Violation(attribute.getCode(),
+                "CREATION_TIME attributes must declare valueKind DATE_TIME, a single value and no linkedEntityType"));
         }
     }
 

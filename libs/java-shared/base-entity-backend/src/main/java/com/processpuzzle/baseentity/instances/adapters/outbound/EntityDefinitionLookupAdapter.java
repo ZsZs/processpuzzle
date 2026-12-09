@@ -156,7 +156,8 @@ public class EntityDefinitionLookupAdapter implements EntityDefinitionLookupPort
             attribute.getFormControlType() == FormControlType.COMMENTS,
             attribute.getFormControlType() == FormControlType.ADDRESS,
             attribute.getFormControlType() == FormControlType.GEO_LOCATION,
-            measureOf(attribute, catalog)
+            measureOf(attribute, catalog),
+            attribute.getFormControlType() == FormControlType.CREATION_TIME
         );
     }
 
