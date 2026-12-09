@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ErrorHandler, Injectable, inject } from '@angular/core';
-import { NGXLogger } from 'ngx-logging-kit';
+import { NGXLogger } from 'ngx-logger';
 import { ERROR_MESSAGE_REPORTER } from './error-message-reporter';
 import { formatHttpError, httpErrorBodyMessage, httpErrorMessage } from './error-response';
 

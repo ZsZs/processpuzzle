@@ -32,7 +32,7 @@ import { EmbeddedComponentsListComponent } from './embedded-components/embedded-
 import { EmbeddedListComponent } from './embedded-list/embedded-list.component';
 import { EmbeddedObjectComponent } from './embedded-object/embedded-object.component';
 import { RelatedEntitiesListComponent } from './related-entities/related-entities-list.component';
-import { NGXLogger } from 'ngx-logging-kit';
+import { NGXLogger } from '@processpuzzle/util';
 import { LookupComponent } from './lookup/lookup.component';
 import { TitleComponent } from './title/title.component';
 import { BaseEntityStoreApi } from '../base-entity-store/base-entity.store';

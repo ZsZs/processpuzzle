@@ -7,7 +7,7 @@ import { By } from '@angular/platform-browser';
 import { BaseEntity, BaseEntityAttrDescriptor, BaseEntityDescriptorRegistry, BaseFormNavigatorSingletonStore, FormControlType } from '@processpuzzle/base-entity';
 import { TranslocoService } from '@jsverse/transloco';
 import { provideTranslocoTesting } from '@processpuzzle/test-util';
-import { NGXLogger } from 'ngx-logging-kit';
+import { NGXLogger } from '@processpuzzle/util';
 import { firstValueFrom, Observable, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GovernedEntityRegistry } from '../../domain/definition/governed-entity.registry';

@@ -1,6 +1,5 @@
 import { inject, Injectable, Injector, signal } from '@angular/core';
-import { ExchangeRates } from '@processpuzzle/util';
-import { NGXLogger } from 'ngx-logging-kit';
+import { ExchangeRates, NGXLogger } from '@processpuzzle/util';
 import { firstValueFrom } from 'rxjs';
 import { ExchangeRateRecord, ExchangeRateService } from './exchange-rate.service';
 

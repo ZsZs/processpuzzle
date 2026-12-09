@@ -4,7 +4,7 @@ import { FormControl, FormGroup } from '@angular/forms';
 import { provideRouter } from '@angular/router';
 import { BaseEntityDescriptorRegistry, FormControlType } from '@processpuzzle/base-entity';
 import { provideTranslocoTesting } from '@processpuzzle/test-util';
-import { provideLogger } from 'ngx-logging-kit';
+import { provideLogger } from '@processpuzzle/util';
 import { describe, expect, it } from 'vitest';
 import { EVENT_DEFINITION_ENTITY_NAME } from '../workflow-entity-names';
 import { EventParametersAttrDescriptor, EventParametersControlComponent } from './event-parameters-control.component';

@@ -4,7 +4,7 @@ import { FormControl, FormGroup } from '@angular/forms';
 import { provideRouter } from '@angular/router';
 import { AbstractAttrDescriptor, BaseEntity, BaseEntityAttrDescriptor, FormControlType } from '@processpuzzle/base-entity';
 import { provideTranslocoTesting } from '@processpuzzle/test-util';
-import { provideLogger } from 'ngx-logging-kit';
+import { provideLogger } from '@processpuzzle/util';
 import { describe, expect, it, vi } from 'vitest';
 import { PropsSchema } from '../widget-definition/widget-definition';
 import { CARDS_GRID_WIDGET_REGISTRATION } from '../mat-cards-grid/cards-grid.widget';

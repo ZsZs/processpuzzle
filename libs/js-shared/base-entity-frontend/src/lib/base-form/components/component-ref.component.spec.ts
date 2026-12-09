@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
-import { NgxLoggerLevel, provideLogger } from 'ngx-logging-kit';
+import { NgxLoggerLevel, provideLogger } from '@processpuzzle/util';
 import { BaseFormNavigatorSingletonStore } from '../../base-form-navigator/base-form-navigator.store';
 import { TestEntity } from '../../test-entity';
 import { ComponentRefComponent } from './component-ref.component';
