@@ -268,6 +268,11 @@ public class Document {
         return sharingVisibility == null ? DocumentVisibility.OWNER_ONLY : sharingVisibility;
     }
 
+    /** Whether the document has been published in any locale. */
+    public boolean isPublished() {
+        return publishedAt != null;
+    }
+
     /** Makes the document shared: stored under its common, written by {@code ownerOrgKey}. */
     public void shareWith(String ownerOrgKey, DocumentVisibility visibility) {
         this.ownerOrgKey = ownerOrgKey;
