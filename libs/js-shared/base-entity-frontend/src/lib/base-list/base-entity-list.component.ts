@@ -14,7 +14,7 @@ import { MatCheckbox } from '@angular/material/checkbox';
 import { SelectionModel } from '@angular/cdk/collections';
 import { filterAttributeDescriptors } from '../base-entity/filter-attr-descriptor';
 import { FilterCondition } from '../base-entity-service/base-entity-load-response';
-import { NGXLogger } from 'ngx-logging-kit';
+import { NGXLogger } from '@processpuzzle/util';
 import { ObjectStoreService } from '../object-store/object-store.service';
 import { SlicePipe } from '@angular/common';
 import { ArtifactAttr } from '../base-form/artifact/artifact-attr';

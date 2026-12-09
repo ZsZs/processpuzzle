@@ -1,8 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { ExchangeRates, RUNTIME_CONFIGURATION } from '@processpuzzle/util';
-import { NGXLogger } from 'ngx-logging-kit';
+import { ExchangeRates, NGXLogger, RUNTIME_CONFIGURATION } from '@processpuzzle/util';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExchangeRateRecord } from './exchange-rate.service';
 import { OrganizationExchangeRates, tableOf } from './organization-exchange-rates';
