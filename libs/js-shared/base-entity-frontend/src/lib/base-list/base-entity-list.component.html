@@ -38,7 +38,7 @@
             <span class="pp-cell-content">
               @if (colDescriptor.isLinkToDetails) {
                 <a class="link-to-details" (click)="onNavigateToDetails(element); $event.stopPropagation()">{{
-                  colDescriptor.formControlType === 'DATE' ? (element[colDescriptor.attrName] | ppDate: colDescriptor.dateFormat) : element[colDescriptor.attrName]
+                  isDateColumn(colDescriptor) ? (element[colDescriptor.attrName] | ppDate: colDescriptor.dateFormat) : element[colDescriptor.attrName]
                 }}</a>
               } @else if (colDescriptor.linkedEntityType !== undefined) {
                 <a (click)="onNavigateToRelated(colDescriptor, element); $event.stopPropagation()">{{ foreignKeyLabel(colDescriptor, element) }}</a>
@@ -65,7 +65,7 @@
                 {{ element[colDescriptor.attrName] | ppMeasure }}
               } @else if (colDescriptor.formControlType === 'COMMENTS') {
                 {{ 'base_entity.comments.count' | transloco: { count: commentCount(element[colDescriptor.attrName]) } }}
-              } @else if (colDescriptor.formControlType === 'DATE') {
+              } @else if (isDateColumn(colDescriptor)) {
                 {{ element[colDescriptor.attrName] | ppDate: colDescriptor.dateFormat }}
               } @else {
                 {{ element[colDescriptor.attrName] }}
