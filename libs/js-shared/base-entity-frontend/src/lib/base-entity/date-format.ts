@@ -27,6 +27,19 @@ export function effectiveDateFormat(attr: { dateFormat?: DateFormat } | undefine
   return { dateStyle: attr?.dateFormat?.dateStyle ?? fallback.dateStyle, timeStyle: attr?.dateFormat?.timeStyle ?? fallback.timeStyle };
 }
 
+/**
+ * Whether an attribute is shown as a date: a DATE control, and a CREATION_TIME one, which is a read-only instant
+ * the server stamps. The list, the statusbar and the facade all decide from this, so they cannot disagree.
+ */
+export function isDateAttr(attr: { formControlType?: string } | undefined): boolean {
+  return attr?.formControlType === 'DATE' || attr?.formControlType === 'CREATION_TIME';
+}
+
+/** The format a date attribute is shown in: a creation time defaults to a date and a time, a date to a date. */
+export function dateFormatOfAttr(attr: { formControlType?: string; dateFormat?: DateFormat } | undefined): Required<DateFormat> {
+  return effectiveDateFormat(attr, attr?.formControlType === 'CREATION_TIME' ? 'DATE_TIME' : 'DATE');
+}
+
 /** Whether the format edits a calendar day only, stored as a local `YYYY-MM-DD` rather than an instant. */
 export function isDateOnly(format: DateFormat): boolean {
   return (format.timeStyle ?? 'none') === 'none';

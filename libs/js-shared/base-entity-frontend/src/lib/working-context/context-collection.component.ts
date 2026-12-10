@@ -12,8 +12,7 @@ import { firstValueFrom } from 'rxjs';
 import { createTestId } from '../base-entity/base-entity-utility';
 import { BaseUrlSegments } from '../base-form-navigator/base-url-segments';
 import { BaseEntityAttrDescriptor } from '../base-entity/base-entity-attr.descriptor';
-import { effectiveDateFormat, formatDateValue } from '../base-entity/date-format';
-import { FormControlType } from '../base-entity/abstact-attr.descriptor';
+import { dateFormatOfAttr, formatDateValue, isDateAttr } from '../base-entity/date-format';
 import { filterAttributeDescriptors } from '../base-entity/filter-attr-descriptor';
 import { BaseEntityDescriptorRegistry } from '../base-entity-facade/base-entity-descriptor.registry';
 import { DeleteConfirmationDialog, DeleteConfirmationDialogData } from '../dialogs/delete-confirmation.dialog';
@@ -179,7 +178,7 @@ export class ContextCollectionComponent {
   protected display(column: BaseEntityAttrDescriptor, row: CollectionItem): string {
     const value = row[column.attrName];
     if (value == null) return '';
-    if (column.formControlType === FormControlType.DATE) return String(formatDateValue(value, effectiveDateFormat(column), this.activeLang()));
+    if (isDateAttr(column)) return String(formatDateValue(value, dateFormatOfAttr(column), this.activeLang()));
     if (Array.isArray(value)) return value.map(String).join(', ');
     return typeof value === 'object' ? '…' : String(value);
   }

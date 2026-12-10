@@ -1,7 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { effectiveDateFormat, formatDateValue, intlOptionsOf, isDateOnly, toDateValue, toStoredDate } from './date-format';
+import { dateFormatOfAttr, effectiveDateFormat, formatDateValue, intlOptionsOf, isDateAttr, isDateOnly, toDateValue, toStoredDate } from './date-format';
 
 describe('date-format', () => {
+  describe('isDateAttr and dateFormatOfAttr', () => {
+    it('shows a DATE and a CREATION_TIME as dates, and nothing else', () => {
+      expect(isDateAttr({ formControlType: 'DATE' })).toBe(true);
+      expect(isDateAttr({ formControlType: 'CREATION_TIME' })).toBe(true);
+      expect(isDateAttr({ formControlType: 'TEXT' })).toBe(false);
+      expect(isDateAttr(undefined)).toBe(false);
+    });
+
+    it('defaults a creation time to a date and a time, and a date to a date', () => {
+      expect(dateFormatOfAttr({ formControlType: 'CREATION_TIME' })).toEqual({ dateStyle: 'medium', timeStyle: 'short' });
+      expect(dateFormatOfAttr({ formControlType: 'DATE' })).toEqual({ dateStyle: 'medium', timeStyle: 'none' });
+    });
+
+    it('keeps the format the attribute carries', () => {
+      expect(dateFormatOfAttr({ formControlType: 'CREATION_TIME', dateFormat: { dateStyle: 'long', timeStyle: 'medium' } }))
+        .toEqual({ dateStyle: 'long', timeStyle: 'medium' });
+    });
+  });
+
   describe('effectiveDateFormat', () => {
     it('defaults a DATE to a medium date and a DATE_TIME to a medium date with a short time', () => {
       expect(effectiveDateFormat(undefined)).toEqual({ dateStyle: 'medium', timeStyle: 'none' });
