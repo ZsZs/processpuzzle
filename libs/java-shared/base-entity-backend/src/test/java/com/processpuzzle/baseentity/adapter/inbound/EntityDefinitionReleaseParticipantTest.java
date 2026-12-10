@@ -96,6 +96,21 @@ class EntityDefinitionReleaseParticipantTest {
         Commons commons() {
             return new Commons();
         }
+
+        @Bean
+        HostTypes hostTypes() {
+            return new HostTypes();
+        }
+    }
+
+    /** The names a module of the host serves itself, as set. */
+    static class HostTypes implements com.processpuzzle.core.definition.HostEntityTypes {
+        java.util.Set<String> names = java.util.Set.of();
+
+        @Override
+        public java.util.Set<String> names() {
+            return names;
+        }
     }
 
     /** The data spaces of the test: ORG is a member of COMMON, as set. */
@@ -147,6 +162,8 @@ class EntityDefinitionReleaseParticipantTest {
     @Autowired
     private Commons commons;
     @Autowired
+    private HostTypes hostTypes;
+    @Autowired
     private TransactionTemplate transaction;
     @Autowired
     private JdbcTemplate jdbc;
@@ -157,6 +174,7 @@ class EntityDefinitionReleaseParticipantTest {
         instances.payloads.clear();
         commons.member = false;
         commons.second = false;
+        hostTypes.names = java.util.Set.of();
     }
 
     private void saveSharedTypeOfCommon(String code) {
@@ -207,6 +225,19 @@ class EntityDefinitionReleaseParticipantTest {
         saveSharedTypeOfCommon("asset");
 
         assertThat(participant.referableKeys(ORG)).doesNotContain("asset");
+    }
+
+    @Test
+    void aReferenceToATypeTheHostServesItselfIsReferable_inEveryOrganization() {
+        hostTypes.names = java.util.Set.of("Document");
+
+        assertThat(participant.referableKeys(ORG)).contains("Document");
+        assertThat(participant.drafts(ORG)).doesNotContain("Document");
+    }
+
+    @Test
+    void aTypeTheHostDoesNotServeIsNotReferable() {
+        assertThat(participant.referableKeys(ORG)).doesNotContain("Document");
     }
 
     @Test
