@@ -5,7 +5,7 @@ import { MatIcon } from '@angular/material/icon';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { injectActiveLang } from '@processpuzzle/util';
 import { BaseEntityDescriptor } from '../base-entity/base-entity.descriptor';
-import { dateFormatOfAttr, formatDateValue, isDateAttr } from '../base-entity/date-format';
+import { formatDateAttrValue } from '../base-entity/date-format';
 import { filterAttributeDescriptors } from '../base-entity/filter-attr-descriptor';
 import { BaseEntity } from '../base-entity/base-entity';
 import { createTestId } from '../base-entity/base-entity-utility';
@@ -308,8 +308,7 @@ export class BaseEntityStatusbarComponent implements OnInit {
   /** A date title reads in its attribute's style and the active language, as it does in the list. */
   private titleText(descriptor: BaseEntityDescriptor, attrName: string, value: unknown): string {
     const attr = filterAttributeDescriptors(descriptor.attrDescriptors).find((candidate) => candidate.attrName === attrName);
-    if (!isDateAttr(attr)) return String(value);
-    return String(formatDateValue(value, dateFormatOfAttr(attr), this.activeLang()));
+    return formatDateAttrValue(value, attr, this.activeLang()) ?? String(value);
   }
 
   private evaluateEntityTitle(title: string | (() => string)): string {

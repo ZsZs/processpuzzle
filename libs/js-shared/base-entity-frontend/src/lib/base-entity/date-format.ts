@@ -40,6 +40,15 @@ export function dateFormatOfAttr(attr: { formControlType?: string; dateFormat?: 
   return effectiveDateFormat(attr, attr?.formControlType === 'CREATION_TIME' ? 'DATE_TIME' : 'DATE');
 }
 
+/**
+ * The text of a date attribute's value in its format and the active language, or `undefined` when the attribute is
+ * not a date or the value is not a stored date string: the caller then shows the value as it is.
+ */
+export function formatDateAttrValue(value: unknown, attr: { formControlType?: string; dateFormat?: DateFormat } | undefined, locale: string): string | undefined {
+  if (!isDateAttr(attr) || typeof value !== 'string') return undefined;
+  return formatDateValue(value, dateFormatOfAttr(attr), locale);
+}
+
 /** Whether the format edits a calendar day only, stored as a local `YYYY-MM-DD` rather than an instant. */
 export function isDateOnly(format: DateFormat): boolean {
   return (format.timeStyle ?? 'none') === 'none';

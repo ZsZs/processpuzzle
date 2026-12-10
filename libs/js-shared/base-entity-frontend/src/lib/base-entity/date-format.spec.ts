@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateFormatOfAttr, effectiveDateFormat, formatDateValue, intlOptionsOf, isDateAttr, isDateOnly, toDateValue, toStoredDate } from './date-format';
+import { dateFormatOfAttr, effectiveDateFormat, formatDateAttrValue, formatDateValue, intlOptionsOf, isDateAttr, isDateOnly, toDateValue, toStoredDate } from './date-format';
 
 describe('date-format', () => {
   describe('isDateAttr and dateFormatOfAttr', () => {
@@ -18,6 +18,19 @@ describe('date-format', () => {
     it('keeps the format the attribute carries', () => {
       expect(dateFormatOfAttr({ formControlType: 'CREATION_TIME', dateFormat: { dateStyle: 'long', timeStyle: 'medium' } }))
         .toEqual({ dateStyle: 'long', timeStyle: 'medium' });
+    });
+  });
+
+  describe('formatDateAttrValue', () => {
+    it('formats a DATE and a CREATION_TIME string in the attribute format', () => {
+      expect(formatDateAttrValue('2026-12-10', { formControlType: 'DATE' }, 'en-US')).toBe('Dec 10, 2026');
+      expect(formatDateAttrValue('2026-12-10T14:15:17.544Z', { formControlType: 'CREATION_TIME' }, 'en-US')).toContain('2026');
+    });
+
+    it('leaves other attributes, missing attributes and values that are not strings to the caller', () => {
+      expect(formatDateAttrValue('2026-12-10', { formControlType: 'TEXT' }, 'en-US')).toBeUndefined();
+      expect(formatDateAttrValue('2026-12-10', undefined, 'en-US')).toBeUndefined();
+      expect(formatDateAttrValue(42, { formControlType: 'DATE' }, 'en-US')).toBeUndefined();
     });
   });
 
