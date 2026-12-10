@@ -8,6 +8,7 @@ import com.processpuzzle.baseentity.definition.usecases.outbound.EntityInstanceD
 import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.core.definition.DefinitionKinds;
 import com.processpuzzle.core.definition.DefinitionReference;
+import com.processpuzzle.core.definition.HostEntityTypes;
 import com.processpuzzle.core.definition.MigrationStep;
 import com.processpuzzle.core.definition.PendingChange;
 import com.processpuzzle.core.definition.ProblemResolution;
@@ -57,15 +58,18 @@ public class EntityDefinitionReleaseParticipant implements ReleaseParticipant {
     private final EntityInstanceDataPort instances;
     private final EntityDefinitionFingerprint fingerprint;
     private final ObjectProvider<DataSpaceDirectory> dataSpaces;
+    private final ObjectProvider<HostEntityTypes> hostTypes;
 
     public EntityDefinitionReleaseParticipant(EntityDefinitionRepository repository,
                                               EntityInstanceDataPort instances,
                                               EntityDefinitionFingerprint fingerprint,
-                                              ObjectProvider<DataSpaceDirectory> dataSpaces) {
+                                              ObjectProvider<DataSpaceDirectory> dataSpaces,
+                                              ObjectProvider<HostEntityTypes> hostTypes) {
         this.repository = repository;
         this.instances = instances;
         this.fingerprint = fingerprint;
         this.dataSpaces = dataSpaces;
+        this.hostTypes = hostTypes;
     }
 
     @Override
@@ -86,6 +90,9 @@ public class EntityDefinitionReleaseParticipant implements ReleaseParticipant {
     /**
      * Each draft's code, and its name too: a definition is keyed by its code, but the rest of the platform — an app's
      * routes, a state machine, the screens — names the entity type by its name.
+     *
+     * <p>The names a module of the host serves itself (a {@code Document}) are referable by every organization, though
+     * none defines them: see {@link HostEntityTypes}.
      */
     @Override
     public Set<String> referableKeys(String orgKey) {
@@ -95,6 +102,7 @@ public class EntityDefinitionReleaseParticipant implements ReleaseParticipant {
             addNames(keys, draft);
         }
         sharedTypesOfCommon(orgKey).forEach(shared -> addNames(keys, shared));
+        hostTypes.orderedStream().forEach(host -> keys.addAll(host.names()));
         return keys;
     }
 
