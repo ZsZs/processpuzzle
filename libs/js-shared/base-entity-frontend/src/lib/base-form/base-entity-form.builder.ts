@@ -59,6 +59,7 @@ const FORM_CONTROL_COMPONENTS: Readonly<Partial<Record<FormControlType, AnyFormC
   [FormControlType.EMBEDDED_LIST]: EmbeddedListComponent,
   [FormControlType.EMBEDDED_OBJECT]: EmbeddedObjectComponent,
   [FormControlType.LABEL]: LabelComponent,
+  [FormControlType.CREATION_TIME]: LabelComponent,
   [FormControlType.LOOKUP]: LookupComponent,
   [FormControlType.MONEY]: MoneyComponent,
   [FormControlType.QUANTITY]: QuantityComponent,

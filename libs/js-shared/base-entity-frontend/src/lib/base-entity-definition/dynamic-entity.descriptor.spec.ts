@@ -272,6 +272,7 @@ describe('controlTypeOf', () => {
     ['ADDITIONAL_PROPERTIES', FormControlType.ADDITIONAL_PROPERTIES],
     ['LOOKUP', FormControlType.LOOKUP],
     ['LABEL', FormControlType.LABEL],
+    ['CREATION_TIME', FormControlType.CREATION_TIME],
     ['TITLE', FormControlType.TITLE],
     ['FLEX_BOX', FormControlType.FLEX_BOX],
   ])('maps the contract %s onto %s', (formControlType, expected) => {
