@@ -1,7 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import { effectiveDateFormat, formatDateValue, intlOptionsOf, isDateOnly, toDateValue, toStoredDate } from './date-format';
+import { dateFormatOfAttr, effectiveDateFormat, formatDateAttrValue, formatDateValue, intlOptionsOf, isDateAttr, isDateOnly, toDateValue, toStoredDate } from './date-format';
 
 describe('date-format', () => {
+  describe('isDateAttr and dateFormatOfAttr', () => {
+    it('shows a DATE and a CREATION_TIME as dates, and nothing else', () => {
+      expect(isDateAttr({ formControlType: 'DATE' })).toBe(true);
+      expect(isDateAttr({ formControlType: 'CREATION_TIME' })).toBe(true);
+      expect(isDateAttr({ formControlType: 'TEXT' })).toBe(false);
+      expect(isDateAttr(undefined)).toBe(false);
+    });
+
+    it('defaults a creation time to a date and a time, and a date to a date', () => {
+      expect(dateFormatOfAttr({ formControlType: 'CREATION_TIME' })).toEqual({ dateStyle: 'medium', timeStyle: 'short' });
+      expect(dateFormatOfAttr({ formControlType: 'DATE' })).toEqual({ dateStyle: 'medium', timeStyle: 'none' });
+    });
+
+    it('keeps the format the attribute carries', () => {
+      expect(dateFormatOfAttr({ formControlType: 'CREATION_TIME', dateFormat: { dateStyle: 'long', timeStyle: 'medium' } }))
+        .toEqual({ dateStyle: 'long', timeStyle: 'medium' });
+    });
+  });
+
+  describe('formatDateAttrValue', () => {
+    it('formats a DATE and a CREATION_TIME string in the attribute format', () => {
+      expect(formatDateAttrValue('2026-12-10', { formControlType: 'DATE' }, 'en-US')).toBe('Dec 10, 2026');
+      expect(formatDateAttrValue('2026-12-10T14:15:17.544Z', { formControlType: 'CREATION_TIME' }, 'en-US')).toContain('2026');
+    });
+
+    it('leaves other attributes, missing attributes and values that are not strings to the caller', () => {
+      expect(formatDateAttrValue('2026-12-10', { formControlType: 'TEXT' }, 'en-US')).toBeUndefined();
+      expect(formatDateAttrValue('2026-12-10', undefined, 'en-US')).toBeUndefined();
+      expect(formatDateAttrValue(42, { formControlType: 'DATE' }, 'en-US')).toBeUndefined();
+    });
+  });
+
   describe('effectiveDateFormat', () => {
     it('defaults a DATE to a medium date and a DATE_TIME to a medium date with a short time', () => {
       expect(effectiveDateFormat(undefined)).toEqual({ dateStyle: 'medium', timeStyle: 'none' });
