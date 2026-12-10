@@ -227,14 +227,13 @@ export class WorkflowDiagramComponent implements OnChanges {
 
   constructor() {
     // A canvas created in a hidden tab has no box to measure. When it first gets one, the model is built again, which
-    // makes ng-diagram measure it while it is visible.
-    if (typeof ResizeObserver !== 'undefined') {
-      let shown = false;
+    // makes ng-diagram measure it while it is visible. A canvas that already has a box needs no rebuild: the observer
+    // would still report that box once on observe, and rebuilding then would tear down a canvas that is working.
+    if (typeof ResizeObserver !== 'undefined' && !hasBox(this.host.nativeElement)) {
       const observer = new ResizeObserver((entries) => {
         const box = entries[0]?.contentRect;
         if (!box || box.width === 0 || box.height === 0) return;
-        if (shown) return;
-        shown = true;
+        observer.disconnect();
         if (this.graph) this.buildModel();
       });
       observer.observe(this.host.nativeElement);
@@ -413,6 +412,12 @@ export class WorkflowDiagramComponent implements OnChanges {
 }
 
 // region private helper functions
+/** Whether an element has a box to draw into right now: a canvas in a hidden tab has none. */
+function hasBox(element: Element): boolean {
+  const box = element.getBoundingClientRect();
+  return box.width > 0 && box.height > 0;
+}
+
 /**
  * Whether this change is a saved arrangement coming back *after* it was saved, rather than one arriving to be
  * applied — which is the one case the canvas should ignore. See {@link WorkflowDiagramComponent.ngOnChanges}.
