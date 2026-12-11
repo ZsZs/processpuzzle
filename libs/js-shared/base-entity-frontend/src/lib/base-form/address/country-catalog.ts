@@ -1,11 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { RUNTIME_CONFIGURATION, serviceRootOf } from '@processpuzzle/util';
+import { EMPTY, expand, reduce } from 'rxjs';
 import { ENTITY_SERVICE_ROOT_KEY } from '../../base-entity-definition/entity-definition.service';
 import { COUNTRY_CODES } from './countries';
 
-/** The contract's own page size limit is ample for the ~250 countries of the platform's list. */
-const PAGE_SIZE = 300;
+/** The API caps page size at 200; fetch further pages rather than dropping countries from larger catalogues. */
+const PAGE_SIZE = 200;
 
 /**
  * The countries an address offers. The platform keeps them as the `country` records of the platform common, which every
@@ -28,13 +29,23 @@ export class CountryCatalog {
     this.requested = true;
     const root = serviceRootOf(this.runtimeConfiguration, ENTITY_SERVICE_ROOT_KEY);
     if (!root) return;
-    this.httpClient.get<unknown>(`${root}/entities/country`, { params: { size: PAGE_SIZE } }).subscribe({
-      next: (response) => {
-        const codes = codesOf(response);
-        if (codes.length > 0) this.loaded.set(codes);
-      },
-      error: () => undefined,
-    });
+    this.httpClient
+      .get<unknown>(`${root}/entities/country`, { params: { page: 0, size: PAGE_SIZE } })
+      .pipe(
+        expand((response, index) => {
+          const nextPage = index + 1;
+          return nextPage < totalPagesOf(response)
+            ? this.httpClient.get<unknown>(`${root}/entities/country`, { params: { page: nextPage, size: PAGE_SIZE } })
+            : EMPTY;
+        }),
+        reduce((codes, response) => codes.concat(codesOf(response)), [] as string[]),
+      )
+      .subscribe({
+        next: (codes) => {
+          if (codes.length > 0) this.loaded.set(codes);
+        },
+        error: () => undefined,
+      });
   }
 }
 
@@ -45,4 +56,10 @@ export function codesOf(response: unknown): string[] {
   return records
     .map((record: unknown) => (record as { code?: unknown } | null)?.code)
     .filter((code): code is string => typeof code === 'string' && /^[A-Z]{2}$/.test(code));
+}
+
+function totalPagesOf(response: unknown): number {
+  if (Array.isArray(response)) return 1;
+  const totalPages = (response as { totalPages?: unknown } | null)?.totalPages;
+  return typeof totalPages === 'number' && Number.isInteger(totalPages) && totalPages > 0 ? totalPages : 1;
 }

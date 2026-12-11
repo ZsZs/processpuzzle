@@ -20,6 +20,7 @@ export interface TestEntityOptions {
   number?: number;
   date?: Date;
   lookup?: string;
+  documentId?: string;
   enumValue?: TestEnum;
   artifact?: ArtifactAttr;
   attachments?: ArtifactAttr[];
@@ -41,6 +42,7 @@ export class TestEntity implements BaseEntity {
   number;
   date;
   lookup: string;
+  documentId: string | undefined;
   enumValue: TestEnum;
   artifact?: ArtifactAttr;
   /** Multi-valued (`0..n`): uploads append, where `artifact` replaces its single value. */
@@ -66,6 +68,7 @@ export class TestEntity implements BaseEntity {
     this.number = options.number ?? 1;
     this.date = options.date ?? new Date();
     this.lookup = options.lookup ?? '';
+    this.documentId = options.documentId;
     this.enumValue = options.enumValue ?? TestEnum.VALUE_ONE;
     this.artifact = options.artifact;
     this.attachments = options.attachments;

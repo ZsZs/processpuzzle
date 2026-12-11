@@ -139,6 +139,8 @@ export class BaseEntityAttrDescriptor extends AbstractAttrDescriptor {
   component?: Type<unknown>;
   private _label?: string;
   private _linkedEntityType?: string;
+  /** `FOREIGN_KEY` only: the Material icon shown beside the linked entity's label. */
+  linkedEntityIcon?: string;
   private _asOfAttribute?: string;
 
   constructor(attrName: string, formControlType: FormControlType, label?: string, selectables?: SelectablesInput, isLinkToDetails?: boolean, options?: object) {

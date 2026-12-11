@@ -1,5 +1,6 @@
 // eslint-disable-next-line @nx/enforce-module-boundaries
 import { AbstractAttrDescriptor, BaseEntityAttrDescriptor, BaseEntityDescriptor, FlexboxDescriptor, FlexDirection, FormControlType } from '@processpuzzle/base-entity';
+import { createDocumentReferenceAttrDescriptor } from '@processpuzzle/base-document';
 import { TestEnum } from './test-entity';
 
 const selectables = Object.keys(TestEnum)
@@ -14,6 +15,7 @@ function createTestEntityAttrDescriptors(): AbstractAttrDescriptor[] {
   const numberAttr = new BaseEntityAttrDescriptor('number', FormControlType.TEXT_BOX, 'Number', undefined, false, { inputType: 'number' });
   const dateAttr = new BaseEntityAttrDescriptor('date', FormControlType.DATE, 'Date', undefined, false, { inputType: 'date' });
   const lookupAttr = new BaseEntityAttrDescriptor('lookup', FormControlType.LOOKUP, 'Lookup', undefined, false);
+  const documentAttr = createDocumentReferenceAttrDescriptor('documentId');
   const enumAttr = new BaseEntityAttrDescriptor('enumValue', FormControlType.DROPDOWN, 'Enum', selectables);
   const artifactAttr = new BaseEntityAttrDescriptor('artifact', FormControlType.ARTIFACT, 'Artifact');
   // The multi-valued variant of the same control: each upload adds a row instead of replacing the one there.
@@ -52,7 +54,7 @@ function createTestEntityAttrDescriptors(): AbstractAttrDescriptor[] {
   [booleanAttr, numberAttr, dateAttr, enumAttr].forEach((attr) => (attr.autosizeColumn = true));
 
   const column_1 = new FlexboxDescriptor([nameAttr, descriptionAttr, booleanAttr, artifactAttr, attachmentsAttr, additionalPropertiesAttr, relatedEntitiesAttr, commentsAttr], FlexDirection.COLUMN);
-  const column_2 = new FlexboxDescriptor([numberAttr, dateAttr, lookupAttr, enumAttr, tagsAttr, addressAttr, locationAttr, componentsAttr, embeddedComponentsAttr], FlexDirection.COLUMN);
+  const column_2 = new FlexboxDescriptor([numberAttr, dateAttr, lookupAttr, documentAttr, enumAttr, tagsAttr, addressAttr, locationAttr, componentsAttr, embeddedComponentsAttr], FlexDirection.COLUMN);
   const flexBoxContainer = new FlexboxDescriptor([column_1, column_2], FlexDirection.CONTAINER);
   flexBoxContainer.style = { 'column-gap': '20px' };
   return [flexBoxContainer];
