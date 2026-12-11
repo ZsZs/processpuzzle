@@ -18,6 +18,14 @@ const grep =
   entityUnderTest || suiteUnderTest ? new RegExp([entityUnderTest ? `\\[${escapeRegex(entityUnderTest)}\\]` : '', suiteUnderTest ? ` ${escapeRegex(suiteUnderTest)}` : ''].join('')) : undefined;
 
 /**
+ * A project-level `grep` REPLACES the global one rather than adding to it, so a project that selects its own tests
+ * (`@auth`) has to carry the focus filter itself — otherwise a focused run (E2E_ENTITY / E2E_SUITE) still executes
+ * every `@auth` suite, as an anonymous session when the stored auth state is stale. Playwright takes a single RegExp,
+ * hence the lookaheads: a title must contain the tag AND match the focus filter.
+ */
+const withFocus = (tag: RegExp): RegExp => (grep ? new RegExp(`(?=[\\s\\S]*(?:${tag.source}))(?=[\\s\\S]*(?:${grep.source}))`) : tag);
+
+/**
  * See https://playwright.dev/docs/test-configuration.
  */
 export default defineConfig({
@@ -107,13 +115,16 @@ export default defineConfig({
       projects.push({
         name: `setup-${browser}`,
         testMatch: /auth\.setup\.ts/,
+        // The setup test's title never matches a focus filter, so without its own grep a focused run would skip it and
+        // start the @auth tests from a stale session. It is one quick registration; run it whenever a focus is set.
+        grep: grep ? /register and sign in a test user/ : undefined,
         use: { ...device },
       });
 
       // Authenticated project
       projects.push({
         name: `${browser}-auth`,
-        grep: /@auth/,
+        grep: withFocus(/@auth/),
         dependencies: [`setup-${browser}`],
         use: { ...device, storageState: authFilesFor(`${browser}-auth`).storageState },
       });

@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideTranslocoScope, TranslocoService } from '@jsverse/transloco';
+import { httpErrorBodyMessage } from '@processpuzzle/util';
 import { ObjectStoreService } from '../../object-store/object-store.service';
 import { ArtifactAttr } from './artifact-attr';
 import { CameraCaptureDialog } from './camera-capture.dialog';
@@ -134,9 +135,12 @@ export class ArtifactSelectorComponent {
       // A failed upload leaves the selector open with the selection intact, so it is distinguishable from a
       // cancel and can be retried without picking the file again. Closing it silently — as this once did —
       // renders an unreachable object store indistinguishable from an upload nobody asked for.
-      error: () => {
+      // The store's own reason (access denied, quota, unsupported type…) is what lets the user act on the failure, so it
+      // is shown whenever the response carries one; the generic text covers a failure with nothing to say.
+      error: (error: unknown) => {
         this.isUploading.set(false);
-        this.snackBar.open(this.translocoService.translate<string>('base_entity.artifact.upload_failure'), 'Close', { duration: 5000 });
+        const message = httpErrorBodyMessage(error) ?? this.translocoService.translate<string>('base_entity.artifact.upload_failure');
+        this.snackBar.open(message, 'Close', { duration: 5000 });
       },
     });
   }

@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslocoService } from '@jsverse/transloco';
 import { Subject, of, throwError } from 'rxjs';
@@ -222,6 +223,27 @@ describe('ArtifactSelectorComponent', () => {
     expect(objectStore.uploadObject).toHaveBeenLastCalledWith(file, 'a.txt', 'text/plain');
     expect(emit).toHaveBeenCalledWith({ bucket: 'bucket-a', objectId: 'oid-retry', name: 'a.txt', mimeType: 'text/plain' });
     expect(component.isSelectorVisible()).toBe(false);
+  });
+
+  it('shows the reason the store gave when the upload is refused', async () => {
+    const errorText = 'the object store refused this upload';
+    objectStore.uploadObject.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 401, error: { errorId: 'store.access-denied', errorText } })));
+    const { component } = await setupSelector(objectStore, { isSelectorVisible: true });
+
+    component.onFileSelected(fileSelectEvent(createFile('a.txt', 'text/plain')));
+    component.uploadSelectedFile();
+
+    expect(snackBar.open).toHaveBeenCalledWith(errorText, 'Close', { duration: 5000 });
+  });
+
+  it('falls back to the generic message when the failure carries no server text', async () => {
+    objectStore.uploadObject.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    const { component } = await setupSelector(objectStore, { isSelectorVisible: true });
+
+    component.onFileSelected(fileSelectEvent(createFile('a.txt', 'text/plain')));
+    component.uploadSelectedFile();
+
+    expect(snackBar.open).toHaveBeenCalledWith('base_entity.artifact.upload_failure', 'Close', { duration: 5000 });
   });
 
   it('resets to display mode when cancel() is called', async () => {
