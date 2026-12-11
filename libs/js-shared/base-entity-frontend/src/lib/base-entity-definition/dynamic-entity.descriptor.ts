@@ -38,6 +38,7 @@ const CONTROL_TYPES: Readonly<Record<string, FormControlType>> = {
   BOOLEAN: FormControlType.CHECKBOX,
   CALCULATED: FormControlType.CALCULATED,
   CHECKBOX: FormControlType.CHECKBOX,
+  CREATION_TIME: FormControlType.CREATION_TIME,
   COMMENTS: FormControlType.COMMENTS,
   COMPONENTS: FormControlType.COMPONENTS,
   DATE: FormControlType.DATE,
