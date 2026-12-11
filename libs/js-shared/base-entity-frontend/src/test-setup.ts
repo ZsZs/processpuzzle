@@ -23,7 +23,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, ROUTER_OUTLET_DATA, RouterOutlet, Routes } from '@angular/router';
 import { ENTITY_NAME_ROUTE_DATA_KEY } from './lib/base-form-navigator/entity-route.registry';
 import { TestEntityService } from './lib/base-entity-service/test-entity.service';
-import { CONFIGURATION_OPTIONS, ConfigurationService, LayoutService, NgxLoggerLevel, provideLogger, RUNTIME_CONFIGURATION } from '@processpuzzle/util';
+import { CONFIGURATION_OPTIONS, ConfigurationService, LayoutService, NGXLogger, NgxLoggerLevel, provideLogger, RUNTIME_CONFIGURATION } from '@processpuzzle/util';
 import { TestConfiguration } from './lib/test-configuration';
 import { BaseEntityTabsComponent } from './lib/base-tabs/base-entity-tabs.component';
 import { of, throwError } from 'rxjs';
@@ -39,6 +39,13 @@ const LOGGING_CONFIGURATION = {
   serverLogLevel: NgxLoggerLevel.OFF,
   disableConsoleLogging: true,
 };
+
+function provideTestLogger(): Provider {
+  return {
+    provide: NGXLogger,
+    useValue: { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn() },
+  };
+}
 
 @Component({
   selector: 'mock-control-container',
@@ -230,6 +237,7 @@ export async function setupListComponentTest(
     providers: [
       { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
       provideLogger(LOGGING_CONFIGURATION),
+      provideTestLogger(),
       provideHttpClient(),
       provideHttpClientTesting(),
       provideRouter([
@@ -288,6 +296,7 @@ export async function setupFormComponentTest(
     imports: [BaseEntityFormComponent, BaseFormHostDirective],
     providers: [
       provideLogger(LOGGING_CONFIGURATION),
+      provideTestLogger(),
       provideHttpClient(),
       provideHttpClientTesting(),
       provideRouter([]),
@@ -328,7 +337,13 @@ export async function setupFormControlTest<C extends BaseFormControlComponent<Te
 ) {
   await TestBed.configureTestingModule({
     imports: [MockControlContainerComponent],
-    providers: [provideLogger(LOGGING_CONFIGURATION), provideRouter([]), provideTranslocoTesting({ translations: {} }), ...providers],
+    providers: [
+      provideLogger(LOGGING_CONFIGURATION),
+      provideTestLogger(),
+      provideRouter([]),
+      provideTranslocoTesting({ translations: {} }),
+      ...providers,
+    ],
   }).compileComponents();
 
   const fixture = TestBed.createComponent(MockControlContainerComponent<C>);
@@ -376,6 +391,7 @@ export async function setupContainerComponentTest(
       provideHttpClient(),
       provideHttpClientTesting(),
       provideLogger(LOGGING_CONFIGURATION),
+      provideTestLogger(),
       provideRouter(TEST_ENTITY_ROUTES),
       provideTranslocoTesting({ translations }),
       LayoutService,

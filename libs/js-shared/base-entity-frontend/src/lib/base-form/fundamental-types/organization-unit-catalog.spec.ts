@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { RUNTIME_CONFIGURATION, STANDARD_UNIT_CATALOG } from '@processpuzzle/util';
+import { NGXLogger, RUNTIME_CONFIGURATION, STANDARD_UNIT_CATALOG } from '@processpuzzle/util';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BaseEntityAttrDescriptor } from '../../base-entity/base-entity-attr.descriptor';
 import { FormControlType } from '../../base-entity/abstact-attr.descriptor';
@@ -21,7 +21,12 @@ describe('the organization’s unit catalog', () => {
   function setup(baseConfiguration: object = { ENTITY_SERVICE_ROOT: 'http://localhost:8080/organizations/acme' }) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: RUNTIME_CONFIGURATION, useValue: { BASE_CONFIGURATION: baseConfiguration } }],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: NGXLogger, useValue: { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn() } },
+        { provide: RUNTIME_CONFIGURATION, useValue: { BASE_CONFIGURATION: baseConfiguration } },
+      ],
     });
     catalogs = TestBed.inject(OrganizationUnitCatalog);
     controller = TestBed.inject(HttpTestingController);
