@@ -29,6 +29,7 @@ export { EmbeddedComponentsListComponent } from './lib/base-form/embedded-compon
 export { EmbeddedComponentRefComponent } from './lib/base-form/embedded-components/embedded-component-ref.component';
 export { EmbeddedListComponent } from './lib/base-form/embedded-list/embedded-list.component';
 export { EmbeddedObjectComponent } from './lib/base-form/embedded-object/embedded-object.component';
+export { ForeignKeyComponent } from './lib/base-form/foreign-key/foreign-key.component';
 export { RelatedEntitiesListComponent } from './lib/base-form/related-entities/related-entities-list.component';
 export { CommentsComponent } from './lib/base-form/comments/comments.component';
 export { commentsOf, type EntityComment } from './lib/base-form/comments/entity-comment';
@@ -111,6 +112,7 @@ export { EntityScreenResolver, type EntityScreens } from './lib/base-entity-scre
 export { ENTITY_TAB_CONTRIBUTORS, type EntityTabContributor } from './lib/base-entity-screens/entity-tab-contributor';
 export { ENTITY_STATE_CONTROL, type EntityStateControl } from './lib/base-form/state/entity-state-control';
 export { ENTITY_CALCULATED_CONTROL, type EntityCalculatedControl } from './lib/base-form/calculated/entity-calculated-control';
+export { ENTITY_REFERENCE_CONTROLS, type EntityReferenceControl } from './lib/base-form/reference/entity-reference-control';
 export { entityScreenRoute, type EntityScreenRouteOptions } from './lib/base-entity-screens/entity-screen-routes';
 export { BaseEntityScreensComponent, ENTITY_DESCRIPTOR_ROUTE_DATA_KEY, REQUESTED_ENTITY_ROUTE_DATA_KEY } from './lib/base-entity-screens/entity-screens.component';
 export { EmbeddedEntityFacade } from './lib/base-entity-facade/embedded-entity.facade';

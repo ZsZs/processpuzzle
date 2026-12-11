@@ -48,6 +48,7 @@ import {
   BASE_DOCUMENT_TRANSLATION_SOURCE,
   DOCUMENT_ACCESS_CONTEXT,
   type DocumentAccessContext,
+  provideDocumentReferenceControl,
   provideContentBookWidget,
   provideEntityReportsTab,
   provideSignatureWidget,
@@ -129,6 +130,7 @@ export function createAppConfig(runtimeConfiguration: RuntimeConfiguration): App
       // Same shape for base-document: the routable `Document` plus the two embedded port lists its form
       // carries, which the design section's document route renders.
       ...BASE_DOCUMENT_FACADE_PROVIDERS,
+      ...provideDocumentReferenceControl(),
       // And for base-widget: the routable `Widget Definition` plus its two embedded port lists, rendered by
       // the Widgets tab of the design section's Application page.
       ...BASE_WIDGET_FACADE_PROVIDERS,

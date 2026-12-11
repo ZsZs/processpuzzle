@@ -15,8 +15,8 @@ import { provideRouter } from '@angular/router';
 import { TestEntityService } from '../base-entity-service/test-entity.service';
 import { FlexboxDescriptor, FlexDirection } from '../base-entity/flexboxDescriptor';
 import { setupMockService } from '../../test-setup';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { provideLogger } from '@processpuzzle/util';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NGXLogger } from '@processpuzzle/util';
 import { provideLocaleDateAdapter } from './datepicker/locale-date.adapter';
 import { provideTranslocoTesting } from '@processpuzzle/test-util';
 import { BaseFormControlComponent } from './base-form-control.component';
@@ -24,6 +24,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { TranslocoService } from '@jsverse/transloco';
 import { ENTITY_STATE_CONTROL } from './state/entity-state-control';
 import { ENTITY_CALCULATED_CONTROL } from './calculated/entity-calculated-control';
+import { ENTITY_REFERENCE_CONTROLS } from './reference/entity-reference-control';
 
 @Component({ selector: 'test-custom-control', template: `<span class="test-custom-control">custom</span>` })
 class TestCustomControlComponent extends BaseFormControlComponent<TestEntity> {}
@@ -118,7 +119,7 @@ describe('BaseEntityFormBuilder', () => {
       providers: [
         BaseEntityFormBuilder,
         provideHttpClient(),
-        provideLogger({ level: 7 }),
+        { provide: NGXLogger, useValue: { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn() } },
         provideLocaleDateAdapter(),
         provideRouter([]),
         provideTranslocoTesting({ translations: {} }),
@@ -323,7 +324,7 @@ describe('BaseEntityFormBuilder, STATE attributes', () => {
       imports: [BaseFormHostDirective, MockStateContainerComponent],
       providers: [
         provideHttpClient(),
-        provideLogger({ level: 7 }),
+        { provide: NGXLogger, useValue: { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn() } },
         provideRouter([]),
         provideTranslocoTesting({ translations: {} }),
         TestEntityStore,
@@ -389,7 +390,7 @@ describe('BaseEntityFormBuilder, CALCULATED attributes', () => {
       imports: [BaseFormHostDirective, MockCalculatedContainerComponent],
       providers: [
         provideHttpClient(),
-        provideLogger({ level: 7 }),
+        { provide: NGXLogger, useValue: { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn() } },
         provideRouter([]),
         provideTranslocoTesting({ translations: {} }),
         TestEntityStore,
@@ -424,5 +425,52 @@ describe('BaseEntityFormBuilder, CALCULATED attributes', () => {
 
     expect(component.form.get('total')?.disabled).toBe(true);
     expect(Object.keys(component.form.value)).toEqual(['name']);
+  });
+});
+
+@Component({ selector: 'test-document-reference-control', template: `<span class="test-document-reference-control">document</span>` })
+class TestDocumentReferenceControl extends BaseFormControlComponent<TestEntity> {}
+
+describe('BaseEntityFormBuilder, entity reference controls', () => {
+  @Component({
+    selector: 'mock-document-reference-container',
+    imports: [BaseFormHostDirective, FormsModule, ReactiveFormsModule],
+    template: `
+      <form [formGroup]="form">
+        <ng-template baseFormHost></ng-template>
+      </form>
+    `,
+  })
+  class MockDocumentReferenceContainerComponent {
+    form = new FormGroup({});
+    @ViewChild(BaseFormHostDirective, { static: true, read: BaseFormHostDirective }) formHost!: BaseFormHostDirective;
+  }
+
+  it('uses the registered control for a foreign key linked to its entity type', () => {
+    TestBed.configureTestingModule({
+      imports: [BaseFormHostDirective, MockDocumentReferenceContainerComponent],
+      providers: [
+        BaseEntityFormBuilder,
+        provideHttpClient(),
+        { provide: NGXLogger, useValue: { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn() } },
+        provideRouter([]),
+        provideTranslocoTesting({ translations: {} }),
+        TestEntityStore,
+        { provide: TestEntityService, useValue: setupMockService() },
+        { provide: ENTITY_REFERENCE_CONTROLS, multi: true, useValue: { linkedEntityType: 'Document', component: TestDocumentReferenceControl } },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(MockDocumentReferenceContainerComponent);
+    const component = fixture.componentInstance;
+    const store = TestBed.inject(TestEntityStore);
+    const formBuilder = TestBed.inject(BaseEntityFormBuilder) as unknown as BaseEntityFormBuilder<TestEntity>;
+    const noticeOfRace = new BaseEntityAttrDescriptor('noticeOfRace', FormControlType.FOREIGN_KEY, 'Notice of race');
+    noticeOfRace.linkedEntityType = 'Document';
+    formBuilder.buildForm(component.formHost.viewContainerRef, component.form, store, [noticeOfRace], signal(new TestEntity()), 'Test Entity');
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('test-document-reference-control .test-document-reference-control'))).toBeTruthy();
+    expect(fixture.debugElement.query(By.css('base-foreign-key'))).toBeNull();
   });
 });

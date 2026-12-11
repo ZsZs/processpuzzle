@@ -1,10 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { InjectionToken } from '@angular/core';
 import { OrganizationExchangeRates } from '../base-form/fundamental-types/organization-exchange-rates';
 import { OrganizationUnitCatalog } from '../base-form/fundamental-types/organization-unit-catalog';
 import { TestBed } from '@angular/core/testing';
 import { RUNTIME_CONFIGURATION } from '@processpuzzle/util';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { BaseEntityAttrDescriptor } from '../base-entity/base-entity-attr.descriptor';
 import { BaseEntityDescriptorRegistry } from '../base-entity-facade/base-entity-descriptor.registry';
 import { BASE_ENTITY_FACADE_REGISTRY } from '../base-entity-facade/base-entity-facade-registry';
 import { DynamicEntityRegistry } from './dynamic-entity.registry';
@@ -12,6 +14,7 @@ import { EntityDefinition } from './entity-definition';
 import { ORDER_DEFINITION, ORDER_LINE_DEFINITION, TEST_ENTITY_DEFINITIONS } from './test-entity-definition';
 
 const ENTITY_DEFINITIONS_URL = 'http://localhost:8080/organizations/acme/entity-definitions?page=0&size=200';
+const DOCUMENT_FACADE = new InjectionToken('DocumentFacade');
 
 describe('DynamicEntityRegistry', () => {
   let registry: DynamicEntityRegistry;
@@ -25,7 +28,7 @@ describe('DynamicEntityRegistry', () => {
         { provide: OrganizationUnitCatalog, useValue: { ensureLoaded: () => Promise.resolve(), invalidate: () => undefined } },
         { provide: OrganizationExchangeRates, useValue: { ensureLoaded: () => Promise.resolve(), invalidate: () => undefined } },
         { provide: RUNTIME_CONFIGURATION, useValue: { BASE_CONFIGURATION: { ENTITY_SERVICE_ROOT: 'http://localhost:8080/organizations/acme' } } },
-        { provide: BASE_ENTITY_FACADE_REGISTRY, useValue: {} },
+        { provide: BASE_ENTITY_FACADE_REGISTRY, useValue: { Document: DOCUMENT_FACADE } },
       ],
     });
     registry = TestBed.inject(DynamicEntityRegistry);
@@ -45,6 +48,20 @@ describe('DynamicEntityRegistry', () => {
     expect(resolved?.descriptor.entityName).toBe('Order');
     expect(resolved?.descriptor.store).toBeDefined();
     expect(resolved?.descriptor.store).toBe(resolved?.facade.store);
+  });
+
+  it('resolves a foreign-key target registered as a host facade', async () => {
+    const raceDefinition: EntityDefinition = {
+      code: 'race',
+      name: 'Race',
+      attributes: [{ code: 'noticeOfRace', formControlType: 'FOREIGN_KEY', linkedEntityType: 'Document' }],
+    };
+
+    const resolved = await resolve('Race', [raceDefinition]);
+
+    const noticeOfRace = resolved?.descriptor.attrDescriptors.find((attribute) => attribute.attrName === 'noticeOfRace') as BaseEntityAttrDescriptor | undefined;
+
+    expect(noticeOfRace?.linkedEntityType).toBe('Document');
   });
 
   /** Deleting a record of a shared type retires it, so only such a type's screens get the way back. */

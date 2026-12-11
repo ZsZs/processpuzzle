@@ -27,6 +27,8 @@ export { DocumentFacade } from './lib/feature/document.facade';
 export { DocumentInputPortFacade } from './lib/feature/document-input-port.facade';
 export { DocumentOutputPortFacade } from './lib/feature/document-output-port.facade';
 export { BASE_DOCUMENT_ENTITY_FACADES, BASE_DOCUMENT_FACADE_PROVIDERS } from './lib/base-document.providers';
+export { provideDocumentReferenceControl } from './lib/base-document.providers';
+export { DocumentReferenceComponent } from './lib/feature/document-reference/document-reference.component';
 export { BASE_DOCUMENT_ROUTES, ISSUED_DOCUMENT_ROUTES } from './lib/base-document.routes';
 // The signing page on its own, outside the designer: any signed-in user with a signature to give opens it.
 export { DocumentSignTabComponent } from './lib/feature/document-sign/document-sign-tab.component';

@@ -3,10 +3,11 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { BASE_ENTITY_FACADE_REGISTRY, BaseEntityDescriptor } from '@processpuzzle/base-entity';
-import { RUNTIME_CONFIGURATION } from '@processpuzzle/util';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { BASE_DOCUMENT_ENTITY_FACADES, BASE_DOCUMENT_FACADE_PROVIDERS } from './base-document.providers';
+import { BASE_ENTITY_FACADE_REGISTRY, BaseEntityDescriptor, ENTITY_REFERENCE_CONTROLS } from '@processpuzzle/base-entity';
+import { NGXLogger, RUNTIME_CONFIGURATION } from '@processpuzzle/util';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BASE_DOCUMENT_ENTITY_FACADES, BASE_DOCUMENT_FACADE_PROVIDERS, provideDocumentReferenceControl } from './base-document.providers';
+import { DocumentReferenceComponent } from './feature/document-reference/document-reference.component';
 import { Document, DocumentInputPort, DocumentOutputPort } from './domain/base-document';
 import { ISSUED_DOCUMENT_ENTITY_NAME } from './domain/issued-document/issued-document';
 import { ContentBook } from './domain/content-book';
@@ -21,8 +22,10 @@ describe('BASE_DOCUMENT facade providers', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
+        { provide: NGXLogger, useValue: { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn() } },
         { provide: RUNTIME_CONFIGURATION, useValue: { BASE_CONFIGURATION: { BACKEND_SERVICE_ROOT: 'http://localhost:3000/organizations/processpuzzle-testbed' } } },
         ...BASE_DOCUMENT_FACADE_PROVIDERS,
+        ...provideDocumentReferenceControl(),
         // The embedded facades reach each other's stores and descriptors through the registry, which is
         // exactly what the application wires up by spreading the same map.
         { provide: BASE_ENTITY_FACADE_REGISTRY, useValue: BASE_DOCUMENT_ENTITY_FACADES },
@@ -36,6 +39,10 @@ describe('BASE_DOCUMENT facade providers', () => {
   it('registers the routable document, the two embedded port lists below it, the content book and the read-only issued documents', () => {
     expect(Object.keys(BASE_DOCUMENT_ENTITY_FACADES)).toEqual([DOCUMENT_ENTITY_NAME, DOCUMENT_INPUT_PORT_ENTITY_NAME, DOCUMENT_OUTPUT_PORT_ENTITY_NAME, CONTENT_BOOK_ENTITY_NAME, ISSUED_DOCUMENT_ENTITY_NAME]);
     expect(BASE_DOCUMENT_FACADE_PROVIDERS).toHaveLength(Object.keys(BASE_DOCUMENT_ENTITY_FACADES).length);
+  });
+
+  it('registers the document-specific form control for references to Document', () => {
+    expect(injector.get(ENTITY_REFERENCE_CONTROLS)).toContainEqual({ linkedEntityType: DOCUMENT_ENTITY_NAME, component: DocumentReferenceComponent });
   });
 
   it('keys every facade by the entity name its own descriptor declares', () => {

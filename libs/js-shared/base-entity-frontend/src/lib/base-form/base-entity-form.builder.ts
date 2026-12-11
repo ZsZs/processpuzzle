@@ -39,6 +39,7 @@ import { BaseEntityStoreApi } from '../base-entity-store/base-entity.store';
 import { translateLabel } from '../i18n/entity-label.pipe';
 import { ENTITY_STATE_CONTROL } from './state/entity-state-control';
 import { ENTITY_CALCULATED_CONTROL } from './calculated/entity-calculated-control';
+import { ENTITY_REFERENCE_CONTROLS } from './reference/entity-reference-control';
 
 type AnyFormControlComponent = Type<BaseFormControlComponent<BaseEntity>>;
 
@@ -80,6 +81,7 @@ export class BaseEntityFormBuilder<Entity extends BaseEntity> {
   private readonly transloco = inject(TranslocoService, { optional: true });
   private readonly stateControl = inject(ENTITY_STATE_CONTROL, { optional: true });
   private readonly calculatedControl = inject(ENTITY_CALCULATED_CONTROL, { optional: true });
+  private readonly referenceControls = inject(ENTITY_REFERENCE_CONTROLS, { optional: true }) ?? [];
 
   // region public methods
   public buildForm(
@@ -170,7 +172,14 @@ export class BaseEntityFormBuilder<Entity extends BaseEntity> {
   }
 
   private createFormControl(column: AbstractAttrDescriptor): Type<BaseFormControlComponent<Entity>> {
-    const componentType = column.formControlType === FormControlType.CUSTOM ? (column as BaseEntityAttrDescriptor).component : this.componentOf(column.formControlType);
+    const referenceControl =
+      column.formControlType === FormControlType.FOREIGN_KEY
+        ? (this.referenceControls.find((control) => control.linkedEntityType === (column as BaseEntityAttrDescriptor).linkedEntityType)?.component as AnyFormControlComponent | undefined)
+        : undefined;
+    const componentType =
+      column.formControlType === FormControlType.CUSTOM
+        ? (column as BaseEntityAttrDescriptor).component
+        : referenceControl ?? this.componentOf(column.formControlType);
     if (!componentType) throw new Error('Undefined form control type');
     return componentType as unknown as Type<BaseFormControlComponent<Entity>>;
   }
