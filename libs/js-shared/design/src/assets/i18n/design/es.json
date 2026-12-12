@@ -150,6 +150,7 @@
     "loading": "Cargando el modelo...",
     "empty": "Todavía no hay nada que mostrar. Defina primero entidades, reglas, estados o eventos.",
     "saved": "Disposición guardada",
+    "save_failed": "Disposición no guardada",
     "unresolved": "referencias a elementos no definidos ocultas",
     "failed": "fuentes no disponibles",
     "focus": "Centrarse en este",

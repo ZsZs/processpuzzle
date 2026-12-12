@@ -150,6 +150,7 @@
     "loading": "Loading the model...",
     "empty": "Nothing to show yet. Define entities, rules, states or events first.",
     "saved": "Layout saved",
+    "save_failed": "Layout not saved",
     "unresolved": "references to undefined elements hidden",
     "failed": "sources unavailable",
     "focus": "Focus on this",

@@ -150,6 +150,7 @@
     "loading": "Modell wird geladen...",
     "empty": "Noch nichts anzuzeigen. Definieren Sie zuerst Entitäten, Regeln, Zustände oder Ereignisse.",
     "saved": "Layout gespeichert",
+    "save_failed": "Layout nicht gespeichert",
     "unresolved": "Verweise auf undefinierte Elemente ausgeblendet",
     "failed": "Quellen nicht verfügbar",
     "focus": "Darauf fokussieren",

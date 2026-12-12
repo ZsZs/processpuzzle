@@ -1,14 +1,18 @@
+import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LocalStorageModelMapLayoutStore, MODEL_MAP_LAYOUT_STORE } from './model-map-layout.store';
+import { RestModelMapLayoutStore } from './rest-model-map-layout.store';
 
 describe('LocalStorageModelMapLayoutStore', () => {
   const store = new LocalStorageModelMapLayoutStore();
 
   afterEach(() => localStorage.clear());
 
-  it('is what the token provides by default', () => {
-    expect(TestBed.inject(MODEL_MAP_LAYOUT_STORE)).toBeInstanceOf(LocalStorageModelMapLayoutStore);
+  it('keeps the arrangement on the server unless a host provides another store', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient()] });
+
+    expect(TestBed.inject(MODEL_MAP_LAYOUT_STORE)).toBeInstanceOf(RestModelMapLayoutStore);
   });
 
   it('loads nothing before anything was saved', async () => {

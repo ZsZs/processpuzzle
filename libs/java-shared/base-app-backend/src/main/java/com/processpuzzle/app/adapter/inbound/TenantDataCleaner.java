@@ -3,6 +3,7 @@ package com.processpuzzle.app.adapter.inbound;
 import com.processpuzzle.app.domain.AppDefinitionRepository;
 import com.processpuzzle.app.domain.AppAssetRepository;
 import com.processpuzzle.app.domain.AppDefinitionTranslationRepository;
+import com.processpuzzle.app.domain.ModelMapLayoutRepository;
 import com.processpuzzle.app.domain.ModuleAssetRepository;
 import com.processpuzzle.app.domain.ModuleDefinitionRepository;
 import com.processpuzzle.app.domain.ModuleTranslationRepository;
@@ -51,6 +52,7 @@ public class TenantDataCleaner {
     private final ModuleAssetRepository moduleAssetRepository;
     private final AppAssetRepository appAssetRepository;
     private final AppDefinitionTranslationRepository appDefinitionTranslationRepository;
+    private final ModelMapLayoutRepository modelMapLayoutRepository;
     private final ModuleAssetSweeper assetSweeper;
 
     public TenantDataCleaner(AppDefinitionRepository appDefinitionRepository,
@@ -59,7 +61,9 @@ public class TenantDataCleaner {
                              ModuleTranslationRepository moduleTranslationRepository,
                              ModuleAssetRepository moduleAssetRepository, AppAssetRepository appAssetRepository,
                              AppDefinitionTranslationRepository appDefinitionTranslationRepository,
+                             ModelMapLayoutRepository modelMapLayoutRepository,
                              ModuleAssetSweeper assetSweeper) {
+        this.modelMapLayoutRepository = modelMapLayoutRepository;
         this.appAssetRepository = appAssetRepository;
         this.appDefinitionTranslationRepository = appDefinitionTranslationRepository;
         this.moduleAssetRepository = moduleAssetRepository;
@@ -76,6 +80,7 @@ public class TenantDataCleaner {
                 event.orgKey());
         appDefinitionRepository.deleteByOrgKey(event.orgKey());
         moduleDefinitionRepository.deleteByOrgKey(event.orgKey());
+        modelMapLayoutRepository.eraseByOrgKey(event.orgKey());
         translationRepository.eraseByOrgKey(event.orgKey());
         moduleTranslationRepository.eraseByOrgKey(event.orgKey());
         moduleAssetRepository.eraseByOrgKey(event.orgKey());

@@ -1,11 +1,12 @@
-import { InjectionToken } from '@angular/core';
+import { inject, InjectionToken } from '@angular/core';
+import { RestModelMapLayoutStore } from './rest-model-map-layout.store';
 
 export type ModelMapPositions = Readonly<Record<string, { x: number; y: number }>>;
 
 /**
  * Where the user's arrangement of a map is kept. A port, so the place can change without touching the map:
- * the default keeps it in the browser, and a backend-held layout shared between users is a second
- * implementation of the same two methods.
+ * the default keeps it on the server, shared by the organization's designers, and a host with no backend
+ * can provide {@link LocalStorageModelMapLayoutStore} instead.
  */
 export interface ModelMapLayoutStore {
   load(view: string): Promise<ModelMapPositions>;
@@ -38,5 +39,5 @@ export class LocalStorageModelMapLayoutStore implements ModelMapLayoutStore {
 
 export const MODEL_MAP_LAYOUT_STORE = new InjectionToken<ModelMapLayoutStore>('MODEL_MAP_LAYOUT_STORE', {
   providedIn: 'root',
-  factory: () => new LocalStorageModelMapLayoutStore(),
+  factory: () => inject(RestModelMapLayoutStore),
 });

@@ -89,11 +89,11 @@ export class ModelMapComponent {
   private readonly layoutStore = inject(MODEL_MAP_LAYOUT_STORE);
   private readonly prefix = inject(DESIGN_ROUTE_PREFIX);
 
-  private readonly kindLabels = Object.fromEntries(MODEL_MAP_KINDS.map((kind) => [kind, translateSignal(`design.model_map.kind_${kind}`)]));
-  private readonly relationLabels = Object.fromEntries(MODEL_MAP_RELATIONS.map((relation) => [relation, translateSignal(`design.model_map.relation_${relation.replace(/\s+/g, '_')}`)]));
-  private readonly savedMessage = translateSignal('design.model_map.saved');
-  private readonly unresolvedMessage = translateSignal('design.model_map.unresolved');
-  private readonly failedMessage = translateSignal('design.model_map.failed');
+  private readonly kindLabels = Object.fromEntries(MODEL_MAP_KINDS.map((kind) => [kind, translateSignal(`model_map.kind_${kind}`)]));
+  private readonly relationLabels = Object.fromEntries(MODEL_MAP_RELATIONS.map((relation) => [relation, translateSignal(`model_map.relation_${relation.replace(/\s+/g, '_')}`)]));
+  private readonly savedMessage = translateSignal('model_map.saved');
+  private readonly unresolvedMessage = translateSignal('model_map.unresolved');
+  private readonly failedMessage = translateSignal('model_map.failed');
 
   protected readonly map = signal<ModelMap | undefined>(undefined);
   protected readonly loading = signal(true);
@@ -106,6 +106,8 @@ export class ModelMapComponent {
    */
   private arranged = new Map<string, { x: number; y: number }>();
   private readonly savedNotice = signal(false);
+  private readonly saveFailed = signal(false);
+  private readonly saveFailedMessage = translateSignal('model_map.save_failed');
 
   protected readonly kindLabel = (kind: string): string => this.kindLabels[kind]?.() ?? kind;
   protected readonly relationLabel = (relation: string): string => this.relationLabels[relation]?.() ?? relation;
@@ -142,7 +144,7 @@ export class ModelMapComponent {
 
   protected readonly status = computed(() => {
     const map = this.map();
-    const parts = [this.savedNotice() ? this.savedMessage() : '', map?.unresolvedEdges ? `${map.unresolvedEdges} ${this.unresolvedMessage()}` : '', map?.failedContributors ? `${map.failedContributors} ${this.failedMessage()}` : ''];
+    const parts = [this.saveFailed() ? this.saveFailedMessage() : '', this.savedNotice() ? this.savedMessage() : '', map?.unresolvedEdges ? `${map.unresolvedEdges} ${this.unresolvedMessage()}` : '', map?.failedContributors ? `${map.failedContributors} ${this.failedMessage()}` : ''];
     return parts.filter(Boolean).join(' · ');
   });
 
@@ -175,8 +177,15 @@ export class ModelMapComponent {
   }
 
   protected async saveLayout(): Promise<void> {
-    await this.layoutStore.save(DEFAULT_VIEW, Object.fromEntries(this.placed()));
-    this.savedNotice.set(true);
+    try {
+      await this.layoutStore.save(DEFAULT_VIEW, Object.fromEntries(this.placed()));
+      this.saveFailed.set(false);
+      this.savedNotice.set(true);
+    } catch {
+      // The central handler has told the user why; the status keeps saying that the arrangement is not saved.
+      this.savedNotice.set(false);
+      this.saveFailed.set(true);
+    }
   }
 
   protected async resetLayout(): Promise<void> {

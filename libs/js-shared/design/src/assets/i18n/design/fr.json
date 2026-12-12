@@ -150,6 +150,7 @@
     "loading": "Chargement du modèle...",
     "empty": "Rien à afficher pour le moment. Définissez d’abord des entités, règles, états ou événements.",
     "saved": "Disposition enregistrée",
+    "save_failed": "Disposition non enregistrée",
     "unresolved": "références à des éléments non définis masquées",
     "failed": "sources indisponibles",
     "focus": "Se concentrer sur celui-ci",

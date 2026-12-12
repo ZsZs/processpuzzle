@@ -88,6 +88,15 @@ describe('ModelMapComponent', () => {
       expect(store.save).toHaveBeenCalledWith('all', { 'entity:order': { x: 10, y: 20 } });
     });
 
+    it('says so when the arrangement could not be saved', async () => {
+      (store.save as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('403'));
+      query('model-map-save').nativeElement.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(query('model-map-status').nativeElement.textContent).toContain('save_failed');
+    });
+
     it('clears the saved arrangement and lays out afresh on reset', async () => {
       query('model-map-reset').nativeElement.click();
       await fixture.whenStable();

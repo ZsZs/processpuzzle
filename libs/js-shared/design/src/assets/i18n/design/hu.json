@@ -150,6 +150,7 @@
     "loading": "A modell betöltése...",
     "empty": "Még nincs mit megjeleníteni. Előbb definiáljon entitásokat, szabályokat, állapotokat vagy eseményeket.",
     "saved": "Elrendezés elmentve",
+    "save_failed": "Az elrendezés nincs mentve",
     "unresolved": "nem definiált elemekre mutató hivatkozás elrejtve",
     "failed": "forrás nem érhető el",
     "focus": "Fókusz erre",
