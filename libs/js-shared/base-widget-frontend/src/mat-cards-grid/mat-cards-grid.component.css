@@ -23,6 +23,10 @@
     display: flex;
     flex-direction: column;
     background-color: var(--pp-surface-card);
+    /* A grid item's automatic minimum width follows its content and, for a picture card, its aspect ratio. When the
+       content is tall the card grows wider than its track and overlaps the next card. The track sets the width. */
+    min-width: 0;
+    width: 100%;
 }
 
 mat-card-title {

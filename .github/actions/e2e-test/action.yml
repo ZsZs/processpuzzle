@@ -56,7 +56,8 @@ runs:
         done
       shell: bash
 
-    - name: Run Playwright tests
+    - id: run-playwright-tests
+      name: Run Playwright tests
       run: |
         if [ "${{ inputs.test_scope }}" = "smoke" ]; then
           npm run e2e-smoke-test-processpuzzle-testbed
@@ -71,7 +72,7 @@ runs:
         E2E_BROWSERS: ${{inputs.browsers}}
 
     - uses: actions/upload-artifact@v5
-      if: ${{ !cancelled() }}
+      if: ${{ always() && steps.run-playwright-tests.outcome != 'skipped' }}
       with:
         name: playwright-report-${{ inputs.browsers }}-${{ github.sha }}
         path: ${{inputs.base_dir}}/reports/e2e

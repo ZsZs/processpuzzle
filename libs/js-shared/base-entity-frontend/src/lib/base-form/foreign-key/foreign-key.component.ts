@@ -1,7 +1,7 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { BaseFormControlComponent } from '../base-form-control.component';
 import { BaseEntity, PersistedEntity } from '../../base-entity/base-entity';
-import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
+import { MatFormField, MatLabel, MatPrefix, MatSuffix } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatIcon } from '@angular/material/icon';
@@ -19,6 +19,9 @@ import { ForeignKeyLabels } from './foreign-key-labels';
         <div class="foreign-key-control">
           <mat-form-field class="foreign-key-field">
             <mat-label>{{ foreignKeyLabel() }}</mat-label>
+            @if (config().linkedEntityIcon) {
+              <mat-icon matPrefix aria-hidden="true">{{ config().linkedEntityIcon }}</mat-icon>
+            }
             <input matInput [value]="foreignKeyDisplayName()" [disabled]="config().disabled" readonly />
             @if (hasForeignKeyValue()) {
               <button type="button" mat-icon-button matSuffix (click)="navigateToRelated()" aria-label="Related entity">
@@ -81,7 +84,7 @@ import { ForeignKeyLabels } from './foreign-key-labels';
       }
     `,
   ],
-  imports: [MatButton, MatIconButton, MatIcon, MatLabel, MatFormField, MatInput, MatSuffix, ReactiveFormsModule],
+  imports: [MatButton, MatIconButton, MatIcon, MatLabel, MatFormField, MatInput, MatPrefix, MatSuffix, ReactiveFormsModule],
 })
 export class ForeignKeyComponent<Entity extends BaseEntity> extends BaseFormControlComponent<Entity> implements OnInit {
   hasFocus = signal(false);

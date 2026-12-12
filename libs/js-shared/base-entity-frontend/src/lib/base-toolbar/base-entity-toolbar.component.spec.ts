@@ -7,7 +7,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { of } from 'rxjs';
+import { BaseEntityRecordsService } from '../base-entity-records/base-entity-records.service';
+import { NEVER, of } from 'rxjs';
 import { PdfExportService } from '../pdf-service/pdf-export.service';
 
 describe('BaseEntityToolbarComponent', () => {
@@ -210,6 +211,20 @@ describe('BaseEntityToolbarComponent', () => {
       expect(pdfButton).toBeTruthy();
     });
 
+    it('offers YAML transfer actions for a TypeScript descriptor backed by the Base Entity records API', async () => {
+      const { fixture } = await setupContainerComponentTest(BaseEntityToolbarComponent, {}, [], [], { recordsTransferCode: 'test-entity' });
+
+      expect(fixture.debugElement.query(By.css('button[data-testid="testEntity-export-records"]'))).toBeTruthy();
+      expect(fixture.debugElement.query(By.css('button[data-testid="testEntity-import-records"]'))).toBeTruthy();
+    });
+
+    it('does not offer YAML transfer actions without a Base Entity records API code', async () => {
+      const { fixture } = await setupContainerComponentTest(BaseEntityToolbarComponent);
+
+      expect(fixture.debugElement.query(By.css('button[data-testid="testEntity-export-records"]'))).toBeFalsy();
+      expect(fixture.debugElement.query(By.css('button[data-testid="testEntity-import-records"]'))).toBeFalsy();
+    });
+
     it('onExportPdf() runs the export with descriptor columns when the dialog is confirmed', async () => {
       const { component } = await setupContainerComponentTest(BaseEntityToolbarComponent<TestEntity>);
       const dialog = TestBed.inject(MatDialog);
@@ -246,6 +261,33 @@ describe('BaseEntityToolbarComponent', () => {
       await (component as BaseEntityToolbarComponent<TestEntity>).onExportPdf();
 
       expect(exportSpy).not.toHaveBeenCalled();
+    });
+
+    it('exports records using the transfer code of a TypeScript descriptor', async () => {
+      const { component } = await setupContainerComponentTest(BaseEntityToolbarComponent<TestEntity>, {}, [], [], { recordsTransferCode: 'test-entity' });
+      const records = TestBed.inject(BaseEntityRecordsService);
+      const exportSpy = vi.spyOn(records, 'exportRecords').mockReturnValue(NEVER);
+
+      (component as BaseEntityToolbarComponent<TestEntity>).onExportRecords();
+
+      expect(exportSpy).toHaveBeenCalledWith('test-entity');
+    });
+
+    it('imports records using the transfer code and notifies the matching list', async () => {
+      const { component } = await setupContainerComponentTest(BaseEntityToolbarComponent<TestEntity>, {}, [], [], { recordsTransferCode: 'test-entity' });
+      const records = TestBed.inject(BaseEntityRecordsService);
+      const file = new File(['entities: []'], 'test-entity.yaml');
+      const report = { dryRun: true, mode: 'add' as const, items: [] };
+      const importSpy = vi.spyOn(records, 'importRecords').mockReturnValueOnce(of(report)).mockReturnValueOnce(of({ ...report, dryRun: false }));
+      const dialog = TestBed.inject(MatDialog);
+      vi.spyOn(dialog, 'open').mockReturnValue({ afterClosed: () => of(true) } as ReturnType<MatDialog['open']>);
+      const notifyImportedSpy = vi.spyOn(records, 'notifyImported');
+
+      (component as BaseEntityToolbarComponent<TestEntity>).onImportRecordsFile({ target: { files: [file], value: 'selected' } } as unknown as Event);
+
+      expect(importSpy).toHaveBeenNthCalledWith(1, file, { mode: 'add', dryRun: true });
+      expect(importSpy).toHaveBeenNthCalledWith(2, file, { mode: 'add', dryRun: false });
+      expect(notifyImportedSpy).toHaveBeenCalledWith('test-entity');
     });
 
     it('onDoFilter()', async () => {

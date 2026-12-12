@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DiagramEdgeLayout, DiagramNodeLayout, DiagramViewport, NodeSize, Point, WorkflowDiagram } from '../../../domain/modeler/models/workflow-diagram';
 import { WORKFLOW_LANE_TYPE, WORKFLOW_NODE_TYPE, WORKFLOW_RELATION_EDGE_TYPE, WorkflowGraph, WorkflowNode } from '../../../domain/modeler/workflow-graph';
 import { provideTranslocoTesting } from '@processpuzzle/test-util';
@@ -497,7 +497,7 @@ describe('WorkflowDiagramComponent', () => {
     });
 
     /** Reports a box to the observer that watches this canvas — the one this component registered. */
-    const canvasRegistrations = () => registrations.filter((registration) => registration.target === (fixture.nativeElement as Element));
+    const canvasRegistrations = () => registrations.filter((registration) => registration.target === (fixture.nativeElement as Element) && !registration.disconnected);
     const show = (width: number, height: number) => {
       const host = fixture.nativeElement as Element;
       for (const registration of canvasRegistrations()) registration.callback([{ target: host, contentRect: { width, height } }]);
@@ -535,6 +535,26 @@ describe('WorkflowDiagramComponent', () => {
       expect(component.model).toBe(shown);
     });
 
+    it('does not rebuild a canvas that already had a box when it was created', () => {
+      const box = { width: 800, height: 400, top: 0, left: 0, right: 800, bottom: 400, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+      const measure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(box);
+      try {
+        fixture = TestBed.createComponent(WorkflowDiagramComponent);
+        component = fixture.componentInstance;
+        fixture.componentRef.setInput('graph', graph);
+        fixture.detectChanges();
+        const before = component.model;
+
+        show(800, 400);
+        show(900, 500);
+
+        expect(component.model).toBe(before);
+        expect(canvasRegistrations()).toHaveLength(0);
+      } finally {
+        measure.mockRestore();
+      }
+    });
+
     it('does nothing when there is no graph yet', () => {
       fixture.detectChanges();
       const before = component.model;
@@ -549,8 +569,9 @@ describe('WorkflowDiagramComponent', () => {
 
       fixture.destroy();
 
-      expect(canvasRegistrations().every((registration) => registration.disconnected)).toBe(true);
-      expect(canvasRegistrations().length).toBeGreaterThan(0);
+      const every = registrations.filter((registration) => registration.target === (fixture.nativeElement as Element));
+      expect(every.length).toBeGreaterThan(0);
+      expect(every.every((registration) => registration.disconnected)).toBe(true);
     });
   });
 });

@@ -107,8 +107,8 @@
     <base-ai-backend.version>0.14.0</base-ai-backend.version>
     <api-contracts.version>1.31.0</api-contracts.version>
     <base-app-backend.version>1.17.1</base-app-backend.version>
-    <base-document-backend.version>1.6.0</base-document-backend.version>
-    <base-entity-backend.version>1.20.0</base-entity-backend.version>
+    <base-document-backend.version>1.7.0</base-document-backend.version>
+    <base-entity-backend.version>1.21.0</base-entity-backend.version>
     <base-rule-backend.version>1.8.0</base-rule-backend.version>
     <base-starter-backend.version>0.11.0</base-starter-backend.version>
     <base-release-backend.version>0.11.0</base-release-backend.version>
@@ -116,11 +116,11 @@
     <base-chat-backend.version>0.6.0</base-chat-backend.version>
     <base-calendar-backend.version>0.3.0</base-calendar-backend.version>
     <base-calculation-backend.version>0.8.0</base-calculation-backend.version>
-    <base-state-backend.version>1.11.0</base-state-backend.version>
+    <base-state-backend.version>1.11.1</base-state-backend.version>
     <base-workflow-backend.version>1.10.0</base-workflow-backend.version>
     <base-widget-backend.version>1.8.0</base-widget-backend.version>
     <org-admin-backend.version>1.6.0</org-admin-backend.version>
-    <processpuzzle-core.version>1.23.0</processpuzzle-core.version>
+    <processpuzzle-core.version>1.24.0</processpuzzle-core.version>
     <processpuzzle-store.version>1.2.2</processpuzzle-store.version>
 
     <!-- Layer rules inside a module (see base-chat-backend): the rules are static ArchRule fields of a

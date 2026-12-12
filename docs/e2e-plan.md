@@ -74,7 +74,7 @@ Target project: `apps/processpuzzle-testbed-e2e` (Playwright, real Spring backen
 |---|---|
 | `ENVIRONMENT` | `dev` (default), `ci`, `stage`, `prod`: which `env/.env.<name>` and run-time config the suite reads |
 | `E2E_ALLOW_RELEASE` | `true` lets specs release every pending definition; see the timers spec |
-| `E2E_ENTITY`, `E2E_SUITE` | narrow the generated suites to one entity and/or `CRUD` / `LIST` |
+| `E2E_ENTITY`, `E2E_SUITE` | narrow the generated suites to one entity and/or `CRUD` / `LIST`. The filter applies to the anonymous and the `@auth` project alike (an `@auth` test must match it too), and the sign-in setup runs whenever a filter is set, so `@auth` tests always start from a fresh session |
 
 Spec files are **not** run in parallel: the generated suites share data, and three workers gave 47 failures and
 three times the run time of one.

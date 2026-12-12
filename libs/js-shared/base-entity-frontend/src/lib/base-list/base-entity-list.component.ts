@@ -28,6 +28,7 @@ import { ForeignKeyLabels } from '../base-form/foreign-key/foreign-key-labels';
 import { commentsOf } from '../base-form/comments/entity-comment';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { AddressPipe } from '../base-form/address/address.pipe';
+import { isDateAttr } from '../base-entity/date-format';
 import { GeoLocationPipe } from '../base-form/geo-location/geo-location.pipe';
 import { DimensionsPipe, MeasurePipe, MoneyPipe, QuantityPipe } from '../base-form/fundamental-types/measure.pipes';
 import { WorkingContextDefinition } from '../working-context/working-context.definition';
@@ -130,7 +131,7 @@ export class BaseEntityListComponent<Entity extends BaseEntity> implements After
     // Records of this type were imported from the toolbar: the list shows them.
     this.records.imported$
       .pipe(
-        filter((code) => code === this.entityDescriptor().entityDefinitionCode),
+        filter((code) => code === this.entityDescriptor().recordsTransferCode),
         takeUntilDestroyed(),
       )
       .subscribe(() => this.loadAllData());
@@ -214,6 +215,11 @@ export class BaseEntityListComponent<Entity extends BaseEntity> implements After
   artifactsOf(value: unknown): ArtifactAttr[] {
     if (value == null) return [];
     return (Array.isArray(value) ? value : [value]).filter((item): item is ArtifactAttr => typeof item === 'object' && item !== null);
+  }
+
+  /** A date column, a DATE or a CREATION_TIME: shown in its format, as the date formatting does everywhere. */
+  protected isDateColumn(column: BaseEntityAttrDescriptor): boolean {
+    return isDateAttr(column);
   }
 
   /** A COMMENTS cell shows how many comments the record has, not the comments. */

@@ -13,6 +13,10 @@ function attrOf(definition: EntityDefinition, attrName: string) {
 }
 
 describe('descriptorOf', () => {
+  it('marks runtime-defined entities as records supported by the Base Entity records API', () => {
+    expect(descriptorOf(ORDER_DEFINITION, lookup).recordsTransferCode).toBe(ORDER_DEFINITION.code);
+  });
+
   it('is read-only for a type a common shares with the organization, and editable otherwise', () => {
     expect(descriptorOf(ORDER_DEFINITION, lookup).isReadOnly).toBe(false);
     expect(descriptorOf(new EntityDefinition({ ...ORDER_DEFINITION, sharedFrom: 'starter-common' }), lookup).isReadOnly).toBe(true);
@@ -272,6 +276,7 @@ describe('controlTypeOf', () => {
     ['ADDITIONAL_PROPERTIES', FormControlType.ADDITIONAL_PROPERTIES],
     ['LOOKUP', FormControlType.LOOKUP],
     ['LABEL', FormControlType.LABEL],
+    ['CREATION_TIME', FormControlType.CREATION_TIME],
     ['TITLE', FormControlType.TITLE],
     ['FLEX_BOX', FormControlType.FLEX_BOX],
   ])('maps the contract %s onto %s', (formControlType, expected) => {

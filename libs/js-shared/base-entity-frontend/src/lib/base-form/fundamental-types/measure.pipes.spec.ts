@@ -2,7 +2,8 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { provideTranslocoTesting } from '@processpuzzle/test-util';
-import { describe, expect, it } from 'vitest';
+import { NGXLogger } from '@processpuzzle/util';
+import { describe, expect, it, vi } from 'vitest';
 import { DimensionsPipe, MeasurePipe, MoneyPipe, QuantityPipe } from './measure.pipes';
 
 @Component({
@@ -23,7 +24,13 @@ class HostComponent {
 
 describe('measure pipes', () => {
   it('write the values in the active language’s notation, and re-render when it changes', async () => {
-    await TestBed.configureTestingModule({ imports: [HostComponent], providers: [provideTranslocoTesting({ translations: {} })] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [
+        provideTranslocoTesting({ translations: {} }),
+        { provide: NGXLogger, useValue: { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn() } },
+      ],
+    }).compileComponents();
     const fixture = TestBed.createComponent(HostComponent);
     const text = (id: string) => (fixture.nativeElement as HTMLElement).querySelector(`[data-id="${id}"]`)?.textContent?.trim();
 

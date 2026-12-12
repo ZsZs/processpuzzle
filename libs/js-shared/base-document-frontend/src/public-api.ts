@@ -17,7 +17,7 @@ export {
 } from './lib/domain/base-document';
 export type { AttributeVisibility, DocumentBlock, DocumentProperties, DocumentSignature, DocumentSignatureSubject, DocumentTranslation, DocumentTranslationSummary } from './lib/domain/base-document';
 export { CONTENT_BOOK_ENTITY_NAME, DOCUMENT_ENTITY_NAME, DOCUMENT_INPUT_PORT_ENTITY_NAME, DOCUMENT_OUTPUT_PORT_ENTITY_NAME } from './lib/domain/document-entity-names';
-export { createDocumentDescriptor } from './lib/domain/base-document.descriptors';
+export { createDocumentDescriptor, createDocumentReferenceAttrDescriptor } from './lib/domain/base-document.descriptors';
 export { createDocumentInputPortDescriptor, createDocumentOutputPortDescriptor, DOCUMENT_PORT_ID_FIELD } from './lib/domain/document-port.descriptors';
 export { BaseDocumentMapper } from './lib/domain/base-document.mapper';
 export { BaseDocumentService } from './lib/domain/base-document.service';
@@ -27,6 +27,8 @@ export { DocumentFacade } from './lib/feature/document.facade';
 export { DocumentInputPortFacade } from './lib/feature/document-input-port.facade';
 export { DocumentOutputPortFacade } from './lib/feature/document-output-port.facade';
 export { BASE_DOCUMENT_ENTITY_FACADES, BASE_DOCUMENT_FACADE_PROVIDERS } from './lib/base-document.providers';
+export { provideDocumentReferenceControl } from './lib/base-document.providers';
+export { DocumentReferenceComponent } from './lib/feature/document-reference/document-reference.component';
 export { BASE_DOCUMENT_ROUTES, ISSUED_DOCUMENT_ROUTES } from './lib/base-document.routes';
 // The signing page on its own, outside the designer: any signed-in user with a signature to give opens it.
 export { DocumentSignTabComponent } from './lib/feature/document-sign/document-sign-tab.component';

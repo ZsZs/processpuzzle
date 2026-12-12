@@ -13,6 +13,7 @@ interface TestEntityDto {
   number?: number;
   date?: Date;
   lookup?: string;
+  documentId?: string;
   enumValue?: number;
   artifact?: ArtifactAttr;
   attachments?: ArtifactAttr[];
@@ -41,6 +42,7 @@ export class TestEntityMapper implements BaseEntityMapper<TestEntity> {
       number: source.number,
       date: source.date,
       lookup: source.lookup,
+      documentId: source.documentId,
       enumValue: source.enumValue === undefined ? undefined : getEnumKeyByValue<TestEnum>(TestEnum, source.enumValue),
       artifact: source.artifact,
       attachments: source.attachments,

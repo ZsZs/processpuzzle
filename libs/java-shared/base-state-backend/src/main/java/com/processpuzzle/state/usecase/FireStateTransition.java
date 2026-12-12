@@ -2,7 +2,6 @@ package com.processpuzzle.state.usecase;
 
 import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.state.domain.StateMachineDefinition;
-import com.processpuzzle.state.domain.StateMachineDefinitionRepository;
 import com.processpuzzle.state.domain.event.EntityObjectStateChangedEvent;
 import com.processpuzzle.state.usecase.exception.StateMachineNotFoundException;
 import com.processpuzzle.state.usecase.port.EntityObjectSnapshot;
@@ -29,16 +28,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class FireStateTransition {
 
-    private final StateMachineDefinitionRepository repository;
+    private final FindStateMachineDefinition findStateMachineDefinition;
     private final EntityObjectGatewayResolver gatewayResolver;
     private final StateMachineEngine engine;
     private final ApplicationEventPublisher eventPublisher;
 
-    public FireStateTransition(StateMachineDefinitionRepository repository,
+    public FireStateTransition(FindStateMachineDefinition findStateMachineDefinition,
                                EntityObjectGatewayResolver gatewayResolver,
                                StateMachineEngine engine,
                                ApplicationEventPublisher eventPublisher) {
-        this.repository = repository;
+        this.findStateMachineDefinition = findStateMachineDefinition;
         this.gatewayResolver = gatewayResolver;
         this.engine = engine;
         this.eventPublisher = eventPublisher;
@@ -46,7 +45,7 @@ public class FireStateTransition {
 
     public Result execute(String orgKey, String entityName, UUID objectId,
                           String triggerKey, Map<String, Object> requestContext, long expectedVersion) {
-        StateMachineDefinition definition = repository.findByOrgKeyAndEntityNameAndChannel(orgKey, entityName, Channel.RELEASED)
+        StateMachineDefinition definition = findStateMachineDefinition.find(orgKey, entityName, Channel.RELEASED)
                 .orElseThrow(() -> new StateMachineNotFoundException(orgKey, entityName));
 
         var gateway = gatewayResolver.gateway();

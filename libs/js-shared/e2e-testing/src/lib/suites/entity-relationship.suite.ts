@@ -9,6 +9,9 @@ import { EntityListPO } from '../pages/entity-list.po';
 import { RelationshipFieldsetPO } from '../pages/relationship-fieldset.po';
 import { entityIdFromDetailUrl, RouteResolver } from '../routing/route.resolver';
 
+/** Time an embedded flow gets for each nesting level it walks, on top of the suite's base budget. */
+const EMBEDDED_LEVEL_BUDGET_MS = 20_000;
+
 export interface DefineEntityRelationshipSuiteOptions {
   /** Absolute path to the registry JSON produced by globalSetup. */
   registryPath: string;
@@ -92,7 +95,9 @@ export function defineEntityRelationshipSuite(options: DefineEntityRelationshipS
 
       // `RELATIONSHIP` keeps the E2E_SUITE grep of the consuming playwright.config working.
       test.describe(`[${descriptor.entityName}] RELATIONSHIP ${tester.attr.attrName} (${tester.kind})`, () => {
-        test.describe.configure({ timeout: timeoutMs });
+        // An embedded flow repeats add / edit / save / reload at every nesting level it walks, so its budget grows with
+        // the depth: with two levels it was measured finishing every step correctly just as the base budget ran out.
+        test.describe.configure({ timeout: tester.kind === 'EMBEDDED_COMPONENTS' ? timeoutMs + EMBEDDED_LEVEL_BUDGET_MS * maxEmbeddedDepth : timeoutMs });
 
         let managerInUse: EntityCrudFixtureManager | undefined;
 

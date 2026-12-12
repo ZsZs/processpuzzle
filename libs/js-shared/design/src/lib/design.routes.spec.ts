@@ -13,6 +13,7 @@ import { ReleasePanelComponent } from '@processpuzzle/base-release';
 import { BASE_CHAT_ROUTES } from '@processpuzzle/base-chat';
 import { BASE_ENTITY_AUTHORING_ROUTES } from '@processpuzzle/base-entity';
 import { BASE_STATE_ROUTES } from '@processpuzzle/base-state';
+import { BASE_EVENT_ROUTES } from '@processpuzzle/base-event';
 import { AiDesignerComponent } from './ai-designer/ai-designer.component';
 import { UnderConstructionComponent } from './under-construction/under-construction.component';
 
@@ -27,6 +28,7 @@ describe('DESIGN_ROUTES', () => {
   const statesRoute = DESIGN_SECTIONS.find((route) => route.path === 'states');
   const entitiesRoute = DESIGN_SECTIONS.find((route) => route.path === 'entities');
   const chatsRoute = DESIGN_SECTIONS.find((route) => route.path === 'chats');
+  const eventsRoute = DESIGN_SECTIONS.find((route) => route.path === 'events');
   const calculationsRoute = DESIGN_SECTIONS.find((route) => route.path === 'calculations');
 
   it('hosts the application section on the tabbed designer page', () => {
@@ -220,7 +222,7 @@ describe('DESIGN_ROUTES', () => {
   });
 
   describe('the Workflows section', () => {
-    it('hosts the base-workflow branches and the event catalog on the tabbed designer page', () => {
+    it('hosts the base-workflow branches on the tabbed designer page', () => {
       expect(workflowsRoute?.component).toBe(WorkflowDesignerComponent);
       expect(workflowsRoute?.data).toEqual({ icon: 'schema', menuTitle: 'design.workflows' });
       expect(workflowsRoute?.title).toBeDefined();
@@ -247,16 +249,19 @@ describe('DESIGN_ROUTES', () => {
      * build a details URL — a renamed tab path silently breaks the Name column and Edit navigation of that
      * branch. Asserted by name, not derived, so a lost or reordered tab fails.
      */
-    it('shows the workflow, the five catalog definitions and the runs, in that order', () => {
+    it('shows the workflow, the four workflow catalog definitions and the runs, in that order', () => {
       expect(WORKFLOW_DESIGNER_TABS.map((tab) => tab.path)).toEqual([
         'workflow',
         'workflow-role-definition',
         'task-definition',
         'artifact-definition',
         'tool-definition',
-        'event-definition',
         'workflow-instance',
       ]);
+    });
+
+    it('leaves the event catalog to its own Designer Tools section', () => {
+      expect((workflowsRoute?.children ?? []).map((route) => route.path)).not.toContain('event-definition');
     });
 
     it('no longer exposes the workflow entities as sections of their own', () => {
@@ -264,6 +269,26 @@ describe('DESIGN_ROUTES', () => {
 
       expect(sectionPaths).not.toContain('workflow');
       expect(sectionPaths).not.toContain('workflow-instance');
+    });
+  });
+
+  describe('the Events section', () => {
+    it('hosts the base-event catalog as its own Designer Tools section', () => {
+      expect(eventsRoute?.component).toBeUndefined();
+      expect(eventsRoute?.data).toEqual({ icon: 'bolt', menuTitle: 'design.events' });
+      expect(eventsRoute?.title).toBeDefined();
+      expect(eventsRoute?.providers).toBeUndefined();
+    });
+
+    it('opens the event definition when the section itself is addressed', () => {
+      expect(eventsRoute?.children?.[0]).toEqual({ path: '', pathMatch: 'full', redirectTo: 'event-definition' });
+    });
+
+    it('mounts every base-event branch below the section', () => {
+      const childPaths = (eventsRoute?.children ?? []).map((route) => route.path);
+
+      expect(childPaths).toEqual(expect.arrayContaining(BASE_EVENT_ROUTES.map((route) => route.path)));
+      expect(childPaths).toContain('event-definition');
     });
   });
 });

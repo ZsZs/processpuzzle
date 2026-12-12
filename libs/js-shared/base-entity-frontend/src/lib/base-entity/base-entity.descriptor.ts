@@ -81,6 +81,11 @@ export interface BaseEntityDescriptorOptions {
   /** The code of the entity definition behind a metadata-defined type; set by the dynamic descriptor. */
   entityDefinitionCode?: string;
   /**
+   * Code of this entity's records in the Base Entity records API. Set it for platform-backed entities,
+   * whether their descriptor is defined at runtime or in TypeScript; leave it unset for other backends.
+   */
+  recordsTransferCode?: string;
+  /**
    * False for an entity whose rows come into being some other way than the generic New — the users of an
    * organization, who are invited. The toolbar then does not offer New, while edit and delete stay as they
    * are. Defaults to true.
@@ -139,8 +144,10 @@ export class BaseEntityDescriptor {
   parentEntity: string | undefined;
   readonly isAbstract: boolean;
   readonly isReadOnly: boolean;
-  /** The code of the entity definition behind a metadata-defined type; undefined for a hand-written one. Records import and export by it. */
+  /** The code of the entity definition behind a metadata-defined type; undefined for a hand-written one. */
   readonly entityDefinitionCode: string | undefined;
+  /** Code used by the Base Entity records API; undefined when this descriptor's records use another backend. */
+  readonly recordsTransferCode: string | undefined;
   readonly isCreatable: boolean;
   readonly isEditable: ((entity: BaseEntity) => boolean) | undefined;
   readonly isDeletable: ((entity: BaseEntity) => boolean) | undefined;
@@ -163,6 +170,7 @@ export class BaseEntityDescriptor {
     isAbstract,
     isReadOnly,
     entityDefinitionCode,
+    recordsTransferCode,
     isCreatable,
     isEditable,
     isDeletable,
@@ -184,6 +192,7 @@ export class BaseEntityDescriptor {
     this.isAbstract = isAbstract ?? false;
     this.isReadOnly = isReadOnly ?? false;
     this.entityDefinitionCode = entityDefinitionCode;
+    this.recordsTransferCode = recordsTransferCode;
     this.isCreatable = isCreatable ?? true;
     this.isEditable = isEditable;
     this.isDeletable = isDeletable;

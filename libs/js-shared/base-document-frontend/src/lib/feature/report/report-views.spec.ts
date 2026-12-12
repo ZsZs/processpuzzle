@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Router, ROUTER_OUTLET_DATA } from '@angular/router';
 import { provideTranslocoTesting } from '@processpuzzle/test-util';
-import { RUNTIME_CONFIGURATION } from '@processpuzzle/util';
+import { NGXLogger, RUNTIME_CONFIGURATION } from '@processpuzzle/util';
 import { BehaviorSubject, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BlockKind, Document, DocumentInputPort, DocumentKind, DocumentStatus, DocumentTranslationSummary, PortType } from '../../domain/base-document';
@@ -45,6 +45,7 @@ function baseProviders() {
     provideHttpClient(),
     provideHttpClientTesting(),
     provideTranslocoTesting({ translations: {} }),
+    { provide: NGXLogger, useValue: { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn() } },
     { provide: RUNTIME_CONFIGURATION, useValue: { BASE_CONFIGURATION: { BACKEND_SERVICE_ROOT: SERVICE_ROOT } } },
   ];
 }

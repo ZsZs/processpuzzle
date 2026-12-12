@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '@processpuzzle/test-util';
+import { NGXLogger } from '@processpuzzle/util';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Document, DocumentBlock, DocumentInputPort, DocumentStatus, PortType } from '../../domain/base-document';
 import { BaseDocumentService } from '../../domain/base-document.service';
@@ -65,7 +66,12 @@ describe('ContentBookDocumentViewComponent', () => {
     getTranslation = vi.fn();
     roles = signal<readonly string[]>(['reader']);
     TestBed.configureTestingModule({
-      providers: [provideTranslocoTesting({ translations: { en: {} } }), { provide: BaseDocumentService, useValue: { getTranslation } }, { provide: DOCUMENT_ACCESS_CONTEXT, useFactory: () => ({ roles }) }],
+      providers: [
+        provideTranslocoTesting({ translations: { en: {} } }),
+        { provide: NGXLogger, useValue: { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn() } },
+        { provide: BaseDocumentService, useValue: { getTranslation } },
+        { provide: DOCUMENT_ACCESS_CONTEXT, useFactory: () => ({ roles }) },
+      ],
     }).overrideComponent(ContentBookDocumentViewComponent, {
       remove: { imports: [DocumentReaderComponent, DocumentEditorComponent] },
       add: { imports: [ReaderStubComponent, EditorStubComponent] },

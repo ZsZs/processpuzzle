@@ -91,13 +91,10 @@ export class BaseEntityToolbarComponent<Entity extends BaseEntity> implements On
   private readonly previewMode = inject(EntityPreviewMode);
   private readonly records = inject(BaseEntityRecordsService);
   private readonly logger = inject(NGXLogger);
-  /**
-   * Whether the type's records can be exported and imported: a metadata-defined type the user may write. A hand-written type,
-   * or a type of a common, has none. Administration rights are checked by the server, which answers 403 otherwise.
-   */
+  /** The descriptor opts into the Base Entity records API; other backends, such as third-party services, leave this unset. */
   protected readonly canTransferRecords = computed(() => {
     const descriptor = this.entityDescriptor();
-    return !!descriptor.entityDefinitionCode && !descriptor.isReadOnly;
+    return !!descriptor.recordsTransferCode && !descriptor.isReadOnly;
   });
   store!: BaseEntityStoreApi<Entity>;
   /** A preview of draft definitions over live objects: they may be opened, not created or deleted. */
@@ -160,7 +157,7 @@ export class BaseEntityToolbarComponent<Entity extends BaseEntity> implements On
 
   /** Downloads the type's records as the YAML file the backend writes for it. */
   onExportRecords(): void {
-    const code = this.entityDescriptor().entityDefinitionCode;
+    const code = this.entityDescriptor().recordsTransferCode;
     if (!code) return;
     this.records.exportRecords(code).subscribe({
       next: (blob) => this.downloadFile(blob, `${code}.yaml`),
@@ -173,7 +170,7 @@ export class BaseEntityToolbarComponent<Entity extends BaseEntity> implements On
    * it. A kept import tells the list of the type to reload.
    */
   onImportRecordsFile(event: Event): void {
-    const code = this.entityDescriptor().entityDefinitionCode;
+    const code = this.entityDescriptor().recordsTransferCode;
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';

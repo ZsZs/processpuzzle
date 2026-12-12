@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '@processpuzzle/test-util';
-import { RUNTIME_CONFIGURATION } from '@processpuzzle/util';
+import { NGXLogger, RUNTIME_CONFIGURATION } from '@processpuzzle/util';
 import { WIDGET_REGISTRY, WidgetRegistration } from '@processpuzzle/widgets';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BlockKind, DocumentBlock, WidgetPlacement } from '../../domain/base-document';
@@ -38,6 +38,7 @@ describe('DocumentEditorComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: NGXLogger, useValue: { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn() } },
         // The add-block actions are labelled through TranslocoPipe, which pulls in TranslocoService.
         provideTranslocoTesting({ translations: { en: { 'base_document.document.content.add_text_block': 'Add text block', 'base_document.document.content.add_widget_block': 'Add widget' } } }),
         { provide: RUNTIME_CONFIGURATION, useValue: { BASE_CONFIGURATION: { BACKEND_SERVICE_ROOT: 'http://localhost:3000/organizations/processpuzzle-testbed' } } },
@@ -162,6 +163,7 @@ describe('DocumentEditorComponent widget bindings', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: NGXLogger, useValue: { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn() } },
         provideTranslocoTesting({ translations: { en: { 'base_document.document.content.add_text_block': 'Add text block', 'base_document.document.content.add_widget_block': 'Add widget' } } }),
         { provide: RUNTIME_CONFIGURATION, useValue: { BASE_CONFIGURATION: { BACKEND_SERVICE_ROOT: 'http://localhost:3000/organizations/processpuzzle-testbed' } } },
         { provide: WIDGET_REGISTRY, useValue: registry },
