@@ -40,6 +40,12 @@ describe('ContentComponent', () => {
     expect(links).toContain('/design/chats');
   });
 
+  it('offers the Model Map section as a card', () => {
+    const links = component.cards.flatMap((card) => card.actions?.map((action) => action.link) ?? []);
+
+    expect(links).toContain('/design/model-map');
+  });
+
   it('offers the Events section as a card', () => {
     const links = component.cards.flatMap((card) => card.actions?.map((action) => action.link) ?? []);
 
