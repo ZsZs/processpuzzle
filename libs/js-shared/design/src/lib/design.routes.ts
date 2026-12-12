@@ -110,23 +110,13 @@ export const DESIGN_SECTIONS: Routes = [
     component: CalculationDesignerComponent,
     children: [{ path: '', pathMatch: 'full', redirectTo: 'calculation-definition' }, ...BASE_CALCULATION_ROUTES, ...CALCULATION_RUNS_ROUTES],
   },
-  // One section, seven tabs — see WorkflowDesignerComponent. `BASE_WORKFLOW_ROUTES` is spread unchanged, so
+  // One section, six tabs — see WorkflowDesignerComponent. `BASE_WORKFLOW_ROUTES` is spread unchanged, so
   // its branches keep their own transloco scopes and stay mountable elsewhere (the testbed mounts them a
   // second time under `/base-workflow/samples`); only the prefix they hang under is new. As for base-app,
   // base-document and base-widget, the hosting application has to spread BASE_WORKFLOW_FACADE_PROVIDERS
   // and BASE_WORKFLOW_ENTITY_FACADES into its own providers, because a base-entity list resolves the
   // entity and its embedded levels through BASE_ENTITY_FACADE_REGISTRY and this library cannot contribute
   // to that token without replacing it.
-  //
-  // BASE_EVENT_ROUTES is the seventh tab, the event catalog: base-workflow's start events and throw/catch
-  // events name an Event Definition by id without importing base-event, so its authoring screen belongs
-  // beside them. The same facade rule applies: BASE_EVENT_FACADE_PROVIDERS and BASE_EVENT_ENTITY_FACADES,
-  // which also fill the Event pickers of the workflow's own form.
-  //
-  // Nested under one route rather than spread at this level like BASE_RULE_ROUTES and
-  // BASE_DOCUMENT_ROUTES: seven branches for one authoring subject would be seven sidenav entries, and their
-  // `menuTitle` keys live in the `base_workflow` scope while DesignSidenavComponent registers only
-  // `design`.
   {
     path: 'workflows',
     title: 'ProcessPuzzle Design - Workflows',
@@ -134,7 +124,17 @@ export const DESIGN_SECTIONS: Routes = [
     component: WorkflowDesignerComponent,
     // No `providers`: the tab bar names its `design` scope on the directive itself, so this route adds
     // nothing to the injectors the tabs' own screens resolve through.
-    children: [{ path: '', pathMatch: 'full', redirectTo: 'workflow' }, ...BASE_WORKFLOW_ROUTES, ...BASE_EVENT_ROUTES],
+    children: [{ path: '', pathMatch: 'full', redirectTo: 'workflow' }, ...BASE_WORKFLOW_ROUTES],
+  },
+  // The Events section: base-event's Event Definition catalog, which workflows reference by id but which is
+  // its own authoring subject. The host spreads BASE_EVENT_FACADE_PROVIDERS and BASE_EVENT_ENTITY_FACADES
+  // into its providers; those facades also fill the event pickers in workflow forms. The branch registers
+  // its own transloco scopes, so this section adds none.
+  {
+    path: 'events',
+    title: 'ProcessPuzzle Design - Events',
+    data: { icon: 'bolt', menuTitle: 'design.events' },
+    children: [{ path: '', pathMatch: 'full', redirectTo: 'event-definition' }, ...BASE_EVENT_ROUTES],
   },
   // The Chat section: base-chat's `Chat Definition` branch — which entity types get a conversation, who may read,
   // write and start one, and whether the subject's state limits writing. Nested under `chats` like States and

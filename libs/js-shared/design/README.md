@@ -6,14 +6,15 @@
 
 ## Introduction
 
-`@processpuzzle/design` is the **Design-time module** of the ProcessPuzzle Low-Code platform. It provides the Angular entry point through which end-users author the artifacts that make up a business application: **entities**, **rules**, **states**, **workflows**, and **desktops**. The library ships a routable landing page, child routes for each building block, and a route-awareness service that lets host applications react to the user entering or leaving the `/design` area.
+`@processpuzzle/design` is the **Design-time module** of the ProcessPuzzle Low-Code platform. It provides the Angular entry point through which end-users author the artifacts that make up a business application: **entities**, **events**, **rules**, **states**, **workflows**, and **desktops**. The library ships a routable landing page, child routes for each building block, and a route-awareness service that lets host applications react to the user entering or leaving the `/design` area.
 
-It sits alongside the corresponding runtime libraries (`base-entity-frontend`, `base-rule-frontend`, `base-state-frontend`, `base-app-frontend`, `base-workflow-frontend`, `base-starter-frontend`) and composes their routes into a single design experience.
+It sits alongside the corresponding runtime libraries (`base-entity-frontend`, `base-event-frontend`, `base-rule-frontend`, `base-state-frontend`, `base-app-frontend`, `base-workflow-frontend`, `base-starter-frontend`) and composes their routes into a single design experience.
 
 ## Features
 
 - **Design landing page** (`DesignContentComponent`) — a card grid, powered by `MatCardsGridComponent` from `@processpuzzle/widgets`, that links to each design building block.
-- **Aggregated routing** (`DESIGN_ROUTES`) — a `Routes` array to be mounted under `/design` in the host application; pulls in the child routes exposed by sibling design libraries (`BASE_DOCUMENT_ROUTES`, `BASE_RULE_ROUTES`, `BASE_APP_ROUTES`, `BASE_WIDGET_ROUTES`, `BASE_STARTER_ROUTES`).
+- **Aggregated routing** (`DESIGN_ROUTES`) — a `Routes` array to be mounted under `/design` in the host application; pulls in the child routes exposed by sibling design libraries (`BASE_DOCUMENT_ROUTES`, `BASE_EVENT_ROUTES`, `BASE_RULE_ROUTES`, `BASE_APP_ROUTES`, `BASE_WIDGET_ROUTES`, `BASE_STARTER_ROUTES`).
+- **Events section** (`/design/events`) — exposes the base-event catalog as its own Designer Tools section and Designer Home card; hosts spread `BASE_EVENT_FACADE_PROVIDERS` and `BASE_EVENT_ENTITY_FACADES` so event definitions and workflow event pickers can resolve their facades.
 - **Application section** (`ApplicationDesignerComponent`) — one page at `/design/application` whose tabs switch between the entities that describe an application: its definition, the modules it mounts and the widget types those place. The tabs are child routes, so each one deep-links and the tab bar stays put while the user drills into a form. Their order, icons and labels are `APPLICATION_DESIGNER_TABS`.
 - **Chat section** — `/design/chats`, componentless, hosting base-chat's `Chat Definition` branch (`BASE_CHAT_ROUTES`): which entity types get a conversation, who may read, write and start it, and whether the record's state limits writing. The host spreads `BASE_CHAT_FACADE_PROVIDERS` and `BASE_CHAT_ENTITY_FACADES`.
 - **Route awareness** (`DesignRouteService`) — a root-provided Angular service exposing an `isDesignRoute` signal so surrounding UI (menus, breadcrumbs, toolbars) can adapt when the user is inside `/design`.
