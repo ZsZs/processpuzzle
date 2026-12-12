@@ -14,7 +14,7 @@ function contributorFor(workflows: Workflow[], artifacts: ArtifactDefinition[] =
     providers: [
       { provide: WorkflowService, useValue: { findAll: () => of(workflows) } },
       { provide: ArtifactDefinitionService, useValue: { findAll: () => of(artifacts) } },
-      { provide: EntityDefinitionRegistry, useValue: { byName: (name: string) => Promise.resolve(codeByName[name] ? { code: codeByName[name] } : undefined) } },
+      { provide: EntityDefinitionRegistry, useValue: { codeOf: (name: string) => Promise.resolve(codeByName[name] ?? name) } },
     ],
   });
   return TestBed.inject(WorkflowModelReferenceContributor);
@@ -57,17 +57,19 @@ describe('WorkflowModelReferenceContributor', () => {
     expect(await edgesOf(contributorFor([new Workflow({ id: 'w', events: [use, use] })]))).toHaveLength(1);
   });
 
-  it('links an ENTITY artifact to the entity code its name resolves to, and ignores the other kinds', async () => {
+  it('links each artifact to the entity, document or widget it names', async () => {
     const artifacts = [
       new ArtifactDefinition({ id: 'a1', artifactType: ArtifactType.ENTITY, artifactTypeId: 'Order' }),
-      new ArtifactDefinition({ id: 'a2', artifactType: ArtifactType.DOCUMENT, artifactTypeId: 'Invoice' }),
-      new ArtifactDefinition({ id: 'a3', artifactType: ArtifactType.ENTITY, artifactTypeId: 'Mystery' }),
+      new ArtifactDefinition({ id: 'a2', artifactType: ArtifactType.DOCUMENT, artifactTypeId: 'invoice' }),
+      new ArtifactDefinition({ id: 'a3', artifactType: ArtifactType.WIDGET, artifactTypeId: 'w9' }),
+      new ArtifactDefinition({ id: 'a4', artifactType: ArtifactType.ENTITY }),
     ];
-    const uses = ['a1', 'a2', 'a3', 'missing'].map((artifactDefinitionId) => new ArtifactUse({ artifactDefinitionId }));
+    const uses = ['a1', 'a2', 'a3', 'a4', 'missing'].map((artifactDefinitionId) => new ArtifactUse({ artifactDefinitionId }));
 
     expect(await edgesOf(contributorFor([new Workflow({ id: 'w', artifacts: uses })], artifacts, { Order: 'order' }))).toEqual([
       ['entity', 'order', 'works on'],
-      ['entity', 'Mystery', 'works on'],
+      ['document', 'invoice', 'works on'],
+      ['widget', 'w9', 'works on'],
     ]);
   });
 

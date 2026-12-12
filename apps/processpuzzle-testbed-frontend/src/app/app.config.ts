@@ -27,7 +27,7 @@ import { provideCalendarWidgets } from '@processpuzzle/base-calendar';
 import { provideReplayWidgets } from '@processpuzzle/base-replay';
 import { CLIPBOARD_OPTIONS, ClipboardButtonComponent, MERMAID_OPTIONS, provideMarkdown } from 'ngx-markdown';
 // eslint-disable-next-line @nx/enforce-module-boundaries
-import { BASE_WIDGET_ENTITY_FACADES, BASE_WIDGET_FACADE_PROVIDERS, BASE_WIDGET_TRANSLATION_SOURCE, provideAppPropertyStore, provideBaseWidgets } from '@processpuzzle/widgets';
+import { BASE_WIDGET_ENTITY_FACADES, BASE_WIDGET_FACADE_PROVIDERS, BASE_WIDGET_TRANSLATION_SOURCE, provideAppPropertyStore, provideBaseWidgets, provideWidgetModelReferences } from '@processpuzzle/widgets';
 import { AUTHENTICATION_CONFIGURATION, AUTHENTICATION_SERVICE, provideAuthenticationService, providePlatformHttp, provideRoleCatalogSuggestions, ROLE_DESCRIPTION_SOURCE } from '@processpuzzle/auth/domain';
 import { OVERLAY_DEFAULT_CONFIG } from '@angular/cdk/overlay';
 import { provideShareButtonsOptions } from 'ngx-sharebuttons';
@@ -49,6 +49,7 @@ import {
   BASE_DOCUMENT_TRANSLATION_SOURCE,
   DOCUMENT_ACCESS_CONTEXT,
   type DocumentAccessContext,
+  provideDocumentModelReferences,
   provideDocumentReferenceControl,
   provideContentBookWidget,
   provideEntityReportsTab,
@@ -148,6 +149,8 @@ export function createAppConfig(runtimeConfiguration: RuntimeConfiguration): App
       ...provideStateModelReferences(),
       ...provideEventModelReferences(),
       ...provideWorkflowModelReferences(),
+      ...provideDocumentModelReferences(),
+      ...provideWidgetModelReferences(),
       ...BASE_CHAT_FACADE_PROVIDERS,
       // And for base-calculation: the routable `Calculation Definition`, whose extra tabs edit its source.
       ...BASE_CALCULATION_FACADE_PROVIDERS,

@@ -55,6 +55,16 @@ export class EntityDefinitionRegistry {
    * application should render, and nothing else would ever invalidate a session-long cache. The organization's units
    * are read again with them: a definition may name one that was just added.
    */
+  /**
+   * The definition code of whatever an author typed to name an entity — its display name (`Order`) or already
+   * its code (`order`). Anything that matches neither comes back unchanged, so a caller can still compare it
+   * with codes and find it missing. For the places that store a free-text entity reference.
+   */
+  async codeOf(nameOrCode: string): Promise<string> {
+    const definition = await this.byName(nameOrCode).catch(() => undefined);
+    return definition?.code ?? nameOrCode;
+  }
+
   reset(): void {
     this.definitions = undefined;
     this.units.invalidate();

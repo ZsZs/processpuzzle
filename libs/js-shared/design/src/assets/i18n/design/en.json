@@ -174,6 +174,7 @@
     "relation_started_by": "started by",
     "relation_throws": "throws",
     "relation_catches": "catches",
-    "relation_works_on": "works on"
+    "relation_works_on": "works on",
+    "relation_uses": "uses"
   }
 }

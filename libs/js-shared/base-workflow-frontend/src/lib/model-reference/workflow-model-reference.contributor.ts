@@ -12,12 +12,11 @@ import { WorkflowService } from '../domain/definition/workflow.service';
  * A node per workflow, keyed by its id, and these edges:
  * - `started by` — the catalogued event of a `TRIGGERING_EVENT` start event;
  * - `throws` / `catches` — the catalogued events its intermediate and boundary events raise and wait for;
- * - `works on` — the entity behind each declared `ENTITY` artifact. An artifact stores the entity's *name*,
- *   every other feature its *code*, so the name is translated through the entity definitions; one that names
- *   no active definition keeps its text and the collector drops the edge;
+ * - `works on` — the entity, document or widget behind each declared artifact. An entity is stored as free
+ *   text, its name or its code, and is translated to the code; a document is named by its slug and a widget by
+ *   its id, the keys those features contribute. A name that matches no element keeps its text and the
+ *   collector drops the edge;
  * - `extends` — the workflow it builds on.
- *
- * `DOCUMENT` and `WIDGET` artifacts are left out until those features contribute elements to point at.
  */
 @Injectable({ providedIn: 'root' })
 export class WorkflowModelReferenceContributor implements ModelReferenceContributor {
@@ -34,7 +33,7 @@ export class WorkflowModelReferenceContributor implements ModelReferenceContribu
     const edges: ModelReferenceEdge[] = [];
     for (const workflow of workflows) {
       const targets = new Map<string, ModelReferenceEdge['to'] & { relation: string }>();
-      for (const target of [...eventTargetsOf(workflow), ...(await this.entityTargetsOf(workflow, artifactsById))]) targets.set(`${target.kind}|${target.key}|${target.relation}`, target);
+      for (const target of [...eventTargetsOf(workflow), ...(await this.artifactTargetsOf(workflow, artifactsById))]) targets.set(`${target.kind}|${target.key}|${target.relation}`, target);
       for (const { relation, ...to } of targets.values()) edges.push({ from: { kind: MODEL_ELEMENT_KINDS.workflow, key: workflow.id }, to, relation });
     }
     return {
@@ -43,18 +42,26 @@ export class WorkflowModelReferenceContributor implements ModelReferenceContribu
     };
   }
 
-  /** The entities behind the workflow's declared ENTITY artifacts, by code. */
-  private async entityTargetsOf(workflow: Workflow, artifactsById: ReadonlyMap<string, ArtifactDefinition>): Promise<Target[]> {
-    const names = workflow.artifacts.map((use) => artifactsById.get(use.artifactDefinitionId)).filter((artifact) => artifact?.artifactType === ArtifactType.ENTITY && artifact.artifactTypeId);
+  /** What the workflow's declared artifacts are: the entity, document or widget each names, as the node it would be. */
+  private async artifactTargetsOf(workflow: Workflow, artifactsById: ReadonlyMap<string, ArtifactDefinition>): Promise<Target[]> {
     const targets: Target[] = [];
-    for (const artifact of names) {
-      const name = artifact?.artifactTypeId as string;
-      const definition = await this.definitions.byName(name).catch(() => undefined);
-      targets.push({ kind: MODEL_ELEMENT_KINDS.entity, key: definition?.code ?? name, relation: 'works on' });
+    for (const use of workflow.artifacts) {
+      const artifact = artifactsById.get(use.artifactDefinitionId);
+      const kind = artifact?.artifactType ? ARTIFACT_KINDS[artifact.artifactType] : undefined;
+      if (!kind || !artifact?.artifactTypeId) continue;
+      const key = kind === MODEL_ELEMENT_KINDS.entity ? await this.definitions.codeOf(artifact.artifactTypeId) : artifact.artifactTypeId;
+      targets.push({ kind, key, relation: 'works on' });
     }
     return targets;
   }
 }
+
+/** Which kind of map element each artifact type names. */
+const ARTIFACT_KINDS: Record<ArtifactType, string> = {
+  [ArtifactType.ENTITY]: MODEL_ELEMENT_KINDS.entity,
+  [ArtifactType.DOCUMENT]: MODEL_ELEMENT_KINDS.document,
+  [ArtifactType.WIDGET]: MODEL_ELEMENT_KINDS.widget,
+};
 
 type Target = { kind: string; key: string; relation: string };
 
