@@ -60,3 +60,4 @@ export {
 } from './lib/feature/definition/state-machine-embedded.facades';
 export { BASE_STATE_ENTITY_FACADES, BASE_STATE_FACADE_PROVIDERS } from './lib/base-state.providers';
 export { BASE_STATE_ROUTES } from './lib/base-state.routes';
+export { provideStateModelReferences, StateModelReferenceContributor } from './lib/model-reference/state-model-reference.contributor';

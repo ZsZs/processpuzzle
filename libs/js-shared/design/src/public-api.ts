@@ -17,3 +17,4 @@ export { UnderConstructionComponent } from './lib/under-construction/under-const
 export { DesignWorkbenchComponent } from './lib/workbench/design-workbench.component';
 export { DESIGN_ASSISTANT_ENABLED, provideDesignAssistant } from './lib/workbench/design-assistant.provider';
 export * from './lib/modeler-shell';
+export * from './lib/model-map';
