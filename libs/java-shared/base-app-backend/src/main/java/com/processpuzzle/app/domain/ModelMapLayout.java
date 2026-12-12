@@ -80,7 +80,7 @@ public class ModelMapLayout {
      * Replaces the whole arrangement. Two rows for one element cannot both be right, so the later one wins and
      * the order of first appearance is kept.
      */
-    public final void replacePositions(List<ModelMapPosition> replacement) {
+    public void replacePositions(List<ModelMapPosition> replacement) {
         Map<String, ModelMapPosition> byElement = new LinkedHashMap<>();
         if (replacement != null) {
             replacement.forEach(position -> byElement.put(position.elementId(), position));

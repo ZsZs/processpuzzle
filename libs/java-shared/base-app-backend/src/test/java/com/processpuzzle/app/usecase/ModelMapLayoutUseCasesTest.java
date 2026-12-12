@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 /** The model map layout use cases against a real repository. */
@@ -110,7 +111,7 @@ class ModelMapLayoutUseCasesTest {
         find.execute(ORG, VIEW);
         delete.execute(ORG, VIEW);
 
-        verify(guard, org.mockito.Mockito.times(3)).requireDesign(ORG);
+        verify(guard, times(3)).requireDesign(ORG);
     }
 
     @Test
