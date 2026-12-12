@@ -6,6 +6,7 @@
   "number": "Número",
   "date": "Fecha",
   "lookup": "Búsqueda",
+  "documentId": "Documento",
   "enumValue": "Enumeración",
   "artifact": "Artefacto",
   "attachments": "Adjuntos",

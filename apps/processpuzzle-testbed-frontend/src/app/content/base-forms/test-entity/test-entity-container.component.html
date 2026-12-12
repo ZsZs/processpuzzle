@@ -1,14 +1,15 @@
 <!-- @formatter:off -->
 <markdown clipboard mermaid ngPreserveWhitespaces>
-### Three kinds of relationship, side by side
+### Relationship and reference controls, side by side
 
 | Attribute | Control type | Target | What the rows mean |
 | --- | --- | --- | --- |
+| `documentId` | `FOREIGN_KEY` | `Document` | **Document reference.** Selects only base documents and shows an article icon beside the linked title. |
 | `relatedEntities` | `RELATED_ENTITIES` | `Related Entity` | **Association.** The target lives on its own; **Add** picks an existing one and **Delete** only detaches the reference. |
 | `components` | `COMPONENTS` | `Test Entity Component` | **Containment, child table.** The component is persisted through its own endpoint and points back here through `testEntityId`; this attribute holds ids, and **Delete** destroys the component. |
 | `embeddedComponents` | `EMBEDDED_COMPONENTS` | `Embedded Component` | **Containment, same payload.** The child has no endpoint of its own — it travels inside this entity's document. The rows are listed here and a row opens the child's own form, on a route nested below this one. |
 
-All three list their rows the same way; what differs is what a row *is*, and so what **Add** and **Delete** do.
+The relationship controls list rows, but differ in what a row *is* and so what **Add** and **Delete** do. The document foreign key is a single reference that stores the selected document's id.
 
 An embedded child is addressed by its position in the containing document rather than by an id of its own, which is why its route nests:
 `test-entity/1/details/embedded-component/embedded_1_1/details`. The nesting carries that position, so a refresh or a
@@ -19,6 +20,10 @@ the status bar is where the hierarchy is shown and how you walk back up it.
 level rewrites the one `Test Entity` document that carries them all.
 
 ```typescript
+  import &#123; createDocumentReferenceAttrDescriptor &#125; from '@processpuzzle/base-document';
+
+  const documentAttr = createDocumentReferenceAttrDescriptor('documentId');
+
   const componentsAttr = new BaseEntityAttrDescriptor('components', FormControlType.COMPONENTS, 'Components');
   componentsAttr.linkedEntityType = 'Test Entity Component';
 
@@ -29,7 +34,7 @@ level rewrites the one `Test Entity` document that carries them all.
   relatedEntitiesAttr.linkedEntityType = 'Related Entity';
 
   const column_1 = new FlexboxDescriptor([nameAttr, descriptionAttr, booleanAttr, artifactAttr, additionalPropertiesAttr], FlexDirection.COLUMN);
-  const column_2 = new FlexboxDescriptor([numberAttr, dateAttr, lookupAttr, enumAttr, tagsAttr, componentsAttr, embeddedComponentsAttr, relatedEntitiesAttr], FlexDirection.COLUMN);
+  const column_2 = new FlexboxDescriptor([numberAttr, dateAttr, lookupAttr, documentAttr, enumAttr, tagsAttr, componentsAttr, embeddedComponentsAttr, relatedEntitiesAttr], FlexDirection.COLUMN);
   const flexBoxContainer = new FlexboxDescriptor([column_1, column_2], FlexDirection.CONTAINER);
   flexBoxContainer.style = &#123; 'column-gap': '20px' &#125;;
 ```

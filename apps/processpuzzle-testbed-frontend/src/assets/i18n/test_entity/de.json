@@ -6,6 +6,7 @@
   "number": "Zahl",
   "date": "Datum",
   "lookup": "Nachschlagefeld",
+  "documentId": "Dokument",
   "enumValue": "Aufzählung",
   "artifact": "Artefakt",
   "attachments": "Anhänge",

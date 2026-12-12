@@ -24,6 +24,18 @@ this mock deliberately serves none. Earlier revisions generated `<orgKey>-rules`
 seed files (a `db.js` generator plus an `org-scope.js` middleware that mapped
 `/organizations/{orgKey}/<collection>` onto json-server's flat collection names); both are gone.
 
+## No automatic removal of "dependent" records
+
+json-server 0.17 treats every field ending in `Id` as a foreign key. After **each** `DELETE` it removes every
+record whose `<name>Id` names a record that does not exist in the collection `<name>s`, if such a collection exists.
+Here that means a `test-entity` carrying a `documentId` — the id of a Base Document, which the platform's own
+backend owns and which is never in this mock's `documents` collection — is deleted as an orphan by the next
+unrelated `DELETE`. An end-to-end test then found its owner gone (`PUT … 404`) after removing a child.
+
+The `start` script therefore passes `--foreignKeySuffix NoForeignKeys`, a suffix no field has, so nothing is ever
+removed except the record a request names. A mock of a third-party API has no business enforcing referential
+integrity on ids that point at other systems.
+
 ## Running
 
 ```sh

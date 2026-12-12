@@ -2,6 +2,68 @@ import { expect, type Page } from '@playwright/test';
 
 const DETAIL_FORM_STABLE_SAMPLES = 3;
 const DETAIL_FORM_STABLE_INTERVAL_MS = 100;
+const DETAIL_FORM_DIAGNOSTIC_SAMPLES = 5;
+
+interface DetailFormReadout {
+  snapshot?: string;
+  diagnostics: {
+    cardClasses: string | null;
+    formFound: boolean;
+    formClasses: string | null;
+    formChildCount: number;
+    formChildren: { tagName: string; classes: string | null; testId: string | null }[];
+    controls: {
+      tagName: string;
+      type: string | null;
+      name: string | null;
+      formControlName: string | null;
+      value: string;
+      checked?: boolean;
+      disabled: boolean;
+    }[];
+  };
+}
+
+function readDetailForm(card: Element): DetailFormReadout {
+  const form = card.querySelector('form');
+  const formChildren = form ? Array.from(form.children) : [];
+  const controls = form ? Array.from(form.querySelectorAll('input, textarea, select')) : [];
+  const controlDetails = controls.map((control) => {
+    const field = control as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+    return {
+      tagName: field.tagName,
+      type: field.getAttribute('type'),
+      name: field.getAttribute('name'),
+      formControlName: field.getAttribute('formControlName'),
+      value: field.value,
+      checked: 'checked' in field ? field.checked : undefined,
+      disabled: field.disabled,
+    };
+  });
+  const formChildCount = formChildren.length;
+  const snapshot = !form || formChildCount === 0
+    ? undefined
+    : JSON.stringify({
+        formChildCount,
+        controls: controlDetails.map(({ tagName, formControlName, value, checked, disabled }) => [tagName, formControlName, value, checked, disabled]),
+      });
+
+  return {
+    snapshot,
+    diagnostics: {
+      cardClasses: card.getAttribute('class'),
+      formFound: !!form,
+      formClasses: form?.getAttribute('class') ?? null,
+      formChildCount,
+      formChildren: formChildren.map((child) => ({
+        tagName: child.tagName,
+        classes: child.getAttribute('class'),
+        testId: child.getAttribute('data-testid'),
+      })),
+      controls: controlDetails,
+    },
+  };
+}
 
 /** The host element of a routed base-entity screen: `base-form` for a details form, `base-list` for a list. */
 export type ScreenHost = 'base-form' | 'base-list';
@@ -31,40 +93,53 @@ export async function waitForScreen(page: Page, host: ScreenHost): Promise<void>
 }
 
 /**
- * Waits for the active detail form's dynamic fields to be mounted and their rendered state to settle.
+ * Waits until the active detail form's dynamic fields are mounted and their values settle.
  * The form host and its action buttons can exist before the entity data has populated those fields.
  */
-export async function waitForStableDetailForm(page: Page): Promise<void> {
+export async function waitForStableDetailForm(page: Page, timeoutMs = 15_000): Promise<void> {
   const activeForm = page.locator('base-form mat-card:not(.base-entity-form-superseded)').first();
   await activeForm.waitFor({ state: 'visible' });
 
   let previousSnapshot: string | undefined;
   let stableSamples = 0;
-  await expect
-    .poll(
-      async () => {
-        const snapshot = await activeForm.evaluate((card) => {
-          const form = card.querySelector('form');
-          if (!form || form.children.length === 0) return undefined;
+  let lastReadout: DetailFormReadout | undefined;
+  const recentSnapshots: { snapshot: string | null; stableSamples: number }[] = [];
+  try {
+    await expect
+      .poll(
+        async () => {
+          const readout = await activeForm.evaluate(readDetailForm);
+          lastReadout = readout;
+          const snapshot = readout.snapshot;
 
-          const values = Array.from(form.querySelectorAll('input, textarea, select')).map((control) => {
-            const field = control as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
-            return [field.value, 'checked' in field ? field.checked : undefined];
-          });
-          return JSON.stringify({ markup: form.innerHTML, values });
-        });
+          if (snapshot === undefined) {
+            previousSnapshot = undefined;
+            stableSamples = 0;
+          } else {
+            stableSamples = snapshot === previousSnapshot ? stableSamples + 1 : 1;
+            previousSnapshot = snapshot;
+          }
 
-        if (snapshot === undefined) {
-          previousSnapshot = undefined;
-          stableSamples = 0;
-          return false;
-        }
+          recentSnapshots.push({ snapshot: snapshot ?? null, stableSamples });
+          if (recentSnapshots.length > DETAIL_FORM_DIAGNOSTIC_SAMPLES) recentSnapshots.shift();
 
-        stableSamples = snapshot === previousSnapshot ? stableSamples + 1 : 1;
-        previousSnapshot = snapshot;
-        return stableSamples >= DETAIL_FORM_STABLE_SAMPLES;
+          return stableSamples >= DETAIL_FORM_STABLE_SAMPLES;
+        },
+        { intervals: [DETAIL_FORM_STABLE_INTERVAL_MS], timeout: timeoutMs },
+      )
+      .toBe(true);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const diagnostics = JSON.stringify(
+      {
+        requiredStableSamples: DETAIL_FORM_STABLE_SAMPLES,
+        stableSamples,
+        recentSnapshots,
+        lastObservedForm: lastReadout?.diagnostics ?? null,
       },
-      { intervals: [DETAIL_FORM_STABLE_INTERVAL_MS], timeout: 15_000 },
-    )
-    .toBe(true);
+      null,
+      2,
+    );
+    throw new Error(`${message}\nLast observed detail-form diagnostics:\n${diagnostics}`, { cause: error });
+  }
 }

@@ -3,8 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideTranslocoTesting } from '@processpuzzle/test-util';
-import { RUNTIME_CONFIGURATION, SessionUser } from '@processpuzzle/util';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { NGXLogger, RUNTIME_CONFIGURATION, SessionUser } from '@processpuzzle/util';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DocumentReaderComponent } from './document-reader.component';
 import { DocumentSignTabComponent } from './document-sign-tab.component';
 
@@ -33,6 +33,7 @@ describe('DocumentSignTabComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideTranslocoTesting({ translations: { en: { 'base_document.document.sign.button': 'Sign' } } }),
+        { provide: NGXLogger, useValue: { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn() } },
         { provide: RUNTIME_CONFIGURATION, useValue: { BASE_CONFIGURATION: { BACKEND_SERVICE_ROOT: SERVICE_ROOT } } },
       ],
     });

@@ -59,6 +59,14 @@ describe('ForeignKeyComponent', () => {
     expect(fixture.debugElement.query(By.css('mat-label')).nativeElement.textContent.trim()).toEqual('TestEntityComponent');
   });
 
+  it('shows the configured linked entity icon beside the value.', async () => {
+    const config = createForeignKeyConfig();
+    config.linkedEntityIcon = 'article';
+    const { fixture } = await setupFormControlTest(ForeignKeyComponent, config, testEntity);
+
+    expect(fixture.debugElement.query(By.css('mat-icon[matPrefix]')).nativeElement.textContent.trim()).toEqual('article');
+  });
+
   it('does not show Select Entity button when disabled.', async () => {
     const config = createForeignKeyConfig();
     config.disabled = true;

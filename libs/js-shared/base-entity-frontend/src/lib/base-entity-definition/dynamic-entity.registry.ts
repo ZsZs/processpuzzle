@@ -2,6 +2,7 @@ import { inject, Injectable, InjectionToken, Injector, ProviderToken, runInInjec
 import { BaseEntity } from '../base-entity/base-entity';
 import { BaseEntityDescriptor } from '../base-entity/base-entity.descriptor';
 import { BaseEntityFacade } from '../base-entity-facade/base-entity-facade';
+import { BASE_ENTITY_FACADE_REGISTRY } from '../base-entity-facade/base-entity-facade-registry';
 import { descriptorOf } from './dynamic-entity.descriptor';
 import { DynamicEmbeddedEntityFacade, DynamicEntityFacade } from './dynamic-entity.facade';
 import { EntityDefinition } from './entity-definition';
@@ -43,6 +44,7 @@ export interface ResolvedDynamicEntity {
 export class DynamicEntityRegistry {
   private readonly definitions = inject(EntityDefinitionRegistry);
   private readonly resolvedEntities = inject(ResolvedEntityCache);
+  private readonly baseEntityFacades = inject(BASE_ENTITY_FACADE_REGISTRY);
   private readonly injector = inject(Injector);
   private readonly resolved = new Map<string, ResolvedDynamicEntity>();
   private readonly tokens = new Map<string, ProviderToken<BaseEntityFacade<BaseEntity>>>();
@@ -137,7 +139,13 @@ export class DynamicEntityRegistry {
     const known = this.resolved.get(definition.name);
     if (known) return known;
 
-    const descriptor = descriptorOf(definition, (code) => byCode.get(code));
+    const descriptor = descriptorOf(definition, (code) => {
+      const tenantDefinition = byCode.get(code);
+      if (tenantDefinition) return tenantDefinition;
+
+      // Host entities such as Document have a facade but no tenant definition; their registry key is their entity name.
+      return this.baseEntityFacades[code] ? { code, name: code } : undefined;
+    });
     const facade = runInInjectionContext(this.injector, () =>
       definition.isEmbedded && descriptor.isEmbedded ? new DynamicEmbeddedEntityFacade(definition, descriptor) : new DynamicEntityFacade(definition, descriptor),
     );

@@ -3,8 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideTranslocoTesting } from '@processpuzzle/test-util';
-import { RUNTIME_CONFIGURATION } from '@processpuzzle/util';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { NGXLogger, RUNTIME_CONFIGURATION } from '@processpuzzle/util';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DocumentContentTabComponent } from './document-content-tab.component';
 import { DocumentEditorComponent } from './document-editor/document-editor.component';
 
@@ -19,6 +19,7 @@ describe('DocumentContentTabComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: NGXLogger, useValue: { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn() } },
         // Flat dotted keys: TestTranslocoLoader drops nested objects when no scope is configured.
         provideTranslocoTesting({ translations: { en: { 'base_document.document.content.loading': 'Loading content…', 'base_document.document.content.add_text_block': 'Add text block' } } }),
         { provide: RUNTIME_CONFIGURATION, useValue: { BASE_CONFIGURATION: { BACKEND_SERVICE_ROOT: SERVICE_ROOT } } },
