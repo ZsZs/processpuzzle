@@ -29,6 +29,7 @@ describe('DESIGN_ROUTES', () => {
   const entitiesRoute = DESIGN_SECTIONS.find((route) => route.path === 'entities');
   const chatsRoute = DESIGN_SECTIONS.find((route) => route.path === 'chats');
   const eventsRoute = DESIGN_SECTIONS.find((route) => route.path === 'events');
+  const modelMapRoute = DESIGN_SECTIONS.find((route) => route.path === 'model-map');
   const calculationsRoute = DESIGN_SECTIONS.find((route) => route.path === 'calculations');
 
   it('hosts the application section on the tabbed designer page', () => {
@@ -269,6 +270,15 @@ describe('DESIGN_ROUTES', () => {
 
       expect(sectionPaths).not.toContain('workflow');
       expect(sectionPaths).not.toContain('workflow-instance');
+    });
+  });
+
+  describe('the Model Map section', () => {
+    it('is a Designer Tools section that loads its page lazily', () => {
+      expect(modelMapRoute?.data).toEqual({ icon: 'hub', menuTitle: 'design.model-map' });
+      expect(modelMapRoute?.title).toBeDefined();
+      expect(modelMapRoute?.component).toBeUndefined();
+      expect(modelMapRoute?.loadComponent).toBeTypeOf('function');
     });
   });
 

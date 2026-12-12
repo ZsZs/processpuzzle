@@ -27,7 +27,7 @@ import { provideCalendarWidgets } from '@processpuzzle/base-calendar';
 import { provideReplayWidgets } from '@processpuzzle/base-replay';
 import { CLIPBOARD_OPTIONS, ClipboardButtonComponent, MERMAID_OPTIONS, provideMarkdown } from 'ngx-markdown';
 // eslint-disable-next-line @nx/enforce-module-boundaries
-import { BASE_WIDGET_ENTITY_FACADES, BASE_WIDGET_FACADE_PROVIDERS, BASE_WIDGET_TRANSLATION_SOURCE, provideAppPropertyStore, provideBaseWidgets } from '@processpuzzle/widgets';
+import { BASE_WIDGET_ENTITY_FACADES, BASE_WIDGET_FACADE_PROVIDERS, BASE_WIDGET_TRANSLATION_SOURCE, provideAppPropertyStore, provideBaseWidgets, provideWidgetModelReferences } from '@processpuzzle/widgets';
 import { AUTHENTICATION_CONFIGURATION, AUTHENTICATION_SERVICE, provideAuthenticationService, providePlatformHttp, provideRoleCatalogSuggestions, ROLE_DESCRIPTION_SOURCE } from '@processpuzzle/auth/domain';
 import { OVERLAY_DEFAULT_CONFIG } from '@angular/cdk/overlay';
 import { provideShareButtonsOptions } from 'ngx-sharebuttons';
@@ -38,6 +38,7 @@ import {
   BASE_ENTITY_AUTHORING_FACADE_PROVIDERS,
   BASE_ENTITY_FACADE_REGISTRY,
   BASE_ENTITY_TRANSLATION_SOURCE,
+  provideEntityModelReferences,
   provideEntityRouteRegistry,
   provideLocaleDateAdapter,
 } from '@processpuzzle/base-entity';
@@ -48,22 +49,24 @@ import {
   BASE_DOCUMENT_TRANSLATION_SOURCE,
   DOCUMENT_ACCESS_CONTEXT,
   type DocumentAccessContext,
+  provideDocumentModelReferences,
   provideDocumentReferenceControl,
   provideContentBookWidget,
   provideEntityReportsTab,
   provideSignatureWidget,
 } from '@processpuzzle/base-document';
-import { BASE_STATE_ENTITY_FACADES, BASE_STATE_FACADE_PROVIDERS, BASE_STATE_TRANSLATION_SOURCE, provideEntityStateControl, provideEntityStateMachineTab } from '@processpuzzle/base-state';
-import { BASE_EVENT_ENTITY_FACADES, BASE_EVENT_FACADE_PROVIDERS, BASE_EVENT_TRANSLATION_SOURCE } from '@processpuzzle/base-event';
+import { BASE_STATE_ENTITY_FACADES, BASE_STATE_FACADE_PROVIDERS, BASE_STATE_TRANSLATION_SOURCE, provideEntityStateControl, provideEntityStateMachineTab, provideStateModelReferences } from '@processpuzzle/base-state';
+import { BASE_EVENT_ENTITY_FACADES, BASE_EVENT_FACADE_PROVIDERS, BASE_EVENT_TRANSLATION_SOURCE, provideEventModelReferences } from '@processpuzzle/base-event';
 import { BASE_CALCULATION_ENTITY_FACADES, BASE_CALCULATION_FACADE_PROVIDERS, BASE_CALCULATION_TRANSLATION_SOURCE, provideEntityCalculatedControl } from '@processpuzzle/base-calculation';
 import { BASE_AI_ASSIST_PROVIDERS, BASE_AI_ENTITY_FACADES, BASE_AI_FACADE_PROVIDERS, BASE_AI_TRANSLATION_SOURCE, provideEntityEnrollmentTab } from '@processpuzzle/base-ai';
 import {
   BASE_WORKFLOW_ENTITY_FACADES,
   BASE_WORKFLOW_FACADE_PROVIDERS,
   BASE_WORKFLOW_TRANSLATION_SOURCE,
+  provideWorkflowModelReferences,
   WorkflowRoleDescriptionSource,
 } from '@processpuzzle/base-workflow';
-import { provideBaseRuleEngine } from '@processpuzzle/base-rule';
+import { provideBaseRuleEngine, provideRuleModelReferences } from '@processpuzzle/base-rule';
 import { TestEntityFacade } from './content/base-forms/test-entity/test-entity.facade';
 import { TestEntityComponentFacade } from './content/base-forms/test-entity-component/test-entity-component.facade';
 import { RelatedEntityFacade } from './content/base-forms/related-entity/related-entity.facade';
@@ -140,6 +143,14 @@ export function createAppConfig(runtimeConfiguration: RuntimeConfiguration): App
       // And for base-event: the routable `Event Definition` catalog. base-workflow's start event names it in
       // a FOREIGN_KEY without importing base-event, so this registration is also what fills that picker.
       ...BASE_EVENT_FACADE_PROVIDERS,
+      // The model map of the design section: each feature says what it defines and what that points at.
+      ...provideEntityModelReferences(),
+      ...provideRuleModelReferences(),
+      ...provideStateModelReferences(),
+      ...provideEventModelReferences(),
+      ...provideWorkflowModelReferences(),
+      ...provideDocumentModelReferences(),
+      ...provideWidgetModelReferences(),
       ...BASE_CHAT_FACADE_PROVIDERS,
       // And for base-calculation: the routable `Calculation Definition`, whose extra tabs edit its source.
       ...BASE_CALCULATION_FACADE_PROVIDERS,

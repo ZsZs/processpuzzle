@@ -163,3 +163,4 @@ export type { NavBarVisibility } from './nav-bar/nav-bar.component';
 export { SpacerComponent } from './spacer/spacer.component';
 export { ARTIFACT_FORMAT } from './widget-definition/props-schema-to-descriptors';
 export { createWidgetPropsAttrDescriptor, WidgetPropsAttrDescriptor, WidgetPropsControlComponent } from './widget-props/widget-props-control.component';
+export { provideWidgetModelReferences, WidgetModelReferenceContributor } from './widget-definition/widget-model-reference.contributor';

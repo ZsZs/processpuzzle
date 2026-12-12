@@ -82,3 +82,4 @@ export {
   DOCUMENT_OUTPUT_PORT_I18N_SCOPE,
 } from './lib/base-document.i18n';
 export { BASE_DOCUMENT_TRANSLATION_SOURCE } from './lib/base-document.i18n';
+export { DocumentModelReferenceContributor, provideDocumentModelReferences } from './lib/model-reference/document-model-reference.contributor';

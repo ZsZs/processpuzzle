@@ -147,6 +147,15 @@ export const DESIGN_SECTIONS: Routes = [
   // As for every other feature mounted here, the hosting application has to spread
   // BASE_CHAT_FACADE_PROVIDERS and BASE_CHAT_ENTITY_FACADES into its own providers. The branch declares its own
   // transloco scopes, so this route adds none.
+  // The model map: how the entities, rules, state machines and events of the organization depend on one another.
+  // Lazy, because it carries ng-diagram, which no other section of the designer needs. The hosting application spreads
+  // provideModelReferences() so the features can say what they define; without it the map is simply empty.
+  {
+    path: 'model-map',
+    title: 'ProcessPuzzle Design - Model Map',
+    data: { icon: 'hub', menuTitle: 'design.model-map' },
+    loadComponent: () => import('./model-map/model-map.component').then((module) => module.ModelMapComponent),
+  },
   {
     path: 'chats',
     title: 'ProcessPuzzle Design - Chat',

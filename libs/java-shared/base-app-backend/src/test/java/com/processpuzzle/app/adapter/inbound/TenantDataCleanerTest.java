@@ -3,6 +3,7 @@ package com.processpuzzle.app.adapter.inbound;
 import com.processpuzzle.app.domain.AppAssetRepository;
 import com.processpuzzle.app.domain.AppDefinitionTranslationRepository;
 import com.processpuzzle.app.domain.AppDefinitionRepository;
+import com.processpuzzle.app.domain.ModelMapLayoutRepository;
 import com.processpuzzle.app.domain.ModuleAssetRepository;
 import com.processpuzzle.app.domain.ModuleDefinitionRepository;
 import com.processpuzzle.app.domain.ModuleTranslationRepository;
@@ -32,10 +33,11 @@ class TenantDataCleanerTest {
     private final ModuleAssetRepository moduleAssetRepository = mock(ModuleAssetRepository.class);
     private final AppAssetRepository appAssetRepository = mock(AppAssetRepository.class);
     private final AppDefinitionTranslationRepository appTextRepository = mock(AppDefinitionTranslationRepository.class);
+    private final ModelMapLayoutRepository modelMapLayoutRepository = mock(ModelMapLayoutRepository.class);
     private final ModuleAssetSweeper assetSweeper = mock(ModuleAssetSweeper.class);
     private final TenantDataCleaner cleaner = new TenantDataCleaner(appDefinitionRepository,
             moduleDefinitionRepository, translationRepository, moduleTranslationRepository, moduleAssetRepository, appAssetRepository,
-            appTextRepository, assetSweeper);
+            appTextRepository, modelMapLayoutRepository, assetSweeper);
 
     @Test
     void deletesEveryOneOfThisFeaturesTenantScopedTables() {
@@ -48,6 +50,7 @@ class TenantDataCleanerTest {
         verify(moduleAssetRepository).eraseByOrgKey("my-org");
         verify(appAssetRepository).eraseByOrgKey("my-org");
         verify(appTextRepository).eraseByOrgKey("my-org");
+        verify(modelMapLayoutRepository).eraseByOrgKey("my-org");
         verify(assetSweeper).eraseAll("my-org");
     }
 

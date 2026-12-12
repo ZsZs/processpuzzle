@@ -222,3 +222,4 @@ export { BASE_WORKFLOW_ROUTES } from './lib/base-workflow.routes';
 // endregion
 
 export { DASHBOARD_DOCUMENT_SIGN_BASE } from './lib/domain/dashboard/dashboard-link.resolver';
+export { provideWorkflowModelReferences, WorkflowModelReferenceContributor } from './lib/model-reference/workflow-model-reference.contributor';

@@ -80,3 +80,5 @@ export {
   resolveAssetLink,
 } from './lib/module-asset/module-asset-context';
 export type { AppAssetContext, ModuleAssetContext } from './lib/module-asset/module-asset-context';
+export { MODEL_ELEMENT_KINDS, MODEL_REFERENCE_CONTRIBUTORS, modelElementId, readAllPages } from './lib/model-reference/model-reference';
+export type { ModelReferenceContributor, ModelReferenceEdge, ModelReferenceEnd, ModelReferenceNode, ModelReferences } from './lib/model-reference/model-reference';
