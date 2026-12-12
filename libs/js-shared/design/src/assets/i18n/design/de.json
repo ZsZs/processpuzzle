@@ -127,5 +127,12 @@
     "menu_applications": "Tutorial ansehen",
     "menu_starters": "Tutorial ansehen",
     "menu_release": "Tutorial ansehen"
+  },
+  "modeler_shell": {
+    "tools": "Werkzeuge",
+    "properties": "Eigenschaften",
+    "focus_on": "Fokus auf",
+    "depth": "Tiefe",
+    "show_all": "Alles anzeigen"
   }
 }

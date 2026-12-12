@@ -127,5 +127,12 @@
     "menu_applications": "Tutoriál megnézése",
     "menu_starters": "Tutoriál megnézése",
     "menu_release": "Tutoriál megnézése"
+  },
+  "modeler_shell": {
+    "tools": "Eszközök",
+    "properties": "Tulajdonságok",
+    "focus_on": "Fókuszban",
+    "depth": "Mélység",
+    "show_all": "Összes megjelenítése"
   }
 }
