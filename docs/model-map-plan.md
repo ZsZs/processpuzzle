@@ -45,13 +45,22 @@ Only when the map has shown the shell works. One modeler at a time, workflow fir
 legend), state second.
 
 **Constraint:** `design` depends on the feature libs, so a feature lib cannot import the shell without a
-cycle. Two ways out, to be decided at migration time:
-1. The feature lib exports its canvas, node/edge and panel components, and `design` composes them into the
-   shell (the modeler tabs move up into `design`).
-2. The shell's contracts and layout move down into a lower lib (`base-widget-frontend` or a new one) that
-   both can import.
+cycle.
 
-Option 1 needs no new library but moves the modeler hosts. Option 2 keeps hosts where they are.
+**Decision:** the feature libs define the feature-specific modeler parts and `design` composes the full
+modeler from them.
+- A feature lib exports its canvas, node and edge components, palette items, property panels and filter
+  definitions, plus its data access. It does not host a modeler page itself.
+- `design` owns the shell and fills its slots with the feature's parts. The modeler tabs and pages that
+  compose them (e.g. `workflow-modeler-tab`) move up into `design`.
+- The same split gives element-specific modelers: a feature can contribute the parts for one element kind
+  (say a rule or a calculation), and `design` can compose them into a focused modeler, or into the model
+  map's property panel and "open in designer" target.
+- Feature libs depend neither on `design` nor on each other, and no new library is needed.
+
+Consequence: a feature's parts must work without the feature's own host (inputs and outputs only, no
+reaching into a parent). Hold that rule while the shell is built; the map's contributors (Phase 1) follow
+the same slot-style contract.
 
 ## Phase 1 - Reference extraction (~1 week)
 
@@ -95,7 +104,7 @@ Route and entry under Designer Tools, i18n, e2e (filter, focus, save layout).
 
 1. **Layout backend.** New endpoint in `base-app` (tenant-neutral, holds workspace metadata), or browser
    local storage for v1? Local storage saves ~3 days but layouts are not shared.
-2. **Migration route** (Phase 0): option 1 or 2 above; decide after the proof of concept.
+2. **Migration route** (Phase 0): decided - feature libs export parts, `design` composes them.
 3. **Scale.** Hundreds of nodes are possible; filtered default view and focus mode are the mitigation.
 4. **Reference coverage.** The map is only as complete as the contributors; each missing link is one
    contributor, not a redesign.
