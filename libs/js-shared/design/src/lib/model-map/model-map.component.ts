@@ -67,7 +67,9 @@ const DEFAULT_VIEW = 'all';
   styles: `
     :host {
       display: block;
-      height: 100%;
+      /* The designer workbench gives its content no definite height, and the canvas needs one. */
+      height: calc(100vh - 140px);
+      min-height: 400px;
     }
     .status {
       font-size: 12px;
@@ -144,7 +146,12 @@ export class ModelMapComponent {
 
   protected readonly status = computed(() => {
     const map = this.map();
-    const parts = [this.saveFailed() ? this.saveFailedMessage() : '', this.savedNotice() ? this.savedMessage() : '', map?.unresolvedEdges ? `${map.unresolvedEdges} ${this.unresolvedMessage()}` : '', map?.failedContributors ? `${map.failedContributors} ${this.failedMessage()}` : ''];
+    const parts = [
+      this.saveFailed() ? this.saveFailedMessage() : '',
+      this.savedNotice() ? this.savedMessage() : '',
+      map?.unresolvedEdges ? `${map.unresolvedEdges} ${this.unresolvedMessage()}` : '',
+      map?.failedContributors ? `${map.failedContributors} ${this.failedMessage()}` : '',
+    ];
     return parts.filter(Boolean).join(' · ');
   });
 
