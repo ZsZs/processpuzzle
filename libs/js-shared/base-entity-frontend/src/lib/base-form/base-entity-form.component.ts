@@ -6,7 +6,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ROUTER_OUTLET_DATA, RouterOutlet } from '@angular/router';
 import { BaseEntityDescriptor } from '../base-entity/base-entity.descriptor';
-import { AbstractAttrDescriptor } from '../base-entity/abstact-attr.descriptor';
+import { AbstractAttrDescriptor, FormControlType } from '../base-entity/abstact-attr.descriptor';
 import { BaseEntityAttrDescriptor } from '../base-entity/base-entity-attr.descriptor';
 import { BaseFormHostDirective } from './base-form-host.directive';
 import { MatCard, MatCardActions, MatCardContent } from '@angular/material/card';
@@ -25,6 +25,7 @@ import { firstValueFrom, Subject, Subscription } from 'rxjs';
 import { DeleteConfirmationDialog, DeleteConfirmationDialogData } from '../dialogs/delete-confirmation.dialog';
 import { HasUnsavedChanges } from './unsaved-changes/unsaved-changes.guard';
 import { UnsavedChangesRegistry } from './unsaved-changes/unsaved-changes.registry';
+import { ENTITY_STATE_CONTROL, pendingEntityStateTransitionOf, type PendingEntityStateTransition } from './state/entity-state-control';
 
 @Component({
   selector: 'base-form',
@@ -76,6 +77,7 @@ export class BaseEntityFormComponent<Entity extends BaseEntity> implements OnIni
   hasUnsavedChanges!: Signal<boolean>;
 
   private readonly entityFormBuilder = inject(BaseEntityFormBuilder<Entity>);
+  private readonly entityStateControl = inject(ENTITY_STATE_CONTROL, { optional: true });
   private readonly formBuilder = inject(FormBuilder);
   protected readonly formNavigator = inject(BaseFormNavigatorSingletonStore);
   private readonly logger = inject(NGXLogger);
@@ -163,17 +165,22 @@ export class BaseEntityFormComponent<Entity extends BaseEntity> implements OnIni
   async onSubmit() {
     // The button is disabled; Enter in a field submits the form regardless.
     if (this.isReadOnly()) return;
+    const pendingTransition = this.pendingStateTransition();
     const objectToSave = { ...this.entity(), ...this.baseEntityForm.value };
     this.evaluateRules(objectToSave);
     if (this.hasErrorViolations()) return;
     this.store().setCurrentEntity(undefined);
-    const saved = this.isNewObject() ? await this.store().add(objectToSave) : await this.store().update(objectToSave);
+    let saved: Entity | undefined;
+    if (this.isNewObject()) saved = await this.store().add(objectToSave);
+    else if (!pendingTransition || this.hasOrdinaryChanges(new Set(this.stateAttributes().map((attribute) => attribute.attrName)))) saved = await this.store().update(objectToSave);
+    else saved = this.entity();
     // Refused — by a rule the server enforces, a conflict, the network: the edits stay on the form, and the
     // store's error says why.
     if (saved === undefined) {
-      if (!this.isNewObject()) this.store().setCurrentEntity(this.entityId());
+      this.restoreCurrentEntityAfterFailedSave();
       return;
     }
+    if (pendingTransition && !(await this.firePendingStateTransition(saved, pendingTransition))) return;
     // Saved: should navigating away fail, the form must not keep offering Save for edits already persisted.
     this.baseEntityForm.markAsPristine();
     await this.navigateBack();
@@ -200,6 +207,48 @@ export class BaseEntityFormComponent<Entity extends BaseEntity> implements OnIni
   // endregion
 
   // region protected, private helper methods
+  private stateAttributes(attributes: AbstractAttrDescriptor[] = this.entityDescriptor().attrDescriptors): BaseEntityAttrDescriptor[] {
+    return attributes.flatMap((attribute) => {
+      if (attribute instanceof BaseEntityAttrDescriptor && attribute.formControlType === FormControlType.STATE) return [attribute];
+      const nested = (attribute as { attrDescriptors?: AbstractAttrDescriptor[] }).attrDescriptors;
+      return nested ? this.stateAttributes(nested) : [];
+    });
+  }
+
+  private pendingStateTransition(): { attrName: string; transition: PendingEntityStateTransition } | undefined {
+    for (const attribute of this.stateAttributes()) {
+      const transition = pendingEntityStateTransitionOf(this.baseEntityForm.get(attribute.attrName)?.getRawValue());
+      if (transition) return { attrName: attribute.attrName, transition };
+    }
+    return undefined;
+  }
+
+  private restoreCurrentEntityAfterFailedSave(): void {
+    if (!this.isNewObject()) this.store().setCurrentEntity(this.entityId());
+  }
+
+  private async firePendingStateTransition(
+    saved: Entity,
+    pendingTransition: { attrName: string; transition: PendingEntityStateTransition },
+  ): Promise<boolean> {
+    const version = Number((saved as { version?: number }).version ?? 0);
+    const fired = await this.entityStateControl?.fireTransition?.(this.entityDescriptor().entityName, this.entityId(), pendingTransition.transition, version);
+    const reloaded = await this.store().reload(this.entityId());
+    let stateValue: unknown;
+    if (reloaded) stateValue = Reflect.get(reloaded, pendingTransition.attrName);
+    else if (fired) stateValue = pendingTransition.transition.targetStateKey;
+    else stateValue = Reflect.get(this.entity(), pendingTransition.attrName);
+    this.baseEntityForm.get(pendingTransition.attrName)?.reset(stateValue, { emitEvent: false });
+    if (fired) return true;
+    this.store().setCurrentEntity(this.entityId());
+    return false;
+  }
+
+  private hasOrdinaryChanges(stateAttributes: Set<string>): boolean {
+    if (Object.entries(this.baseEntityForm.controls).some(([name, control]) => !stateAttributes.has(name) && control.dirty)) return true;
+    return !this.isNewObject() && this.store().hasStagedChanges(this.entityId());
+  }
+
   /**
    * Drops the embedded-child changes staged in this entity's document (see `BaseEntityStoreApi.stage`) by
    * re-reading it, so an abandoned edit cannot later pass for a saved one. A new object has no document yet.

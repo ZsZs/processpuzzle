@@ -10,6 +10,8 @@ import { setupFormComponentTest } from '../../test-setup';
 import { describe, expect, it, vi } from 'vitest';
 import { MatDialog } from '@angular/material/dialog';
 import { UnsavedChangesRegistry } from './unsaved-changes/unsaved-changes.registry';
+import { ENTITY_STATE_CONTROL, type PendingEntityStateTransition } from './state/entity-state-control';
+import { LabelComponent } from './label/label.component';
 
 describe('GenericEntityFormComponent', () => {
   const labelConfig = new BaseEntityAttrDescriptor('description', FormControlType.LABEL);
@@ -196,14 +198,13 @@ describe('GenericEntityFormComponent', () => {
       checkbox.click(); // trigger form changes (dirty)
       checkbox.dispatchEvent(new Event('input'));
       fixture.detectChanges();
-      const submitButton = fixture.debugElement.query(By.css('mat-card-actions > button#submit')).nativeElement;
       vi.spyOn(component, 'onSubmit');
       vi.spyOn(store, 'update');
       vi.spyOn(store, 'setCurrentEntity');
       vi.spyOn(formNavigator, 'navigateBack');
 
       // EXERCISE:
-      submitButton.click();
+      fixture.debugElement.query(By.css('form')).nativeElement.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
       await new Promise((resolve) => setTimeout(resolve, 0));
       await fixture.whenStable();
 
@@ -234,6 +235,92 @@ describe('GenericEntityFormComponent', () => {
       expect(store.setCurrentEntity).toHaveBeenLastCalledWith(component.entityId());
     });
 
+    it('enables Save and fires a state-only transition without an ordinary entity update', async () => {
+      const state = new BaseEntityAttrDescriptor('state', FormControlType.STATE, 'State');
+      const entity = Object.assign(new TestEntity('race-1', 'TestEntity', 'A race', true), { state: 'DRAFT', version: 7 });
+      const transition: PendingEntityStateTransition = { kind: 'STATE_TRANSITION', triggerKey: 'withdraw', targetStateKey: 'CANCELED' };
+      const stateControl = {
+        component: LabelComponent,
+        stateAttributeOf: vi.fn(() => 'state'),
+        fireTransition: vi.fn(async () => true),
+      };
+      const { fixture, component, store, formNavigator } = await setupFormComponentTest([state], entity, false, [{ provide: ENTITY_STATE_CONTROL, useValue: stateControl }]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const stateFormControl = component.baseEntityForm.get('state');
+      stateFormControl?.setValue(transition);
+      stateFormControl?.markAsDirty();
+      vi.spyOn(store, 'update');
+      vi.spyOn(store, 'reload').mockResolvedValue(Object.assign(new TestEntity('race-1', 'TestEntity', 'A race', true), { state: 'CANCELED', version: 8 }));
+      vi.spyOn(formNavigator, 'navigateBack').mockResolvedValue(undefined);
+
+      expect(component.saveDisabled()).toBe(false);
+      fixture.detectChanges();
+      fixture.debugElement.query(By.css('form')).nativeElement.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await fixture.whenStable();
+
+      expect(store.update).not.toHaveBeenCalled();
+      expect(stateControl.fireTransition).toHaveBeenCalledTimes(1);
+      expect(stateControl.fireTransition).toHaveBeenCalledWith(component.entityDescriptor().entityName, entity.id, transition, 7);
+      expect(store.reload).toHaveBeenCalledWith(entity.id);
+      expect(formNavigator.navigateBack).toHaveBeenCalled();
+    });
+
+    it('reloads and clears a staged transition when the machine refuses it', async () => {
+      const state = new BaseEntityAttrDescriptor('state', FormControlType.STATE, 'State');
+      const entity = Object.assign(new TestEntity('race-1', 'TestEntity', 'A race', true), { state: 'DRAFT', version: 7 });
+      const transition: PendingEntityStateTransition = { kind: 'STATE_TRANSITION', triggerKey: 'withdraw', targetStateKey: 'CANCELED' };
+      const stateControl = {
+        component: LabelComponent,
+        stateAttributeOf: vi.fn(() => 'state'),
+        fireTransition: vi.fn(async () => false),
+      };
+      const { fixture, component, store, formNavigator } = await setupFormComponentTest([state], entity, false, [{ provide: ENTITY_STATE_CONTROL, useValue: stateControl }]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      component.baseEntityForm.get('state')?.setValue(transition);
+      component.baseEntityForm.get('state')?.markAsDirty();
+      vi.spyOn(store, 'reload').mockResolvedValue(Object.assign(new TestEntity('race-1', 'TestEntity', 'A race', true), { state: 'DRAFT', version: 7 }));
+      vi.spyOn(formNavigator, 'navigateBack').mockResolvedValue(undefined);
+
+      await component.onSubmit();
+
+      expect(store.reload).toHaveBeenCalledWith(entity.id);
+      expect(component.baseEntityForm.get('state')?.value).toBe('DRAFT');
+      expect(formNavigator.navigateBack).not.toHaveBeenCalled();
+    });
+
+    it('saves ordinary fields before firing the staged transition with the updated version', async () => {
+      const state = new BaseEntityAttrDescriptor('state', FormControlType.STATE, 'State');
+      const entity = Object.assign(new TestEntity('race-1', 'TestEntity', 'A race', true), { state: 'DRAFT', version: 7 });
+      const transition: PendingEntityStateTransition = { kind: 'STATE_TRANSITION', triggerKey: 'withdraw', targetStateKey: 'CANCELED' };
+      const stateControl = {
+        component: LabelComponent,
+        stateAttributeOf: vi.fn(() => 'state'),
+        fireTransition: vi.fn(async () => true),
+      };
+      const { fixture, component, store, formNavigator } = await setupFormComponentTest([state, checkboxConfig], entity, false, [{ provide: ENTITY_STATE_CONTROL, useValue: stateControl }]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      component.baseEntityForm.get('state')?.setValue(transition);
+      component.baseEntityForm.get('state')?.markAsDirty();
+      const booleanControl = component.baseEntityForm.get('boolean');
+      booleanControl?.setValue(false);
+      booleanControl?.markAsDirty();
+      const updated = Object.assign(new TestEntity('race-1', 'TestEntity', 'A race', false), { state: 'DRAFT', version: 8 });
+      vi.spyOn(store, 'update').mockResolvedValue(updated);
+      vi.spyOn(store, 'reload').mockResolvedValue(Object.assign(new TestEntity('race-1', 'TestEntity', 'A race', false), { state: 'CANCELED', version: 9 }));
+      vi.spyOn(formNavigator, 'navigateBack').mockResolvedValue(undefined);
+
+      await component.onSubmit();
+
+      expect(store.update).toHaveBeenCalledWith({ ...entity, ...component.baseEntityForm.value });
+      expect((store.update as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]).toBeLessThan(stateControl.fireTransition.mock.invocationCallOrder[0]);
+      expect(stateControl.fireTransition).toHaveBeenCalledWith(component.entityDescriptor().entityName, entity.id, transition, 8);
+      expect(store.reload).toHaveBeenCalledWith(entity.id);
+    });
+
     it('onSubmit(), when its new object saves it in store.', async () => {
       // SETUP:
       const { fixture, component, store, formNavigator } = await setupFormComponentTest([labelConfig, checkboxConfig], undefined, true);
@@ -245,14 +332,13 @@ describe('GenericEntityFormComponent', () => {
       component.baseEntityForm.get('description')?.setValue('hello world');
       checkbox.dispatchEvent(new Event('input'));
       fixture.detectChanges();
-      const submitButton = fixture.debugElement.query(By.css('mat-card-actions > button#submit')).nativeElement;
       vi.spyOn(component, 'onSubmit');
       vi.spyOn(store, 'add');
       vi.spyOn(store, 'setCurrentEntity');
       vi.spyOn(formNavigator, 'navigateBack');
 
       // EXERCISE:
-      submitButton.click();
+      fixture.debugElement.query(By.css('form')).nativeElement.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
       await new Promise((resolve) => setTimeout(resolve, 0));
       await fixture.whenStable();
 

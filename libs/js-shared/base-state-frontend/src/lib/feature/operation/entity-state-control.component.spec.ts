@@ -2,13 +2,12 @@ import { ANIMATION_MODULE_TYPE } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup } from '@angular/forms';
 import { MatSelect } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { By } from '@angular/platform-browser';
 import { BaseEntity, BaseEntityAttrDescriptor, BaseEntityDescriptorRegistry, BaseFormNavigatorSingletonStore, FormControlType } from '@processpuzzle/base-entity';
 import { TranslocoService } from '@jsverse/transloco';
 import { provideTranslocoTesting } from '@processpuzzle/test-util';
 import { NGXLogger } from '@processpuzzle/util';
-import { firstValueFrom, Observable, of, Subject, throwError } from 'rxjs';
+import { firstValueFrom, Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GovernedEntityRegistry } from '../../domain/definition/governed-entity.registry';
 import { StateMachineDefinition } from '../../domain/definition/state-machine-definition';
@@ -62,7 +61,6 @@ describe('EntityStateControlComponent', () => {
 
   let fixture: ComponentFixture<EntityStateControlComponent<Order>>;
   let stateService: { findState: ReturnType<typeof vi.fn>; fireTransition: ReturnType<typeof vi.fn> };
-  let snackBar: { open: ReturnType<typeof vi.fn> };
   let store: { reload: ReturnType<typeof vi.fn> };
   let navigator: { returnTo: () => string; navigateBack: ReturnType<typeof vi.fn> };
   let logger: { warn: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
@@ -72,8 +70,6 @@ describe('EntityStateControlComponent', () => {
     state?: EntityObjectState;
     entity?: Order;
     fire?: () => Observable<TransitionResult>;
-    /** Where the navigator would return to — set when the record was opened from another screen. */
-    returnTo?: string;
   }
 
   const select = () => fixture.debugElement.query(By.directive(MatSelect));
@@ -89,9 +85,8 @@ describe('EntityStateControlComponent', () => {
       findState: vi.fn(() => of(state)),
       fireTransition: vi.fn(setup.fire ?? (() => of({ success: true, previousStateKey: 'DRAFT', newStateKey: 'DELIVERED', executedActions: [], version: 8 }))),
     };
-    snackBar = { open: vi.fn() };
     store = { reload: vi.fn(async () => undefined) };
-    navigator = { returnTo: () => setup.returnTo ?? '', navigateBack: vi.fn(async () => undefined) };
+    navigator = { returnTo: () => '', navigateBack: vi.fn(async () => undefined) };
     logger = { warn: vi.fn(), error: vi.fn() };
 
     TestBed.resetTestingModule();
@@ -105,7 +100,6 @@ describe('EntityStateControlComponent', () => {
         { provide: BaseEntityDescriptorRegistry, useValue: {} },
         { provide: GovernedEntityRegistry, useValue: { machineFor: vi.fn(async () => governedMachine) } },
         { provide: EntityObjectStateService, useValue: stateService },
-        { provide: MatSnackBar, useValue: snackBar },
       ],
     }).compileComponents();
 
@@ -209,47 +203,17 @@ describe('EntityStateControlComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('No transition is available from this state.');
   });
 
-  it("fires the trigger with the entity's version, reports the new state, then reloads the record", async () => {
+  it('stages a transition as a dirty form change without firing it immediately', async () => {
     await render();
 
     await fire(confirm);
 
-    expect(stateService.fireTransition).toHaveBeenCalledWith('order', objectId, 'confirm', 7);
-    expect(snackBar.open).toHaveBeenCalledWith('State changed to Delivered.', undefined, { duration: 4000 });
-    expect(store.reload).toHaveBeenCalledWith(objectId);
-    expect(snackBar.open.mock.invocationCallOrder[0]).toBeLessThan(store.reload.mock.invocationCallOrder[0]);
-  });
-
-  // Save stays disabled after a transition alone, so a record opened from a task board needs another way back.
-  it('offers Back to the screen the record was opened from', async () => {
-    const action$ = new Subject<void>();
-    await render({ returnTo: '/workflow-dashboard?task=t-1' });
-    snackBar.open.mockReturnValue({ onAction: () => action$ });
-
-    await fire(confirm);
-    action$.next();
-
-    expect(snackBar.open).toHaveBeenCalledWith('State changed to Delivered.', 'Back', { duration: 8000 });
-    expect(navigator.navigateBack).toHaveBeenCalled();
-  });
-
-  it('reports a refusing guard and still reloads', async () => {
-    await render({ fire: () => of({ success: false, previousStateKey: 'DRAFT', rejectionReason: 'insufficient balance', executedActions: [] }) });
-
-    await fire(confirm);
-
-    expect(snackBar.open).toHaveBeenCalledWith('The transition was refused: insufficient balance', undefined, { duration: 4000 });
-    expect(store.reload).toHaveBeenCalledWith(objectId);
-  });
-
-  it('still reloads the record when firing fails', async () => {
-    await render({ fire: () => throwError(() => new Error('409 Conflict')) });
-
-    await fire(confirm);
-
-    expect(snackBar.open).not.toHaveBeenCalled();
-    expect(logger.warn).toHaveBeenCalled();
-    expect(store.reload).toHaveBeenCalledWith(objectId);
+    expect(stateService.fireTransition).not.toHaveBeenCalled();
+    expect(store.reload).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.formGroup.get('status')?.value).toEqual({ kind: 'STATE_TRANSITION', triggerKey: 'confirm', targetStateKey: 'DELIVERED' });
+    expect(fixture.componentInstance.formGroup.get('status')?.dirty).toBe(true);
+    expect(fixture.componentInstance.formGroup.dirty).toBe(true);
+    expect(matSelect().placeholder).toBe('Delivered');
   });
 
   it('fires nothing for an empty selection', async () => {
