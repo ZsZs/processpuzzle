@@ -126,6 +126,7 @@ export function descriptorOf(definition: EntityDefinition, lookup: DefinitionLoo
     // A common's owner-written type is writable by its owning organization; other shared types are read-only here.
     isReadOnly: !!definition.sharedFrom && !ownerWrites,
     entityDefinitionCode: definition.code,
+    recordsTransferCode: definition.code,
     // A retired record of a shared type is shown, not changed: it comes back through Reinstate.
     // Undefined while the row is still loading, as for the definition descriptor.
     isEditable: (entity) => {
