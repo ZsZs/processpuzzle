@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { NavigatorCommand, type NavigationPayload } from '../base-form-navigator/navigation-payload';
 import { TestBed } from '@angular/core/testing';
 import { WorkingContextService } from '../working-context/working-context.service';
+import { BaseEntityRecordsService } from '../base-entity-records/base-entity-records.service';
 
 describe('EntityListComponent', () => {
   const textboxConfig = new BaseEntityAttrDescriptor('name', FormControlType.TEXT_BOX, 'Project Name');
@@ -248,6 +249,16 @@ describe('EntityListComponent', () => {
       store.doFilter('A');
       fixture.detectChanges();
       expect(component.dataSource.filter).toEqual('a');
+    });
+
+    it('reloads a TypeScript-declared platform-backed list after its records are imported', async () => {
+      const { store } = await setupListComponentTest([textboxConfig], MOCK_STORE_RESPONSE, undefined, undefined, { recordsTransferCode: 'test-entity' });
+      const records = TestBed.inject(BaseEntityRecordsService);
+      const loadSpy = vi.spyOn(store, 'load');
+
+      records.notifyImported('test-entity');
+
+      expect(loadSpy).toHaveBeenCalled();
     });
   });
 

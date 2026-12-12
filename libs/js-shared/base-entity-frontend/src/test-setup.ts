@@ -222,8 +222,9 @@ export async function setupListComponentTest(
   entities: TestEntity[],
   requestPayload?: NavigationPayload,
   customizeDescriptor?: (descriptor: BaseEntityDescriptor) => void,
+  options: Partial<BaseEntityDescriptorOptions> = {},
 ) {
-  const entityDescriptor = createEntityDescriptor(attrDescriptors);
+  const entityDescriptor = createEntityDescriptor(attrDescriptors, options);
   customizeDescriptor?.(entityDescriptor);
   const runtimeConfigMock = {
     BASE_CONFIGURATION: { THIRD_PARTY_ROOT: 'http://localhost:4200/services/generic-message/api/v1' },

@@ -131,7 +131,7 @@ export class BaseEntityListComponent<Entity extends BaseEntity> implements After
     // Records of this type were imported from the toolbar: the list shows them.
     this.records.imported$
       .pipe(
-        filter((code) => code === this.entityDescriptor().entityDefinitionCode),
+        filter((code) => code === this.entityDescriptor().recordsTransferCode),
         takeUntilDestroyed(),
       )
       .subscribe(() => this.loadAllData());
