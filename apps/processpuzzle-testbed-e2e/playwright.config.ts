@@ -68,6 +68,7 @@ export default defineConfig({
         }
       : undefined,
   reporter: [
+    ['list'],
     ['html', { outputFolder: path.join(__dirname, 'reports/e2e'), open: 'on-failure' }],
     ['junit', { outputFile: path.join(__dirname, 'reports/e2e/results.xml') }], // combine multiple
   ],

@@ -110,7 +110,7 @@ export { ENTITY_PREVIEW_READ_ONLY, EntityPreviewMode } from './lib/base-entity-d
 // one caller of this, not a prerequisite for it.
 export { EntityScreenResolver, type EntityScreens } from './lib/base-entity-screens/entity-screens.resolver';
 export { ENTITY_TAB_CONTRIBUTORS, type EntityTabContributor } from './lib/base-entity-screens/entity-tab-contributor';
-export { ENTITY_STATE_CONTROL, type EntityStateControl } from './lib/base-form/state/entity-state-control';
+export { ENTITY_STATE_CONTROL, pendingEntityStateTransitionOf, type EntityStateControl, type PendingEntityStateTransition } from './lib/base-form/state/entity-state-control';
 export { ENTITY_CALCULATED_CONTROL, type EntityCalculatedControl } from './lib/base-form/calculated/entity-calculated-control';
 export { ENTITY_REFERENCE_CONTROLS, type EntityReferenceControl } from './lib/base-form/reference/entity-reference-control';
 export { entityScreenRoute, type EntityScreenRouteOptions } from './lib/base-entity-screens/entity-screen-routes';
