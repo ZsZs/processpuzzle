@@ -59,9 +59,10 @@ export function connectionsOf(map: ModelMap, id: string): ModelMapConnections {
   const outgoing: { relation: string; element: ModelMapNode }[] = [];
   const incoming: { relation: string; element: ModelMapNode }[] = [];
   for (const edge of map.edges) {
-    const other = edge.source === id ? byId.get(edge.target) : edge.target === id ? byId.get(edge.source) : undefined;
-    if (!other) continue;
-    (edge.source === id ? outgoing : incoming).push({ relation: edge.relation, element: other });
+    const isOutgoing = edge.source === id;
+    if (!isOutgoing && edge.target !== id) continue;
+    const other = byId.get(isOutgoing ? edge.target : edge.source);
+    if (other) (isOutgoing ? outgoing : incoming).push({ relation: edge.relation, element: other });
   }
   return { outgoing, incoming };
 }

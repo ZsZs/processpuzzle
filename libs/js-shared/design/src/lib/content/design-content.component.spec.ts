@@ -34,21 +34,13 @@ describe('ContentComponent', () => {
     expect(links).toContain('/design/release');
   });
 
-  it('offers the Chat section as a card', () => {
+  it.each([
+    ['Chat', '/design/chats'],
+    ['Model Map', '/design/model-map'],
+    ['Events', '/design/events'],
+  ])('offers the %s section as a card', (_section, link) => {
     const links = component.cards.flatMap((card) => card.actions?.map((action) => action.link) ?? []);
 
-    expect(links).toContain('/design/chats');
-  });
-
-  it('offers the Model Map section as a card', () => {
-    const links = component.cards.flatMap((card) => card.actions?.map((action) => action.link) ?? []);
-
-    expect(links).toContain('/design/model-map');
-  });
-
-  it('offers the Events section as a card', () => {
-    const links = component.cards.flatMap((card) => card.actions?.map((action) => action.link) ?? []);
-
-    expect(links).toContain('/design/events');
+    expect(links).toContain(link);
   });
 });
