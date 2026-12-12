@@ -12,3 +12,4 @@ export { EventDefinitionFacade } from './lib/feature/event-definition.facade';
 export { EventParameterFacade } from './lib/feature/event-parameter.facade';
 export { BASE_EVENT_ENTITY_FACADES, BASE_EVENT_FACADE_PROVIDERS } from './lib/base-event.providers';
 export { BASE_EVENT_ROUTES } from './lib/base-event.routes';
+export { EventModelReferenceContributor, provideEventModelReferences } from './lib/model-reference/event-model-reference.contributor';

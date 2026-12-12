@@ -1011,8 +1011,96 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  # ── Model map: the layout of the dependency map in the designer ──
+
+  /organizations/{orgKey}/model-map-layouts/{view}:
+    parameters:
+      - $ref: "#/components/parameters/OrgKeyParam"
+      - $ref: "#/components/parameters/ModelMapViewParam"
+    get:
+      operationId: getModelMapLayout
+      summary: Get the saved arrangement of a model map view
+      description: >-
+        404 when the view has never been arranged. That is not an error for the designer — it is how
+        it learns to place the elements automatically — and it is distinguishable from an arrangement
+        that exists but is empty.
+      tags:
+        - Base App Model Map
+      responses:
+        "200":
+          description: The saved arrangement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelMapLayout"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: saveModelMapLayout
+      summary: Create or replace the arrangement of a model map view
+      description: >-
+        Whole-document replace and an **upsert** — `201` the first time a view is arranged, `200`
+        every time after. The client always knows the view, so nothing is server-assigned, and saving
+        an arrangement twice is the normal case, not a conflict. The last writer wins: an arrangement
+        is cosmetic, and two designers moving the same box is not worth a version handshake.
+
+        `elementId` values are not validated against the model. The map is assembled from several
+        features, and an element removed since the arrangement was saved leaves a row nothing
+        renders — harmless, ignored, and dropped by the next save.
+      tags:
+        - Base App Model Map
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModelMapLayoutInput"
+      responses:
+        "200":
+          description: The arrangement was replaced
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelMapLayout"
+        "201":
+          description: The view was arranged for the first time
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelMapLayout"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    delete:
+      operationId: deleteModelMapLayout
+      summary: Forget the arrangement of a model map view
+      description: The designer falls back to automatic placement.
+      tags:
+        - Base App Model Map
+      responses:
+        "204":
+          description: The arrangement was removed
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
 components:
   parameters:
+    ModelMapViewParam:
+      name: view
+      in: path
+      required: true
+      description: Which arrangement of the model map — `all` is the whole map.
+      schema:
+        type: string
+        pattern: '^[a-z0-9]+([_-][a-z0-9]+)*$'
+        minLength: 1
+        maxLength: 100
+        example: all
     AssetPathParam:
       name: path
       in: query
@@ -2099,3 +2187,58 @@ components:
           name: Order administration
         route:
           orders: All orders
+
+    ModelMapPosition:
+      type: object
+      required: [ elementId, x, y ]
+      description: >-
+        Where one element of the model map sits. A row keyed by the element rather than a map keyed by
+        id, so the key stays visible and an exported arrangement stays readable.
+      properties:
+        elementId:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The map-wide id of the element — its kind and key, e.g. `entity:order`.
+          example: entity:order
+        x:
+          type: number
+          format: double
+        y:
+          type: number
+          format: double
+
+    ModelMapLayoutInput:
+      type: object
+      required: [ positions ]
+      properties:
+        positions:
+          type: array
+          maxItems: 10000
+          items:
+            $ref: "#/components/schemas/ModelMapPosition"
+
+    ModelMapLayout:
+      type: object
+      required: [ view, positions ]
+      description: >-
+        The saved arrangement of one view of the model map. Stands alone rather than extending the
+        input with an allOf, which would erase the generated return type.
+      properties:
+        orgKey:
+          type: string
+        view:
+          type: string
+        positions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModelMapPosition"
+        version:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time

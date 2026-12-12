@@ -87,6 +87,13 @@ describe('EntityDefinitionRegistry', () => {
     expect(await lookups).toEqual([undefined, undefined, undefined, undefined]);
   });
 
+  it('translates a name to a code, and leaves a code or an unknown text as it is', async () => {
+    const codes = Promise.all([registry.codeOf('Order'), registry.codeOf('order'), registry.codeOf('Nowhere')]);
+    controller.expectOne(ENTITY_DEFINITIONS_URL).flush({ content: TEST_ENTITY_DEFINITIONS });
+
+    expect(await codes).toEqual(['order', 'order', 'Nowhere']);
+  });
+
   /** Several ENTITY routes of one application resolve while its routes are built; one request has to serve them all. */
   it('fetches once however many lookups are in flight', async () => {
     const lookups = Promise.all([registry.byName('Order'), registry.byName('Order Line'), registry.load()]);

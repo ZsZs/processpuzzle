@@ -89,6 +89,14 @@ export class DesignContentComponent {
       translocoPrefix: 'design',
     },
     {
+      icon: 'hub',
+      title: 'model-map_card_title',
+      subtitle: 'model-map_card_subtitle',
+      content: ['model-map_card_content', 'model-map_card_content_1', 'model-map_card_content_2', 'model-map_card_content_3'],
+      actions: [{ link: `${this.prefix}/design/model-map`, caption: 'model-map_card_button', colour: 'primary' }],
+      translocoPrefix: 'design',
+    },
+    {
       icon: 'forum',
       title: 'base-chat_card_title',
       subtitle: 'base-chat_card_subtitle',

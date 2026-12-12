@@ -176,3 +176,4 @@ export { EmbeddedCollectionService, mergePatch, type CollectionItem, type Collec
 export { ContextCollectionComponent, CONTEXT_COLLECTION_CONTEXT_KEY, CONTEXT_COLLECTION_PATH_KEY, CONTEXT_COLLECTION_ENTITY_KEY } from './lib/working-context/context-collection.component';
 export { ENTITY_STATE_ACTIONS, type EntityStateActions, type EntityStateFireResult, type EntityStateSnapshot, type EntityStateTransition } from './lib/working-context/entity-state-actions';
 export { WorkingContextActionsComponent } from './lib/working-context/working-context-actions.component';
+export { EntityModelReferenceContributor, provideEntityModelReferences } from './lib/model-reference/entity-model-reference.contributor';

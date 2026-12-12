@@ -12,6 +12,7 @@ import com.processpuzzle.app.usecase.exception.UnsupportedMimeTypeException;
 import com.processpuzzle.app.usecase.exception.ModuleAssetStoreUnavailableException;
 import com.processpuzzle.app.usecase.exception.ModuleDefinitionAlreadyExistsException;
 import com.processpuzzle.app.usecase.exception.ModuleDefinitionInvalidException;
+import com.processpuzzle.app.usecase.exception.ModelMapLayoutNotFoundException;
 import com.processpuzzle.app.usecase.exception.ModuleDefinitionNotFoundException;
 import com.processpuzzle.app.usecase.exception.ModuleTranslationRejectedException;
 import com.processpuzzle.core.tenancy.OrganizationAccessDeniedException;
@@ -75,6 +76,11 @@ public class AppApiExceptionHandler {
     @ExceptionHandler(RouteDefinitionNotFoundException.class)
     public ResponseEntity<ErrorResponse> handlePageNotFound(RouteDefinitionNotFoundException ex) {
         return error(HttpStatus.NOT_FOUND, "app.route.not-found", ex.getMessage());
+    }
+
+    @ExceptionHandler(ModelMapLayoutNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleModelMapLayoutNotFound(ModelMapLayoutNotFoundException ex) {
+        return error(HttpStatus.NOT_FOUND, "app.model-map-layout.not-found", ex.getMessage());
     }
 
     @ExceptionHandler(ModuleDefinitionNotFoundException.class)
