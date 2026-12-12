@@ -81,6 +81,14 @@ export class DesignContentComponent {
       translocoPrefix: 'design',
     },
     {
+      icon: 'bolt',
+      title: 'base-event_card_title',
+      subtitle: 'base-event_card_subtitle',
+      content: ['base-event_card_content', 'base-event_card_content_1', 'base-event_card_content_2', 'base-event_card_content_3'],
+      actions: [{ link: `${this.prefix}/design/events`, caption: 'base-event_card_button', colour: 'primary' }],
+      translocoPrefix: 'design',
+    },
+    {
       icon: 'forum',
       title: 'base-chat_card_title',
       subtitle: 'base-chat_card_subtitle',
