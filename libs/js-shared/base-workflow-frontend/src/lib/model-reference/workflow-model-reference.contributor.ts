@@ -33,33 +33,42 @@ export class WorkflowModelReferenceContributor implements ModelReferenceContribu
     const artifactsById = new Map(artifacts.map((artifact) => [artifact.id, artifact]));
     const edges: ModelReferenceEdge[] = [];
     for (const workflow of workflows) {
-      const from = { kind: MODEL_ELEMENT_KINDS.workflow, key: workflow.id };
-      const seen = new Set<string>();
-      const add = (kind: string, key: string | undefined, relation: string): void => {
-        const id = `${kind}|${key}|${relation}`;
-        if (!key || seen.has(id)) return;
-        seen.add(id);
-        edges.push({ from, to: { kind, key }, relation });
-      };
-      if (workflow.extends) add(MODEL_ELEMENT_KINDS.workflow, workflow.extends, 'extends');
-      for (const start of workflow.startEvents) {
-        if (start.startType === WorkflowStartConditionType.TRIGGERING_EVENT) add(MODEL_ELEMENT_KINDS.event, start.eventType, 'started by');
-      }
-      for (const event of workflow.events) {
-        add(MODEL_ELEMENT_KINDS.event, event.eventDefinitionId, event.direction === EventDirection.THROW ? 'throws' : 'catches');
-      }
-      for (const use of workflow.artifacts) {
-        const artifact = artifactsById.get(use.artifactDefinitionId);
-        if (artifact?.artifactType !== ArtifactType.ENTITY || !artifact.artifactTypeId) continue;
-        const definition = await this.definitions.byName(artifact.artifactTypeId).catch(() => undefined);
-        add(MODEL_ELEMENT_KINDS.entity, definition?.code ?? artifact.artifactTypeId, 'works on');
-      }
+      const targets = new Map<string, ModelReferenceEdge['to'] & { relation: string }>();
+      for (const target of [...eventTargetsOf(workflow), ...(await this.entityTargetsOf(workflow, artifactsById))]) targets.set(`${target.kind}|${target.key}|${target.relation}`, target);
+      for (const { relation, ...to } of targets.values()) edges.push({ from: { kind: MODEL_ELEMENT_KINDS.workflow, key: workflow.id }, to, relation });
     }
     return {
       nodes: workflows.map((workflow) => ({ kind: MODEL_ELEMENT_KINDS.workflow, key: workflow.id, label: workflow.name || workflow.id, description: workflow.description, definitionId: workflow.id })),
       edges,
     };
   }
+
+  /** The entities behind the workflow's declared ENTITY artifacts, by code. */
+  private async entityTargetsOf(workflow: Workflow, artifactsById: ReadonlyMap<string, ArtifactDefinition>): Promise<Target[]> {
+    const names = workflow.artifacts.map((use) => artifactsById.get(use.artifactDefinitionId)).filter((artifact) => artifact?.artifactType === ArtifactType.ENTITY && artifact.artifactTypeId);
+    const targets: Target[] = [];
+    for (const artifact of names) {
+      const name = artifact?.artifactTypeId as string;
+      const definition = await this.definitions.byName(name).catch(() => undefined);
+      targets.push({ kind: MODEL_ELEMENT_KINDS.entity, key: definition?.code ?? name, relation: 'works on' });
+    }
+    return targets;
+  }
+}
+
+type Target = { kind: string; key: string; relation: string };
+
+/** The workflow's own references: the one it extends, the events that start it, and those it throws and catches. */
+function eventTargetsOf(workflow: Workflow): Target[] {
+  const targets: Target[] = [];
+  if (workflow.extends) targets.push({ kind: MODEL_ELEMENT_KINDS.workflow, key: workflow.extends, relation: 'extends' });
+  for (const start of workflow.startEvents) {
+    if (start.startType === WorkflowStartConditionType.TRIGGERING_EVENT && start.eventType) targets.push({ kind: MODEL_ELEMENT_KINDS.event, key: start.eventType, relation: 'started by' });
+  }
+  for (const event of workflow.events) {
+    if (event.eventDefinitionId) targets.push({ kind: MODEL_ELEMENT_KINDS.event, key: event.eventDefinitionId, relation: event.direction === EventDirection.THROW ? 'throws' : 'catches' });
+  }
+  return targets;
 }
 
 export function provideWorkflowModelReferences(): Provider[] {
