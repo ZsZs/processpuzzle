@@ -2,7 +2,7 @@ package com.processpuzzle.state.adapter.inbound;
 
 import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.core.definition.RecordStates;
-import com.processpuzzle.state.domain.StateMachineDefinitionRepository;
+import com.processpuzzle.state.usecase.FindStateMachineDefinition;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,15 +12,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class RecordStatesAdapter implements RecordStates {
 
-    private final StateMachineDefinitionRepository repository;
+    private final FindStateMachineDefinition findStateMachineDefinition;
 
-    public RecordStatesAdapter(StateMachineDefinitionRepository repository) {
-        this.repository = repository;
+    public RecordStatesAdapter(FindStateMachineDefinition findStateMachineDefinition) {
+        this.findStateMachineDefinition = findStateMachineDefinition;
     }
 
     @Override
     public Optional<StateTracking> trackingOf(String orgKey, String entityDefinitionCode) {
-        return repository.findByOrgKeyAndEntityNameAndChannel(orgKey, entityDefinitionCode, Channel.RELEASED)
+        return findStateMachineDefinition.find(orgKey, entityDefinitionCode, Channel.RELEASED)
             .map(machine -> new StateTracking(machine.getStateAttributeKey(), machine.getInitialStateKey()));
     }
 }

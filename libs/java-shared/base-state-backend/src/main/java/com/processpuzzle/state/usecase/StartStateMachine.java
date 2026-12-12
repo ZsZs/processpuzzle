@@ -2,7 +2,6 @@ package com.processpuzzle.state.usecase;
 
 import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.state.domain.StateMachineDefinition;
-import com.processpuzzle.state.domain.StateMachineDefinitionRepository;
 import com.processpuzzle.state.domain.event.EntityObjectStateChangedEvent;
 import com.processpuzzle.state.usecase.service.EntityObjectGatewayResolver;
 import com.processpuzzle.shared.event.PlatformEvent;
@@ -41,14 +40,14 @@ import org.springframework.context.ApplicationEventPublisher;
 @Transactional
 public class StartStateMachine {
 
-    private final StateMachineDefinitionRepository repository;
+    private final FindStateMachineDefinition findStateMachineDefinition;
     private final EntityObjectGatewayResolver gatewayResolver;
     private final ApplicationEventPublisher eventPublisher;
 
-    public StartStateMachine(StateMachineDefinitionRepository repository,
+    public StartStateMachine(FindStateMachineDefinition findStateMachineDefinition,
                              EntityObjectGatewayResolver gatewayResolver,
                              ApplicationEventPublisher eventPublisher) {
-        this.repository = repository;
+        this.findStateMachineDefinition = findStateMachineDefinition;
         this.gatewayResolver = gatewayResolver;
         this.eventPublisher = eventPublisher;
     }
@@ -61,7 +60,7 @@ public class StartStateMachine {
      */
     public Optional<String> execute(String orgKey, String entityName, UUID objectId,
                                     Map<String, Object> payload, long version) {
-        Optional<StateMachineDefinition> found = repository.findByOrgKeyAndEntityNameAndChannel(orgKey, entityName, Channel.RELEASED);
+        Optional<StateMachineDefinition> found = findStateMachineDefinition.find(orgKey, entityName, Channel.RELEASED);
         if (found.isEmpty()) {
             return Optional.empty();
         }
