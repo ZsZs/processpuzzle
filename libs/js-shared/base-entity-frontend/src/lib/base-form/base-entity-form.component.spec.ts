@@ -267,6 +267,42 @@ describe('GenericEntityFormComponent', () => {
       expect(formNavigator.navigateBack).toHaveBeenCalled();
     });
 
+    it('enables the Save button when a state transition is staged, and clicking it fires the transition', async () => {
+      const state = new BaseEntityAttrDescriptor('state', FormControlType.STATE, 'State');
+      const entity = Object.assign(new TestEntity('race-1', 'TestEntity', 'A race', true), { state: 'DRAFT', version: 7 });
+      const transition: PendingEntityStateTransition = { kind: 'STATE_TRANSITION', triggerKey: 'withdraw', targetStateKey: 'CANCELED' };
+      const stateControl = {
+        component: LabelComponent,
+        stateAttributeOf: vi.fn(() => 'state'),
+        fireTransition: vi.fn(async () => true),
+      };
+      const { fixture, component, store, formNavigator } = await setupFormComponentTest([state], entity, false, [{ provide: ENTITY_STATE_CONTROL, useValue: stateControl }]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const saveButton = (): HTMLButtonElement => fixture.debugElement.query(By.css('button#submit')).nativeElement;
+      expect(saveButton().disabled).toBe(true);
+
+      // The way the state control stages a transition.
+      const stateFormControl = component.baseEntityForm.get('state');
+      stateFormControl?.setValue(transition);
+      stateFormControl?.markAsDirty();
+      component.baseEntityForm.markAsDirty();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(saveButton().disabled).toBe(false);
+
+      vi.spyOn(store, 'update');
+      vi.spyOn(store, 'reload').mockResolvedValue(Object.assign(new TestEntity('race-1', 'TestEntity', 'A race', true), { state: 'CANCELED', version: 8 }));
+      vi.spyOn(formNavigator, 'navigateBack').mockResolvedValue(undefined);
+
+      saveButton().click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await fixture.whenStable();
+
+      expect(stateControl.fireTransition).toHaveBeenCalledTimes(1);
+      expect(store.update).not.toHaveBeenCalled();
+    });
+
     it('reloads and clears a staged transition when the machine refuses it', async () => {
       const state = new BaseEntityAttrDescriptor('state', FormControlType.STATE, 'State');
       const entity = Object.assign(new TestEntity('race-1', 'TestEntity', 'A race', true), { state: 'DRAFT', version: 7 });

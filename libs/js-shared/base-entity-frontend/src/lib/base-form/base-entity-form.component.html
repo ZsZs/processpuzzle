@@ -31,7 +31,7 @@
     @if (entityDescriptor().extraFormActionsTemplate?.(); as extraTpl) {
       <ng-container [ngTemplateOutlet]="extraTpl"></ng-container>
     }
-    <button id="submit" [attr.data-testid]="entityDescriptor().createTestId('save')" mat-raised-button color="primary" type="submit" [disabled]="saveDisabled()">Save</button>
+    <button id="submit" [attr.data-testid]="entityDescriptor().createTestId('save')" mat-raised-button color="primary" type="submit" [disabled]="saveDisabled()" (click)="onSubmit()">Save</button>
   </mat-card-actions>
 </mat-card>
 
