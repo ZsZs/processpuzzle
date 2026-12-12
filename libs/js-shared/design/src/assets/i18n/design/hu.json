@@ -170,6 +170,10 @@
     "relation_extends": "kiterjeszt",
     "relation_governs": "vezérel",
     "relation_raised_by": "kiváltja",
-    "relation_carries": "hordoz"
+    "relation_carries": "hordoz",
+    "relation_started_by": "elindítja",
+    "relation_throws": "kivált",
+    "relation_catches": "megvár",
+    "relation_works_on": "dolgozik rajta"
   }
 }

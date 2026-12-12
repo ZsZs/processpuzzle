@@ -170,6 +170,10 @@
     "relation_extends": "erweitert",
     "relation_governs": "steuert",
     "relation_raised_by": "ausgelöst von",
-    "relation_carries": "trägt"
+    "relation_carries": "trägt",
+    "relation_started_by": "gestartet durch",
+    "relation_throws": "wirft",
+    "relation_catches": "fängt",
+    "relation_works_on": "arbeitet an"
   }
 }

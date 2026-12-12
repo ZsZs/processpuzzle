@@ -12,7 +12,7 @@ export const MODEL_MAP_KINDS: readonly string[] = [
 ];
 
 /** The relations the contributors emit; any other is drawn with its own text. */
-export const MODEL_MAP_RELATIONS: readonly string[] = ['embeds', 'references', 'context', 'extends', 'governs', 'raised by', 'carries'];
+export const MODEL_MAP_RELATIONS: readonly string[] = ['embeds', 'references', 'context', 'extends', 'governs', 'raised by', 'carries', 'started by', 'throws', 'catches', 'works on'];
 
 const KIND_COLORS: Record<string, string> = {
   [MODEL_ELEMENT_KINDS.entity]: '#1976d2',

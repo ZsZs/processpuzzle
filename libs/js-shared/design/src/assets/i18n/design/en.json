@@ -170,6 +170,10 @@
     "relation_extends": "extends",
     "relation_governs": "governs",
     "relation_raised_by": "raised by",
-    "relation_carries": "carries"
+    "relation_carries": "carries",
+    "relation_started_by": "started by",
+    "relation_throws": "throws",
+    "relation_catches": "catches",
+    "relation_works_on": "works on"
   }
 }

@@ -170,6 +170,10 @@
     "relation_extends": "étend",
     "relation_governs": "régit",
     "relation_raised_by": "déclenché par",
-    "relation_carries": "transporte"
+    "relation_carries": "transporte",
+    "relation_started_by": "démarré par",
+    "relation_throws": "lance",
+    "relation_catches": "capte",
+    "relation_works_on": "travaille sur"
   }
 }

@@ -62,6 +62,7 @@ import {
   BASE_WORKFLOW_ENTITY_FACADES,
   BASE_WORKFLOW_FACADE_PROVIDERS,
   BASE_WORKFLOW_TRANSLATION_SOURCE,
+  provideWorkflowModelReferences,
   WorkflowRoleDescriptionSource,
 } from '@processpuzzle/base-workflow';
 import { provideBaseRuleEngine, provideRuleModelReferences } from '@processpuzzle/base-rule';
@@ -146,6 +147,7 @@ export function createAppConfig(runtimeConfiguration: RuntimeConfiguration): App
       ...provideRuleModelReferences(),
       ...provideStateModelReferences(),
       ...provideEventModelReferences(),
+      ...provideWorkflowModelReferences(),
       ...BASE_CHAT_FACADE_PROVIDERS,
       // And for base-calculation: the routable `Calculation Definition`, whose extra tabs edit its source.
       ...BASE_CALCULATION_FACADE_PROVIDERS,
