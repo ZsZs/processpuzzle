@@ -54,7 +54,7 @@ class FireStateTransitionTest {
         engine = mock(StateMachineEngine.class);
         eventPublisher = mock(ApplicationEventPublisher.class);
 
-        usecase = new FireStateTransition(repository, gatewayResolver, engine, eventPublisher);
+        usecase = new FireStateTransition(new FindStateMachineDefinition(repository), gatewayResolver, engine, eventPublisher);
 
         List<State> states = List.of(
                 new State("draft", "Draft", null, false, false, null),

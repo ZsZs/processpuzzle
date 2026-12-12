@@ -3,7 +3,6 @@ package com.processpuzzle.state.usecase;
 import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.state.domain.State;
 import com.processpuzzle.state.domain.StateMachineDefinition;
-import com.processpuzzle.state.domain.StateMachineDefinitionRepository;
 import com.processpuzzle.state.usecase.exception.StateMachineNotFoundException;
 import com.processpuzzle.state.usecase.port.EntityObjectSnapshot;
 import com.processpuzzle.state.usecase.service.EntityObjectGatewayResolver;
@@ -23,20 +22,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class GetEntityObjectState {
 
-    private final StateMachineDefinitionRepository repository;
+    private final FindStateMachineDefinition findStateMachineDefinition;
     private final EntityObjectGatewayResolver gatewayResolver;
     private final StateMachineEngine engine;
 
-    public GetEntityObjectState(StateMachineDefinitionRepository repository,
+    public GetEntityObjectState(FindStateMachineDefinition findStateMachineDefinition,
                                 EntityObjectGatewayResolver gatewayResolver,
                                 StateMachineEngine engine) {
-        this.repository = repository;
+        this.findStateMachineDefinition = findStateMachineDefinition;
         this.gatewayResolver = gatewayResolver;
         this.engine = engine;
     }
 
     public EntityObjectStateProjection execute(String orgKey, String entityName, UUID objectId) {
-        StateMachineDefinition definition = repository.findByOrgKeyAndEntityNameAndChannel(orgKey, entityName, Channel.RELEASED)
+        StateMachineDefinition definition = findStateMachineDefinition.find(orgKey, entityName, Channel.RELEASED)
                 .orElseThrow(() -> new StateMachineNotFoundException(orgKey, entityName));
 
         EntityObjectSnapshot snapshot = gatewayResolver.gateway().findObject(orgKey, entityName, objectId);

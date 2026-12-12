@@ -51,7 +51,7 @@ class StartStateMachineTest {
 
     @BeforeEach
     void setUp() {
-        startStateMachine = new StartStateMachine(repository, gatewayResolver, eventPublisher);
+        startStateMachine = new StartStateMachine(new FindStateMachineDefinition(repository), gatewayResolver, eventPublisher);
     }
 
     private StateMachineDefinition definition() {

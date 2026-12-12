@@ -42,7 +42,7 @@ class GetEntityObjectStateTest {
         when(gatewayResolver.gateway()).thenReturn(gateway);
         engine = mock(StateMachineEngine.class);
 
-        usecase = new GetEntityObjectState(repository, gatewayResolver, engine);
+        usecase = new GetEntityObjectState(new FindStateMachineDefinition(repository), gatewayResolver, engine);
 
         List<State> states = List.of(
                 new State("draft", "Draft", null, false, false, null),
