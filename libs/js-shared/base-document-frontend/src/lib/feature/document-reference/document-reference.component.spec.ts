@@ -38,4 +38,8 @@ describe('DocumentReferenceComponent', () => {
     expect(fixture.nativeElement.querySelector('mat-label')?.textContent.trim()).toBe('Notice of race');
     expect(fixture.nativeElement.querySelector('.document-reference-select-button')?.textContent).toContain('Select Document');
   });
+
+  it('stretches its field wrapper to the available column width', () => {
+    expect(getComputedStyle(fixture.nativeElement.querySelector('.document-reference-control')).width).toBe('100%');
+  });
 });

@@ -568,10 +568,40 @@ export function packageStarters({ source, out, catalog, publishedAt }) {
     published.push(`${manifest.id}@${manifest.version}`);
   }
 
+  const yanked = applyYanks(merged, readYanks(source));
   merged.starters.sort((left, right) => left.id.localeCompare(right.id));
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'catalog.json'), JSON.stringify(merged, null, 2) + '\n');
-  return { published, skipped, catalog: merged };
+  return { published, skipped, yanked, catalog: merged };
+}
+
+/**
+ * The yanks the source declares: `yanked.yaml` at the source root, mapping a starter or common id to its versions, for
+ * example `sail-race-control-common: [0.1.14]`. A yanked version leaves the catalog's installable versions, so an upgrade
+ * skips it, while the bundle stays in the bucket for organizations that applied it. Changing this file changes no bundle,
+ * so it can yank a published version without republishing anything.
+ */
+export function readYanks(source) {
+  const file = join(source, 'yanked.yaml');
+  if (!existsSync(file)) return {};
+  const yanks = parse(readFileSync(file, 'utf8')) ?? {};
+  if (typeof yanks !== 'object' || Array.isArray(yanks)) throw new StarterError(`${file}: expected a map of starter id to versions`);
+  return yanks;
+}
+
+/** Marks each listed version of the catalog yanked. A version the catalog does not have is refused, not ignored. */
+export function applyYanks(catalog, yanks) {
+  const changed = [];
+  for (const [id, versions] of Object.entries(yanks)) {
+    const starter = catalog.starters.find((candidate) => candidate.id === id);
+    for (const version of Array.isArray(versions) ? versions : []) {
+      const entry = starter?.versions?.find((candidate) => candidate.version === String(version));
+      if (!entry) throw new StarterError(`yanked.yaml names ${id} ${version}, which the catalog does not have`);
+      if (entry.status !== 'yanked') changed.push(`${id}@${version}`);
+      entry.status = 'yanked';
+    }
+  }
+  return changed;
 }
 
 /** Same order as StarterVersions in base-starter-backend: numeric, a pre-release before its release. */
@@ -602,6 +632,7 @@ function main(argv) {
     const result = packageStarters({ source: args.source, out: args.out, catalog, publishedAt: args['published-at'] ?? new Date().toISOString() });
     console.log(`published: ${result.published.join(', ') || '—'}`);
     console.log(`unchanged: ${result.skipped.join(', ') || '—'}`);
+    console.log(`yanked: ${result.yanked.join(', ') || '—'}`);
   } catch (error) {
     if (!(error instanceof StarterError)) throw error;
     console.error(error.message);

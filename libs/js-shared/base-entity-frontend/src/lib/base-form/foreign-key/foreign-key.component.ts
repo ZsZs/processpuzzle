@@ -49,6 +49,7 @@ import { EntityLabelPipe } from '../../i18n/entity-label.pipe';
         display: inline-flex;
         flex-direction: column;
         align-items: stretch;
+        width: 100%;
       }
 
       .foreign-key-field {

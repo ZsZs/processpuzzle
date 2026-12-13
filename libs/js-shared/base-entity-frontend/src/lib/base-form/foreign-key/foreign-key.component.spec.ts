@@ -59,6 +59,12 @@ describe('ForeignKeyComponent', () => {
     expect(fixture.debugElement.query(By.css('mat-label')).nativeElement.textContent.trim()).toEqual('TestEntityComponent');
   });
 
+  it('stretches its field wrapper to the available column width.', async () => {
+    const { fixture } = await setupFormControlTest(ForeignKeyComponent, createForeignKeyConfig(), testEntity);
+
+    expect(getComputedStyle(fixture.nativeElement.querySelector('.foreign-key-control')).width).toEqual('100%');
+  });
+
   it('shows the configured linked entity icon beside the value.', async () => {
     const config = createForeignKeyConfig();
     config.linkedEntityIcon = 'article';
