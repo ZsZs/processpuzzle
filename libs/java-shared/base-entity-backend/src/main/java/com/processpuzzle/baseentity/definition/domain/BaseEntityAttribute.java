@@ -118,6 +118,12 @@ public class BaseEntityAttribute {
     @Builder.Default
     private List<String> snapshotFields = new java.util.ArrayList<>();
 
+    /**
+     * For a REFERENCE to a linked type: the label a foreign-key control shows instead of the linked type's name. It is
+     * translated under the attribute's own key when the translations have one. Null means the linked type's name.
+     */
+    private String linkedEntityLabel;
+
     /** Marks the attribute used as this entity's display title (frontend componentIdentification()). */
     @Builder.Default
     private boolean isLinkToDetails = false;
@@ -213,6 +219,7 @@ public class BaseEntityAttribute {
         this.linkedEntityType = source.linkedEntityType;
         this.asOfAttribute = source.asOfAttribute;
         this.snapshotFields = source.snapshotFields == null ? new java.util.ArrayList<>() : new java.util.ArrayList<>(source.snapshotFields);
+        this.linkedEntityLabel = source.linkedEntityLabel;
         this.isLinkToDetails = source.isLinkToDetails;
         this.hideInTable = source.hideInTable;
         this.defaultAvatar = source.defaultAvatar;
