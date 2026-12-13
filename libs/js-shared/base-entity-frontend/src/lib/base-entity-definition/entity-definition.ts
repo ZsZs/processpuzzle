@@ -140,6 +140,8 @@ export class EntityAttributeDefinition implements BaseEntity {
    * `linkedEntityType` holds the entity *name* of the same definition.
    */
   linkedEntityType?: string;
+  /** The label a foreign-key control shows instead of the linked type's name; undefined keeps the name. */
+  linkedEntityLabel?: string;
   /** Code of a DATE attribute of this type whose value is the day a picked record must be valid on — see the contract. */
   asOfAttribute?: string;
   /** Marks the attribute that titles an instance — the descriptor's `isLinkToDetails`. */
@@ -190,6 +192,7 @@ export class EntityAttributeDefinition implements BaseEntity {
     this.dateStyle = init.dateStyle;
     this.timeStyle = init.timeStyle;
     this.linkedEntityType = init.linkedEntityType;
+    this.linkedEntityLabel = init.linkedEntityLabel;
     this.asOfAttribute = init.asOfAttribute;
     this.isLinkToDetails = init.isLinkToDetails;
     this.hideInTable = init.hideInTable;

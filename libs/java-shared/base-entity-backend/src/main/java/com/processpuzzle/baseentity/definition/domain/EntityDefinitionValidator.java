@@ -188,6 +188,7 @@ public class EntityDefinitionValidator {
         }
         validateDateFormat(attribute, violations);
         validateSnapshot(attribute, violations);
+        validateLinkedEntityLabel(attribute, violations);
         validateMultiplicity(attribute, violations);
         validateComments(attribute, violations);
         validateCreationTime(attribute, violations);
@@ -283,6 +284,20 @@ public class EntityDefinitionValidator {
         }
         if (fields.stream().distinct().count() != fields.size()) {
             violations.add(new Violation(attribute.getCode(), "snapshotFields must not name an attribute twice"));
+        }
+    }
+
+    /** The label replaces the linked type's name on a control that links to a type, so it needs one to replace. */
+    private void validateLinkedEntityLabel(BaseEntityAttribute attribute, List<Violation> violations) {
+        String label = attribute.getLinkedEntityLabel();
+        if (label == null) {
+            return;
+        }
+        if (attribute.getLinkedEntityType() == null || attribute.getLinkedEntityType().isBlank()) {
+            violations.add(new Violation(attribute.getCode(), "linkedEntityLabel needs a linkedEntityType"));
+        }
+        if (label.isBlank()) {
+            violations.add(new Violation(attribute.getCode(), "linkedEntityLabel must not be blank"));
         }
     }
 

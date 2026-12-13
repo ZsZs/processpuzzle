@@ -139,6 +139,7 @@ export class BaseEntityAttrDescriptor extends AbstractAttrDescriptor {
   component?: Type<unknown>;
   private _label?: string;
   private _linkedEntityType?: string;
+  private _linkedEntityLabel?: string;
   /** `FOREIGN_KEY` only: the Material icon shown beside the linked entity's label. */
   linkedEntityIcon?: string;
   private _asOfAttribute?: string;
@@ -176,6 +177,18 @@ export class BaseEntityAttrDescriptor extends AbstractAttrDescriptor {
 
   set linkedEntityType(linkedEntityType: string | undefined) {
     this._linkedEntityType = linkedEntityType;
+  }
+
+  /**
+   * `FOREIGN_KEY` only: the label shown instead of the linked type's name. Translated under this attribute's own key
+   * ({@link i18nKey}) when the translations have one; this text is the fallback. Undefined: the linked type's name.
+   */
+  get linkedEntityLabel(): string | undefined {
+    return this._linkedEntityLabel;
+  }
+
+  set linkedEntityLabel(linkedEntityLabel: string | undefined) {
+    this._linkedEntityLabel = linkedEntityLabel;
   }
 
   /** Code of a DATE attribute of the same record whose value is the day a picked record must be valid on; undefined: today. */

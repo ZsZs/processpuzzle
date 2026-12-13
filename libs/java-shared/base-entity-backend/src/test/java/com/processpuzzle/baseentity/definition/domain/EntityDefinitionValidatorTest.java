@@ -81,6 +81,28 @@ class EntityDefinitionValidatorTest {
     }
 
     @Test
+    void validate_linkedEntityLabelOnAForeignKey_passes() {
+        validator.validate(definitionWith(linkedLabelAttribute("noticeOfRace", "Notice of Race")));
+    }
+
+    @Test
+    void validate_linkedEntityLabelWithoutLinkedType_throwsValidationException() {
+        BaseEntityAttribute attribute = BaseEntityAttribute.builder()
+                .code("noticeOfRace")
+                .name("Notice of race")
+                .valueKind(ValueKind.REFERENCE)
+                .formControlType(FormControlType.AVATAR)
+                .linkedEntityLabel("Notice of Race")
+                .build();
+        assertSingleViolation(attribute, "linkedEntityLabel needs a linkedEntityType");
+    }
+
+    @Test
+    void validate_blankLinkedEntityLabel_throwsValidationException() {
+        assertSingleViolation(linkedLabelAttribute("noticeOfRace", "  "), "linkedEntityLabel must not be blank");
+    }
+
+    @Test
     void validate_snapshotOnAReference_passes() {
         validator.validate(definitionWith(snapshotAttribute(ValueKind.REFERENCE, "boat", List.of("sailNumber", "name"))));
     }
@@ -196,6 +218,17 @@ class EntityDefinitionValidatorTest {
                 .valueKind(valueKind)
                 .formControlType(FormControlType.DATE)
                 .dateFormat(dateFormat)
+                .build();
+    }
+
+    private static BaseEntityAttribute linkedLabelAttribute(String code, String label) {
+        return BaseEntityAttribute.builder()
+                .code(code)
+                .name("Notice of race")
+                .valueKind(ValueKind.REFERENCE)
+                .formControlType(FormControlType.FOREIGN_KEY)
+                .linkedEntityType("Document")
+                .linkedEntityLabel(label)
                 .build();
     }
 
