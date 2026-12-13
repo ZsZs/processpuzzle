@@ -98,6 +98,11 @@ class EntityDefinitionValidatorTest {
     }
 
     @Test
+    void validate_blankLinkedEntityLabel_throwsValidationException() {
+        assertSingleViolation(linkedLabelAttribute("noticeOfRace", "  "), "linkedEntityLabel must not be blank");
+    }
+
+    @Test
     void validate_snapshotOnAReference_passes() {
         validator.validate(definitionWith(snapshotAttribute(ValueKind.REFERENCE, "boat", List.of("sailNumber", "name"))));
     }
