@@ -19,11 +19,11 @@ describe('LookupComponent', () => {
     { id: '3', key: 'on-hold', value: 'On Hold' },
   ];
 
-  function createLookupStore() {
+  function createLookupStore(items: LookupTable[] = lookupItems) {
     return {
-      entities: signal(lookupItems),
+      entities: signal(items),
       load: vi.fn(),
-      loadById: vi.fn((id: string) => lookupItems.find((lookupItem) => lookupItem.id === id || lookupItem.key === id)),
+      loadById: vi.fn((id: string) => items.find((lookupItem) => lookupItem.id === id || lookupItem.key === id || lookupItem.code === id)),
     };
   }
 
@@ -33,12 +33,12 @@ describe('LookupComponent', () => {
     return config;
   }
 
-  function provideLookupFacade(lookupStore: ReturnType<typeof createLookupStore>) {
+  function provideLookupFacade(lookupStore: ReturnType<typeof createLookupStore>, entityType = 'ProjectStatus') {
     const facadeToken = new InjectionToken<{ store: ReturnType<typeof createLookupStore> }>('LOOKUP_FACADE');
     const facade = { store: lookupStore };
     return [
       { provide: facadeToken, useValue: facade },
-      { provide: BASE_ENTITY_FACADE_REGISTRY, useValue: { ProjectStatus: facadeToken } },
+      { provide: BASE_ENTITY_FACADE_REGISTRY, useValue: { [entityType]: facadeToken } },
     ];
   }
 
@@ -50,8 +50,27 @@ describe('LookupComponent', () => {
 
     const { fixture } = await setupFormControlTest(LookupComponent, config, entity, provideLookupFacade(lookupStore));
 
-    expect(lookupStore.load).toHaveBeenCalledWith({});
+    expect(lookupStore.load).toHaveBeenCalledWith({ allPages: true });
     expect((fixture.debugElement.query(By.css('input[matInput]')).nativeElement as HTMLInputElement).value).toEqual('In Progress');
+  });
+
+  it('uses country codes as lookup keys and localized country names as labels.', async () => {
+    const config = createLookupConfig();
+    config.linkedEntityType = 'Country';
+    const entity = new TestEntity('source-id', 'Source entity');
+    Reflect.set(entity, 'selectable', 'DE');
+    const countryStore = createLookupStore([{ id: 'country-de', code: 'DE' }, { id: 'country-us', code: 'US' }]);
+
+    const { fixture, component } = await setupFormControlTest(LookupComponent, config, entity, provideLookupFacade(countryStore, 'Country'));
+    const lookupComponent = component as LookupComponent<TestEntity>;
+
+    expect((fixture.debugElement.query(By.css('input[matInput]')).nativeElement as HTMLInputElement).value).toEqual('Germany');
+    lookupComponent.displayControl.setValue('united');
+    expect(lookupComponent.filteredLookupItems().map((item) => item.code)).toEqual(['US']);
+    lookupComponent.selectLookupItem('US');
+
+    expect(lookupComponent.formGroup.get(config.attrName)?.value).toEqual('US');
+    expect(lookupComponent.displayControl.value).toEqual('United States');
   });
 
   it('filters lookup items by typed text.', async () => {
@@ -135,7 +154,7 @@ describe('LookupComponent', () => {
     it('loads the records valid on the day the named attribute holds.', async () => {
       const { lookupStore } = await setupWithDateAttribute('2025-06-01');
 
-      expect(lookupStore.load).toHaveBeenCalledWith({ asOf: '2025-06-01' });
+      expect(lookupStore.load).toHaveBeenCalledWith({ allPages: true, asOf: '2025-06-01' });
     });
 
     it('loads them again when that day changes.', async () => {
@@ -143,16 +162,16 @@ describe('LookupComponent', () => {
 
       day.setValue('2024-01-01');
 
-      expect(lookupStore.load).toHaveBeenLastCalledWith({ asOf: '2024-01-01' });
+      expect(lookupStore.load).toHaveBeenLastCalledWith({ allPages: true, asOf: '2024-01-01' });
     });
 
     it('loads every record, server-side defaults apply, while the day is not yet a date.', async () => {
       const { lookupStore, day } = await setupWithDateAttribute('');
 
-      expect(lookupStore.load).toHaveBeenCalledWith({});
+      expect(lookupStore.load).toHaveBeenCalledWith({ allPages: true });
 
       day.setValue('not a date');
-      expect(lookupStore.load).toHaveBeenLastCalledWith({});
+      expect(lookupStore.load).toHaveBeenLastCalledWith({ allPages: true });
     });
   });
 });

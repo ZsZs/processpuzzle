@@ -31,10 +31,9 @@ export interface ResolvedDynamicEntity {
  * what lets `BaseEntityDescriptorRegistry` — and through it `EmbeddedAggregateAccessor`, the embedded route
  * context and every embedded form control — keep the synchronous signature they already have.
  *
- * **Resolving an entity resolves its whole aggregate.** An `EMBEDDED_COMPONENTS` attribute names a child
- * definition, and that child needs a descriptor and a store of its own before its rows can be listed on the
- * parent's form. Doing it here, in one pass, is what makes the parent's form work on the first render
- * rather than after a second navigation.
+ * **Resolving an entity resolves the definitions its form needs.** An `EMBEDDED_COMPONENTS` attribute needs
+ * a child store before its rows can be listed, and a `LOOKUP` attribute needs a store before its options can
+ * be loaded. Doing it here, in one pass, makes both controls work on the first render.
  *
  * Everything is created inside `runInInjectionContext`: facades inject `Injector`, the REST service injects
  * `HttpClient`, and `resolve` is called from a route builder that has already awaited — at which point the
@@ -128,8 +127,8 @@ export class DynamicEntityRegistry {
   }
 
   /**
-   * Synthesizes one definition's descriptor and facade, then recurses into the children its
-   * `EMBEDDED_COMPONENTS` attributes name.
+   * Synthesizes one definition's descriptor and facade, then recurses into the linked definitions used by its
+   * embedded components and lookup controls.
    *
    * `building` guards the recursion: an embedded child may nest inside itself (base-app's `App Nav Item`
    * does), which is a finite definition graph but an infinite tree. The child is registered before the
@@ -159,9 +158,9 @@ export class DynamicEntityRegistry {
     this.resolvedEntities.register(definition.name, { descriptor: entity.descriptor, store: facade.store });
 
     building.add(definition.code);
-    for (const child of childDefinitionsOf(definition, byCode)) {
-      if (building.has(child.code)) continue;
-      this.build(child, byCode, building);
+    for (const linked of linkedDefinitionsOf(definition, byCode)) {
+      if (building.has(linked.code)) continue;
+      this.build(linked, byCode, building);
     }
     building.delete(definition.code);
 
@@ -169,10 +168,10 @@ export class DynamicEntityRegistry {
   }
 }
 
-/** The definitions this one's `EMBEDDED_COMPONENTS` attributes carry, in attribute order. */
-function childDefinitionsOf(definition: EntityDefinition, byCode: ReadonlyMap<string, EntityDefinition>): EntityDefinition[] {
+/** The definitions this form needs: embedded rows and linked lookup options, in attribute order. */
+function linkedDefinitionsOf(definition: EntityDefinition, byCode: ReadonlyMap<string, EntityDefinition>): EntityDefinition[] {
   return (definition.attributes ?? [])
-    .filter((attribute) => attribute.formControlType === 'EMBEDDED_COMPONENTS' && !!attribute.linkedEntityType)
+    .filter((attribute) => (attribute.formControlType === 'EMBEDDED_COMPONENTS' || attribute.formControlType === 'LOOKUP') && !!attribute.linkedEntityType)
     .map((attribute) => byCode.get(attribute.linkedEntityType as string))
-    .filter((child): child is EntityDefinition => !!child);
+    .filter((linked): linked is EntityDefinition => !!linked);
 }

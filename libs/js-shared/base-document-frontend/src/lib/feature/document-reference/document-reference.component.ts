@@ -39,6 +39,7 @@ import { Document } from '../../domain/base-document';
         display: inline-flex;
         flex-direction: column;
         align-items: stretch;
+        width: 100%;
       }
 
       .document-reference-field {

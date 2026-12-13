@@ -96,6 +96,24 @@ describe('DynamicEntityRegistry', () => {
     expect(registry.facadeTokenOf('Order Line')).toBeDefined();
   });
 
+  it('resolves lookup targets in the same pass, so their records can populate autocomplete controls', async () => {
+    const country: EntityDefinition = {
+      code: 'country',
+      name: 'Country',
+      attributes: [{ code: 'code', formControlType: 'TEXT' }],
+    };
+    const race: EntityDefinition = {
+      code: 'race',
+      name: 'Race',
+      attributes: [{ code: 'country', formControlType: 'LOOKUP', linkedEntityType: 'country' }],
+    };
+
+    await resolve('Race', [country, race]);
+
+    expect(registry.descriptorOf('Country')?.entityName).toBe('Country');
+    expect(registry.storeOf('Country')).toBeDefined();
+  });
+
   it('answers undefined for an entity this tenant has no definition for', async () => {
     expect(await resolve('Nowhere')).toBeUndefined();
     expect(await registry.resolve(undefined)).toBeUndefined();
