@@ -11,6 +11,8 @@ import { MatIcon } from '@angular/material/icon';
 import { MatIconButton } from '@angular/material/button';
 import { EntityLabelPipe } from '../../i18n/entity-label.pipe';
 import { asOfDay } from '../as-of-day';
+import { injectActiveLang } from '@processpuzzle/util';
+import { countryName } from '../address/countries';
 
 interface LookupStore {
   entities?: () => LookupTable[];
@@ -36,8 +38,8 @@ interface LookupStore {
             (optionSelected)="selectLookupItem($any($event).option.value)"
             (closed)="restoreSelectedValue()"
           >
-            @for (lookupItem of filteredLookupItems(); track lookupItem.key) {
-              <mat-option [value]="lookupItem.key">{{ lookupDisplayValue(lookupItem) }}</mat-option>
+            @for (lookupItem of filteredLookupItems(); track lookupKeyOf(lookupItem)) {
+              <mat-option [value]="lookupKeyOf(lookupItem)">{{ lookupDisplayValue(lookupItem) }}</mat-option>
             }
           </mat-autocomplete>
         </mat-form-field>
@@ -61,6 +63,7 @@ export class LookupComponent<Entity extends BaseEntity> extends BaseFormControlC
   readonly displayControl = new FormControl<string>('', { nonNullable: true });
   readonly filterText = signal('');
   private readonly destroyRef = inject(DestroyRef);
+  private readonly activeLang = injectActiveLang();
 
   private readonly lookupStore = computed<LookupStore | undefined>(() => this.descriptorRegistry.getStore<LookupStore>(this.config().linkedEntityType));
   readonly lookupItems = computed<LookupTable[]>(() => this.lookupStore()?.entities?.() ?? []);
@@ -140,7 +143,9 @@ export class LookupComponent<Entity extends BaseEntity> extends BaseFormControlC
   }
 
   lookupDisplayValue(lookupItem: LookupTable): string {
-    return lookupItem.value === undefined || lookupItem.value === null ? lookupItem.key : String(lookupItem.value);
+    const key = this.lookupKeyOf(lookupItem);
+    if (this.isCountryLookup()) return countryName(key, this.activeLang());
+    return lookupItem.value === undefined || lookupItem.value === null ? key : String(lookupItem.value);
   }
 
   private selectedLookupItem(): LookupTable | undefined {
@@ -149,7 +154,7 @@ export class LookupComponent<Entity extends BaseEntity> extends BaseFormControlC
       return undefined;
     }
 
-    return this.lookupItems().find((lookupItem) => lookupItem.key === lookupKey || lookupItem.id === lookupKey) ?? this.lookupStore()?.loadById?.(lookupKey);
+    return this.lookupItems().find((lookupItem) => this.lookupKeyOf(lookupItem) === lookupKey || lookupItem.id === lookupKey) ?? this.lookupStore()?.loadById?.(lookupKey);
   }
 
   private lookupKey(): string {
@@ -174,10 +179,22 @@ export class LookupComponent<Entity extends BaseEntity> extends BaseFormControlC
   }
 
   private lookupFilterValue(lookupItem: LookupTable): string {
-    return [lookupItem.key, lookupItem.value, lookupItem.description]
-      .filter((value): value is string | number => value !== undefined && value !== null)
+    return [this.lookupKeyOf(lookupItem), this.lookupDisplayValue(lookupItem), lookupItem.description]
+      .filter((value): value is string => value !== undefined && value !== null)
       .map((value) => String(value).toLocaleLowerCase())
       .join(' ');
+  }
+
+  lookupKeyOf(lookupItem: LookupTable): string {
+    const key = lookupItem.key ?? lookupItem.code ?? lookupItem.id;
+    return key === undefined || key === null ? '' : String(key);
+  }
+
+  private isCountryLookup(): boolean {
+    return (
+      this.descriptorRegistry.getDescriptor(this.config().linkedEntityType)?.recordsTransferCode === 'country' ||
+      this.config().linkedEntityType?.toLocaleLowerCase() === 'country'
+    );
   }
 
   private loadLookupTable(): void {
@@ -187,6 +204,6 @@ export class LookupComponent<Entity extends BaseEntity> extends BaseFormControlC
     }
 
     const asOf = asOfDay(this.config().asOfAttribute, this.formGroup);
-    lookupStore.load(asOf ? { asOf } : {});
+    lookupStore.load({ allPages: true, ...(asOf ? { asOf } : {}) });
   }
 }
