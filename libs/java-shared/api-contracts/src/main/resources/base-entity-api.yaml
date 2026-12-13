@@ -1597,6 +1597,12 @@ components:
             means no snapshot. Each name must be an attribute of linkedEntityType.
           items:
             type: string
+        linkedEntityLabel:
+          type: string
+          description: >
+            For a REFERENCE to a linked type: the label a foreign-key control shows instead of the linked type's name.
+            Translated under the attribute's own key when the translations have one; this text is the fallback. Empty
+            or absent means the linked type's name.
         isLinkToDetails:
           type: boolean
           default: false

@@ -38,6 +38,7 @@ class BaseEntityAttributeCopyTest {
             .enumValues(List.of("a", "b"))
             .dateFormat(new DateFormat(DateStyle.SHORT, TimeStyle.SHORT))
             .linkedEntityType("currency")
+            .linkedEntityLabel("Currency")
             .asOfAttribute("invoiceDate")
             .isLinkToDetails(true)
             .hideInTable(true)

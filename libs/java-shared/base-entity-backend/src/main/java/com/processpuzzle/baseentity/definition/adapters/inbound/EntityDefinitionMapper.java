@@ -89,6 +89,11 @@ public class EntityDefinitionMapper {
         return values == null || values.isEmpty() ? null : new java.util.ArrayList<>(values);
     }
 
+    /** A blank label is no label: the domain keeps "not set" as null, as for the other optional texts. */
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
+    }
+
     public BaseEntityAttribute toDomain(BaseEntityAttributeInput input) {
         if (input == null) {
             return null;
@@ -109,6 +114,7 @@ public class EntityDefinitionMapper {
             .linkedEntityType(input.getLinkedEntityType())
             .asOfAttribute(input.getAsOfAttribute())
             .snapshotFields(input.getSnapshotFields() == null ? java.util.List.of() : java.util.List.copyOf(input.getSnapshotFields()))
+            .linkedEntityLabel(blankToNull(input.getLinkedEntityLabel()))
             .isLinkToDetails(Boolean.TRUE.equals(input.getIsLinkToDetails()))
             .hideInTable(Boolean.TRUE.equals(input.getHideInTable()))
             .defaultAvatar(input.getDefaultAvatar())
@@ -196,6 +202,7 @@ public class EntityDefinitionMapper {
         // change its fingerprint (canonical JSON omits nulls but writes []).
         model.setSnapshotFields(attribute.getSnapshotFields() == null || attribute.getSnapshotFields().isEmpty()
                 ? null : new java.util.ArrayList<>(attribute.getSnapshotFields()));
+        model.setLinkedEntityLabel(attribute.getLinkedEntityLabel());
         model.setIsLinkToDetails(attribute.isLinkToDetails());
         model.setHideInTable(attribute.isHideInTable());
         model.setDefaultAvatar(attribute.getDefaultAvatar());
