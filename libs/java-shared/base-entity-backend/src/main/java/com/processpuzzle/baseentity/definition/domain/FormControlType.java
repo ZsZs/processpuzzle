@@ -79,5 +79,10 @@ public enum FormControlType {
     TITLE,
     LABEL,
     ADDITIONAL_PROPERTIES,
-    FLEX_BOX
+    FLEX_BOX,
+    /**
+     * The state of an entity governed by a state machine: valueKind ENUM, single-valued, no linkedEntityType. The form
+     * offers the states the machine allows from the current one; the machine's {@code stateAttributeKey} names it.
+     */
+    STATE
 }
