@@ -1,6 +1,7 @@
 package com.processpuzzle.rule.usecase;
 
 import com.processpuzzle.core.definition.Channel;
+import com.processpuzzle.core.tenancy.DataSpaceDirectory;
 import com.processpuzzle.rule.domain.PlatformRules;
 import com.processpuzzle.rule.domain.RuleDefinition;
 import com.processpuzzle.rule.domain.RuleDefinitionRepository;
@@ -9,9 +10,11 @@ import com.processpuzzle.rule.usecase.engine.RuleEngine;
 import com.processpuzzle.rule.usecase.engine.RuleKey;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -181,6 +184,27 @@ class EvaluateObjectTest {
                 .containsExactly("id-is-lowercase", "max-quantity");
         // The platform rule keeps its own key, but is judged with the tenant's units.
         verify(ruleEngine).evaluate(RuleKey.of(PlatformRules.ORG_KEY, "id-is-lowercase"), "entity.quantity <= 5", ENTITY, "demo");
+    }
+
+    @Test
+    void evaluatesTheCommonsRulesAlongsideTheTenantsOwn() {
+        stubRules(rule("max-quantity", Severity.ERROR, "too many", null, true));
+        RuleDefinition commonRule = new RuleDefinition("sailrc-common", "race-deadline-before-from", "Deadline before start", null,
+                "Order", "false", Severity.ERROR, "Deadline must be before start", null, null, false, true, List.of());
+        when(repository.findByOrgKeyAndContextAndChannel("sailrc-common", "Order", Channel.RELEASED)).thenReturn(List.of(commonRule));
+        DataSpaceDirectory directory = mock(DataSpaceDirectory.class);
+        when(directory.commonsOf("demo")).thenReturn(Set.of("sailrc-common"));
+        @SuppressWarnings("unchecked")
+        ObjectProvider<DataSpaceDirectory> dataSpaces = mock(ObjectProvider.class);
+        when(dataSpaces.getIfAvailable()).thenReturn(directory);
+        when(ruleEngine.evaluate(any(), anyString(), any(), eq("demo"))).thenReturn(false);
+        EvaluateObject evaluator = new EvaluateObject(repository, ruleEngine, dataSpaces);
+
+        EvaluationOutcome outcome = evaluator.execute("demo", "Order", ENTITY);
+
+        assertThat(outcome.violations()).extracting(RuleViolation::ruleId)
+                .containsExactly("race-deadline-before-from", "max-quantity");
+        verify(ruleEngine).evaluate(RuleKey.of("sailrc-common", "race-deadline-before-from"), "false", ENTITY, "demo");
     }
 
     @Test
