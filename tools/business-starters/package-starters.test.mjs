@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { StarterError, checkPrefixes, packageStarters, readStarter } from './package-starters.mjs';
+import { StarterError, applyYanks, checkPrefixes, packageStarters, readStarter } from './package-starters.mjs';
 
 const HEAD = `manifestVersion: 3
 id: inventory
@@ -187,4 +187,17 @@ test('an export of an organization is never published', () => {
 test('a scope belongs to an export, which is not published', () => {
   assert.throws(() => readStarter(starter({ 'manifest.yaml': HEAD + 'scope: organization\n' + CONTENTS })),
     refusalContaining("'scope' belongs to a manifest of kind 'export'"));
+});
+
+test('a yank marks the listed catalog version yanked and leaves the others alone', () => {
+  const catalog = { catalogVersion: 1, starters: [{ id: 'sail', versions: [{ version: '0.1.13', status: 'published' }, { version: '0.1.14', status: 'published' }] }] };
+  applyYanks(catalog, { sail: ['0.1.14'] });
+  assert.equal(catalog.starters[0].versions[0].status, 'published');
+  assert.equal(catalog.starters[0].versions[1].status, 'yanked');
+});
+
+test('a yank naming a version the catalog does not have is refused', () => {
+  const catalog = { catalogVersion: 1, starters: [{ id: 'sail', versions: [{ version: '0.1.13', status: 'published' }] }] };
+  assert.throws(() => applyYanks(catalog, { sail: ['0.1.99'] }), StarterError);
+  assert.throws(() => applyYanks(catalog, { other: ['0.1.13'] }), StarterError);
 });
