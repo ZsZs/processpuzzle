@@ -19,7 +19,7 @@ import { EntityLabelPipe } from '../../i18n/entity-label.pipe';
       <div class="row" [formGroup]="formGroup" (focusin)="hasFocus.set(true)" (focusout)="onFocusOut($event)">
         <div class="foreign-key-control">
           <mat-form-field class="foreign-key-field">
-            <mat-label>{{ config().linkedEntityLabel ? (config().i18nKey() | ppLabel: config().linkedEntityLabel) : foreignKeyLabel() }}</mat-label>
+            <mat-label>{{ config().linkedEntityLabel ? (config().i18nKey() | ppLabel: (config().linkedEntityLabel ?? '')) : foreignKeyLabel() }}</mat-label>
             @if (config().linkedEntityIcon) {
               <mat-icon matPrefix aria-hidden="true">{{ config().linkedEntityIcon }}</mat-icon>
             }
