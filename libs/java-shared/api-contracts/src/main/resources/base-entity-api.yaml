@@ -1370,6 +1370,7 @@ components:
         - LABEL
         - ADDITIONAL_PROPERTIES
         - FLEX_BOX
+        - STATE
 
     MapProvider:
       type: string
