@@ -1,7 +1,9 @@
+import { HttpContext } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { firstValueFrom, from, Observable } from 'rxjs';
 import { BaseEntityRestService, PersistedEntity } from '@processpuzzle/base-entity';
-import { Document, DocumentBlock, DocumentProperties, DocumentSignature, DocumentSignatureSubject, DocumentTranslation } from './base-document';
+import { EXPECTED_ERROR_IDS } from '@processpuzzle/util';
+import { DOCUMENT_TRANSLATION_NOT_FOUND_ERROR_ID, Document, DocumentBlock, DocumentProperties, DocumentSignature, DocumentSignatureSubject, DocumentTranslation } from './base-document';
 import { BaseDocumentMapper } from './base-document.mapper';
 
 @Injectable({ providedIn: 'root' })
@@ -64,12 +66,13 @@ export class BaseDocumentService extends BaseEntityRestService<Document> {
   /**
    * One locale's block list, fetched on its own rather than read off an entity in the store: `listDocuments`
    * returns summaries with no block content, and the store loads through exactly that call, so a document
-   * held in the store never has blocks to read. Rejects with a 404 when the locale has no translation —
-   * see {@link addTranslation}, and DocumentContentTabComponent for how the editor treats that case.
+   * held in the store never has blocks to read. Rejects with `document.translation.not-found` when the locale has
+   * no translation — see {@link addTranslation}, and DocumentContentTabComponent for how the editor treats that case.
    */
   async getTranslation(documentId: string, locale: string, draft = true): Promise<DocumentTranslation> {
     const fullUrl = this.translationUrl(documentId, locale);
-    return firstValueFrom(this.httpClient.get<DocumentTranslation>(fullUrl, { headers: this.headers, params: { draft } }));
+    const context = new HttpContext().set(EXPECTED_ERROR_IDS, [DOCUMENT_TRANSLATION_NOT_FOUND_ERROR_ID]);
+    return firstValueFrom(this.httpClient.get<DocumentTranslation>(fullUrl, { headers: this.headers, params: { draft }, context }));
   }
 
   /**

@@ -164,7 +164,10 @@ describe('DocumentContentTabComponent', () => {
 
   it('enables publishing a locale after the editor creates its first draft', async () => {
     await render();
-    expectTranslationRequest().flush({ message: 'no translation' }, { status: 404, statusText: 'Not Found' });
+    expectTranslationRequest().flush(
+      { errorId: 'document.translation.not-found', errorText: 'No translation for this locale' },
+      { status: 404, statusText: 'Not Found' },
+    );
     await settleAndRender();
 
     const publishButton = fixture.nativeElement.querySelector('[data-testid="document-publish"]') as HTMLButtonElement;
@@ -191,7 +194,10 @@ describe('DocumentContentTabComponent', () => {
   it('treats a missing translation as an empty draft rather than an error', async () => {
     await render();
 
-    expectTranslationRequest().flush({ message: 'no translation' }, { status: 404, statusText: 'Not Found' });
+    expectTranslationRequest().flush(
+      { errorId: 'document.translation.not-found', errorText: 'No translation for this locale' },
+      { status: 404, statusText: 'Not Found' },
+    );
     await settleAndRender();
 
     expect(editor()).not.toBeNull();
@@ -211,5 +217,20 @@ describe('DocumentContentTabComponent', () => {
 
     expect(editor()).toBeNull();
     expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('surfaces a 404 for a missing document instead of treating it as an uncreated translation', async () => {
+    await render();
+
+    expectTranslationRequest().flush(
+      { errorId: 'document.not-found', errorText: 'Document not found' },
+      { status: 404, statusText: 'Not Found' },
+    );
+    await settleAndRender();
+
+    expect(editor()).toBeNull();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Not created');
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('Document not found');
   });
 });

@@ -30,7 +30,7 @@ export interface PlatformHttpOptions {
  * 2. `authTokenInterceptor`: attaches the bearer token to this platform's own API
  * 3. `sessionExpiredInterceptor`: sends the user to sign in again when that API answers 401. It is outside the next
  *    one so that its message is not replaced by the generic snackbar
- * 4. `centralHttpErrorInterceptor`: logs and reports every failure
+ * 4. `centralHttpErrorInterceptor`: logs and reports failures unless the request marks their status or error id as expected
  * 5. {@link PlatformHttpOptions.trailingInterceptors}: inside the central one, so an error they turn into a normal
  *    answer (an unpublished registry's 404 becoming an empty catalog) is never reported
  *
