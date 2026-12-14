@@ -112,6 +112,7 @@ export { EntityScreenResolver, type EntityScreens } from './lib/base-entity-scre
 export { ENTITY_TAB_CONTRIBUTORS, type EntityTabContributor } from './lib/base-entity-screens/entity-tab-contributor';
 export { ENTITY_STATE_CONTROL, pendingEntityStateTransitionOf, type EntityStateControl, type PendingEntityStateTransition } from './lib/base-form/state/entity-state-control';
 export { ENTITY_CALCULATED_CONTROL, type EntityCalculatedControl } from './lib/base-form/calculated/entity-calculated-control';
+export { ENTITY_READ_ONLY_ATTRIBUTES, type EntityReadOnlyAttributes } from './lib/base-form/read-only/entity-read-only-attributes';
 export { ENTITY_REFERENCE_CONTROLS, type EntityReferenceControl } from './lib/base-form/reference/entity-reference-control';
 export { entityScreenRoute, type EntityScreenRouteOptions } from './lib/base-entity-screens/entity-screen-routes';
 export { BaseEntityScreensComponent, ENTITY_DESCRIPTOR_ROUTE_DATA_KEY, REQUESTED_ENTITY_ROUTE_DATA_KEY } from './lib/base-entity-screens/entity-screens.component';
