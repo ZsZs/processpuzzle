@@ -149,6 +149,8 @@ export enum DocumentStatus {
   PUBLISHED_WITH_DRAFT_CHANGES = 'PUBLISHED_WITH_DRAFT_CHANGES',
 }
 
+export const DOCUMENT_TRANSLATION_NOT_FOUND_ERROR_ID = 'document.translation.not-found';
+
 /**
  * One locale's block list plus its publication state — the unit every block operation is scoped to.
  * `revision` is an editorial counter over content edits, not an optimistic-locking token; the document's

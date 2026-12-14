@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { PersistedEntity } from '@processpuzzle/base-entity';
-import { RUNTIME_CONFIGURATION } from '@processpuzzle/util';
+import { EXPECTED_ERROR_IDS, RUNTIME_CONFIGURATION } from '@processpuzzle/util';
 import { firstValueFrom } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Document, DocumentInputPort, DocumentKind, DocumentStatus, PortType } from './base-document';
@@ -128,6 +128,7 @@ describe('BaseDocumentService', () => {
     const request = controller.expectOne((candidate) => candidate.url === `${serviceRoot}/documents/q3-plan/translations/hu`);
     expect(request.request.method).toBe('GET');
     expect(request.request.params.get('draft')).toBe('true');
+    expect(request.request.context.get(EXPECTED_ERROR_IDS)).toEqual(['document.translation.not-found']);
     request.flush({ locale: 'hu', status: 'DRAFT', blocks: [{ id: 'intro', kind: 'TEXT' }] });
 
     expect((await pending).blocks).toHaveLength(1);

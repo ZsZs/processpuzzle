@@ -2,9 +2,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { httpErrorId, httpErrorMessage } from '@processpuzzle/util';
 import { BaseDocumentStore } from '../domain/base-document.store';
 import { BaseDocumentService } from '../domain/base-document.service';
-import { DOCUMENT_SOURCE_LOCALES, Document, DocumentBlock, DocumentStatus } from '../domain/base-document';
+import { DOCUMENT_SOURCE_LOCALES, DOCUMENT_TRANSLATION_NOT_FOUND_ERROR_ID, Document, DocumentBlock, DocumentStatus } from '../domain/base-document';
 import { DocumentEditorComponent } from './document-editor/document-editor.component';
 
 const DOCUMENT_LANGUAGE_NAMES: Record<(typeof DOCUMENT_SOURCE_LOCALES)[number], string> = {
@@ -218,15 +219,14 @@ export class DocumentContentTabComponent implements OnInit {
       this.publicationStatus.set(translation.status);
     } catch (error) {
       if (generation !== this.loadGeneration) return;
-      // A 404 is the documented answer for "this locale has never been translated" — an empty editor with a
-      // working Add button, not an error. Anything else (403 on a document the user may not read, a server
-      // fault) is a real failure and is shown as one.
-      if (error instanceof HttpErrorResponse && error.status === 404) {
+      // Only the translation-specific 404 means this locale is new. Other 404s (for example, an unreadable or
+      // missing document) and all other failures must remain visible as errors.
+      if (error instanceof HttpErrorResponse && error.status === 404 && httpErrorId(error) === DOCUMENT_TRANSLATION_NOT_FOUND_ERROR_ID) {
         this.blocks.set([]);
         this.translationExists.set(false);
         this.publishSuccess.set(false);
       } else {
-        this.loadError.set(error instanceof Error ? error.message : String(error));
+        this.loadError.set(httpErrorMessage(error));
       }
     } finally {
       if (generation === this.loadGeneration) this.isLoading.set(false);
