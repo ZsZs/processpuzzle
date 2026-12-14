@@ -35,8 +35,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>A reference to another record is written by that record's natural key, as the loader reads it
  * ({@code {$ref: {entity, key}}}), never by its id, so the file loads into another organization. A reference whose target
  * has no natural key, or no longer exists, cannot be written that way: the attribute is left out of the record and a warning
- * names it. Snapshot attributes, which the writer derives from the linked record, are left out too. A type held by a common
- * is the common's, not this organization's, and is not exported.
+ * names it. Snapshot attributes, which the writer derives from the linked record, are left out too. Of a type held by a
+ * common, only records owned by the requesting organization are exported.
  */
 @Component
 @Transactional(readOnly = true)
@@ -96,23 +96,27 @@ public class ExportRecordsUseCase implements RecordExportPort {
         Map<String, Integer> counts = new LinkedHashMap<>();
         List<Map<String, Object>> entities = new ArrayList<>();
         for (EntityDefinitionView definition : all.stream().filter(definition -> codes.isEmpty() || codes.contains(definition.code())).toList()) {
-            if (scope.isShared(orgKey, definition.code())) {
-                warnings.add("The type '" + definition.code() + "' is held by a common, so its records are not exported.");
-            } else {
-                List<Map<String, Object>> records = recordsOf(orgKey, definition, warnings);
-                if (!records.isEmpty()) {
-                    counts.put(definition.code(), records.size());
-                    records.forEach(payload -> entities.add(entry(definition.code(), payload)));
-                }
+            boolean shared = scope.isShared(orgKey, definition.code());
+            if (shared) {
+                warnings.add("The type '" + definition.code() + "' is held by a common; only records owned by '" + orgKey
+                        + "' are exported.");
+            }
+            List<Map<String, Object>> records = recordsOf(orgKey, definition, shared, warnings);
+            if (!records.isEmpty()) {
+                counts.put(definition.code(), records.size());
+                records.forEach(payload -> entities.add(entry(definition.code(), payload)));
             }
         }
         return new Exported(CanonicalYaml.of(Map.of("entities", entities), Set.of()), counts, warnings);
     }
 
-    private List<Map<String, Object>> recordsOf(String orgKey, EntityDefinitionView definition, List<String> warnings) {
+    private List<Map<String, Object>> recordsOf(String orgKey, EntityDefinitionView definition, boolean shared, List<String> warnings) {
         Set<String> snapshots = definitions.snapshotsOf(orgKey, definition.code()).keySet();
         List<Map<String, Object>> payloads = new ArrayList<>();
         for (EntityObject stored : scope.findAll(orgKey, definition.code())) {
+            if (shared && !orgKey.equals(stored.getOwnerOrgKey())) {
+                continue;
+            }
             payloads.add(payloadOf(orgKey, definition, stored, snapshots, warnings));
         }
         payloads.sort(Comparator.comparing(payload -> sortKey(definition, payload)));
@@ -166,7 +170,9 @@ public class ExportRecordsUseCase implements RecordExportPort {
             return Optional.empty();
         }
         Set<String> snapshots = definitions.snapshotsOf(orgKey, code).keySet();
+        boolean shared = scope.isShared(orgKey, code);
         return scope.findAll(orgKey, code).stream()
+                .filter(stored -> !shared || orgKey.equals(stored.getOwnerOrgKey()))
                 .filter(stored -> RecordPlanner.keyOf(code, attributes, stored.getPayload()).filter(key::equals).isPresent())
                 .findFirst()
                 .map(stored -> entry(code, payloadOf(orgKey, definition.get(), stored, snapshots, warnings)));

@@ -71,7 +71,26 @@ class ExportRecordsByKeyTest {
     }
 
     @Test
+    void aKeyExportsOnlyRecordsOwnedByTheRequestingOrganizationForASharedType() {
+        when(scope.isShared(ORG, "boat-class")).thenReturn(true);
+        when(scope.findAll(ORG, "boat-class")).thenReturn(List.of(
+                sharedRecord(ORG, "470"), sharedRecord("another-club", "49er"), sharedRecord(null, "420")));
+
+        RecordExport export = exporter.exportRecords(ORG,
+                Set.of(BOAT_CLASS_NAME, "boat-class\u0001name\u000149er", "boat-class\u0001name\u0001420"));
+
+        assertThat(export.missing()).containsExactlyInAnyOrder("boat-class\u0001name\u000149er", "boat-class\u0001name\u0001420");
+        assertThat(RecordsFile.parse(export.yaml())).singleElement()
+                .satisfies(record -> assertThat(record.payload()).containsEntry("name", "470"));
+    }
+
+    @Test
     void theKeyOfAStoredRecordIsTheKeyTheRecordIsFoundBy() {
         assertThat(RecordPlanner.keyOf("boat-class", List.of("name"), Map.of("name", "470"))).contains(BOAT_CLASS_NAME);
+    }
+
+    private static EntityObject sharedRecord(String ownerOrgKey, String name) {
+        return EntityObject.builder().id(UUID.randomUUID()).orgKey("sailing-common").ownerOrgKey(ownerOrgKey)
+                .entityDefinitionCode("boat-class").payload(Map.of("name", name)).build();
     }
 }
