@@ -12,6 +12,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { UnsavedChangesRegistry } from './unsaved-changes/unsaved-changes.registry';
 import { ENTITY_STATE_CONTROL, type PendingEntityStateTransition } from './state/entity-state-control';
 import { LabelComponent } from './label/label.component';
+import { EmbeddedAggregateAccessor } from '../base-entity-embedded/embedded-aggregate.accessor';
 
 describe('GenericEntityFormComponent', () => {
   const labelConfig = new BaseEntityAttrDescriptor('description', FormControlType.LABEL);
@@ -420,6 +421,25 @@ describe('GenericEntityFormComponent', () => {
 
       expect(component.saveDisabled()).toBe(false);
       expect(submitButton.disabled).toBe(false);
+    });
+
+    it('assigns the next sequence index to a new embedded row and enables Save', async () => {
+      const indexAttribute = new BaseEntityAttrDescriptor('index', FormControlType.TEXT_BOX, 'Index');
+      indexAttribute.required = true;
+      const embeddedAggregateAccessor = {
+        resolve: vi.fn().mockReturnValue({
+          context: { path: [], attrName: 'laps' },
+          rootPayload: { laps: [{ index: 1 }, { index: 3 }, { index: undefined }, { index: 'invalid' }] },
+        }),
+      };
+      const { component } = await setupFormComponentTest([indexAttribute], new TestEntity(), true, [
+        { provide: EmbeddedAggregateAccessor, useValue: embeddedAggregateAccessor },
+      ], { entityName: 'Lap', componentParent: 'Race', isEmbedded: true });
+
+      expect(component.baseEntityForm.get('index')?.value).toBe(4);
+      expect(component.baseEntityForm.get('index')?.dirty).toBe(true);
+      expect(component.saveDisabled()).toBe(false);
+      expect(embeddedAggregateAccessor.resolve).toHaveBeenCalledWith('Lap');
     });
 
     it('onDelete() deletes the current entity and navigates back', async () => {

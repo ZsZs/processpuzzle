@@ -26,6 +26,9 @@ import { DeleteConfirmationDialog, DeleteConfirmationDialogData } from '../dialo
 import { HasUnsavedChanges } from './unsaved-changes/unsaved-changes.guard';
 import { UnsavedChangesRegistry } from './unsaved-changes/unsaved-changes.registry';
 import { ENTITY_STATE_CONTROL, pendingEntityStateTransitionOf, type PendingEntityStateTransition } from './state/entity-state-control';
+import { EmbeddedAggregateAccessor } from '../base-entity-embedded/embedded-aggregate.accessor';
+import { readRows } from '../base-entity-embedded/embedded-aggregate';
+import { filterAttributeDescriptors } from '../base-entity/filter-attr-descriptor';
 
 @Component({
   selector: 'base-form',
@@ -77,6 +80,7 @@ export class BaseEntityFormComponent<Entity extends BaseEntity> implements OnIni
   hasUnsavedChanges!: Signal<boolean>;
 
   private readonly entityFormBuilder = inject(BaseEntityFormBuilder<Entity>);
+  private readonly embeddedAggregateAccessor = inject(EmbeddedAggregateAccessor);
   private readonly entityStateControl = inject(ENTITY_STATE_CONTROL, { optional: true });
   private readonly formBuilder = inject(FormBuilder);
   protected readonly formNavigator = inject(BaseFormNavigatorSingletonStore);
@@ -343,11 +347,34 @@ export class BaseEntityFormComponent<Entity extends BaseEntity> implements OnIni
     createOnly(this.entityDescriptor().attrDescriptors).forEach((name) => this.baseEntityForm.get(name)?.disable({ emitEvent: false }));
   }
 
+  /** Gives a new embedded row its next sequence index before the form is built and made saveable. */
+  private assignEmbeddedIndex(initialValues: Record<string, unknown> | undefined): BaseEntityAttrDescriptor | undefined {
+    if (!this.isNewObject() || !this.entityDescriptor().isEmbedded) return undefined;
+    const indexAttribute = filterAttributeDescriptors(this.entityDescriptor().attrDescriptors).find(
+      (attribute): attribute is BaseEntityAttrDescriptor => attribute instanceof BaseEntityAttrDescriptor && attribute.attrName === 'index' && attribute.required,
+    );
+    if (!indexAttribute) return undefined;
+
+    const currentValue = initialValues && Object.hasOwn(initialValues, indexAttribute.attrName) ? initialValues[indexAttribute.attrName] : Reflect.get(this.entity(), indexAttribute.attrName);
+    if (currentValue !== undefined && currentValue !== null) return undefined;
+
+    const aggregate = this.embeddedAggregateAccessor.resolve(this.entityDescriptor().entityName);
+    const rows = aggregate ? readRows(aggregate.rootPayload, aggregate.context.path, aggregate.context.attrName) : [];
+    const nextIndex = rows.reduce((highest, row) => {
+      const value = (row as Record<string, unknown>)[indexAttribute.attrName];
+      return typeof value === 'number' && Number.isFinite(value) ? Math.max(highest, value) : highest;
+    }, 0) + 1;
+
+    if (initialValues) initialValues[indexAttribute.attrName] = nextIndex;
+    return indexAttribute;
+  }
+
   private registerEffects(): void {
     effect(() => {
       if (this.entityId() && this.entityDescriptor() && this.entity())
         untracked(() => {
-          const snapshot = this.formNavigator.popFormSnapshot(this.entityDescriptor().entityName);
+          const initialValues = this.formNavigator.popFormSnapshot(this.entityDescriptor().entityName) ?? {};
+          const generatedIndex = this.assignEmbeddedIndex(initialValues);
           this.entityFormBuilder.buildForm(
             this.componentHost.viewContainerRef,
             this.baseEntityForm,
@@ -355,8 +382,9 @@ export class BaseEntityFormComponent<Entity extends BaseEntity> implements OnIni
             this.entityDescriptor().attrDescriptors,
             this.entity,
             this.entityDescriptor().entityName,
-            snapshot,
+            initialValues,
           );
+          if (generatedIndex) this.baseEntityForm.get(generatedIndex.attrName)?.markAsDirty();
           this.disableCreateOnlyAttributes();
         });
     });
