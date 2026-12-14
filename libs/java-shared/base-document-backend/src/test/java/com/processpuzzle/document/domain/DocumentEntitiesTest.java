@@ -108,12 +108,12 @@ class DocumentEntitiesTest {
     }
 
     @Test
-    void staleMeansTheSourceHasMovedOnSinceThisTranslationWasMade() {
+    void staleMeansTheSourceRevisionDiffersFromTheOneThisTranslationWasMadeFrom() {
         DocumentDraft translation = new DocumentDraft(ORG, ID, "de", DocumentContent.empty(), 2L);
 
         assertThat(translation.isOutOfDate(3L)).isTrue();
         assertThat(translation.isOutOfDate(2L)).isFalse();
-        assertThat(translation.isOutOfDate(1L)).isFalse();
+        assertThat(translation.isOutOfDate(1L)).isTrue();
         assertThat(translation.isOutOfDate(null)).isFalse();
     }
 

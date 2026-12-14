@@ -71,6 +71,22 @@ class DiscardDocumentDraftTest {
     }
 
     @Test
+    void discardingSourceDraftChangesLeavesTranslationsBasedOnThemOutOfDate() {
+        DocumentDraft source = draft();
+        source.replaceBlocks(List.of(text("edited")));
+        DocumentDraft translation = new DocumentDraft(ORG, ID, "de", DocumentContent.empty(), source.getRevision());
+        PublishedDocument published = snapshot(1L);
+        stubFound(DocumentRoles.unrestricted(), source, published);
+
+        DocumentTranslationView view = discard(TestPolicies.permitAll()).execute(ORG, ID, "en");
+
+        assertThat(source.getRevision()).isEqualTo(1L);
+        assertThat(translation.isOutOfDate(source.getRevision())).isTrue();
+        assertThat(published.getPublishedRevision()).isEqualTo(1L);
+        assertThat(view.status()).isEqualTo(DocumentStatus.PUBLISHED);
+    }
+
+    @Test
     void discardingTheDefaultTranslationsEditsReturnsTheDocumentToPublished() {
         DocumentDraft draft = draft();
         draft.replaceBlocks(List.of(text("edited")));
