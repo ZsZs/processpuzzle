@@ -1,7 +1,12 @@
 package com.processpuzzle.document.adapter.outbound;
 
 import com.processpuzzle.core.definition.HostEntityTypes;
+import com.processpuzzle.document.usecase.FindDocument;
+import com.processpuzzle.document.usecase.exception.DocumentNotFoundException;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
@@ -12,9 +17,26 @@ import org.springframework.stereotype.Component;
 public class DocumentEntityType implements HostEntityTypes {
 
     public static final String NAME = "Document";
+    private final FindDocument findDocument;
+
+    public DocumentEntityType(FindDocument findDocument) {
+        this.findDocument = findDocument;
+    }
 
     @Override
     public Set<String> names() {
         return Set.of(NAME);
+    }
+
+    @Override
+    public Optional<Map<String, Object>> findVisiblePayload(String orgKey, String entityType, UUID id) {
+        if (!NAME.equals(entityType)) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(Map.of("title", findDocument.execute(orgKey, id.toString(), null, false).document().getTitle()));
+        } catch (DocumentNotFoundException notVisible) {
+            return Optional.empty();
+        }
     }
 }

@@ -13,6 +13,7 @@ import com.processpuzzle.baseentity.common.ConflictException;
 import com.processpuzzle.baseentity.common.ForbiddenException;
 import com.processpuzzle.baseentity.instances.usecases.outbound.EntityDefinitionView;
 import com.processpuzzle.baseentity.instances.usecases.outbound.EntityDefinitionLookupPort;
+import com.processpuzzle.core.definition.HostEntityTypes;
 import com.processpuzzle.core.definition.RecordStates;
 import com.processpuzzle.baseentity.instances.usecases.outbound.EntityDefinitionLookupPort.SharingView;
 import org.springframework.beans.factory.ObjectProvider;
@@ -38,23 +39,30 @@ public class EntityObjectScope {
     private final EntityObjectRepository repository;
     private final EntityDefinitionLookupPort definitions;
     private final ObjectProvider<RecordStates> recordStates;
+    private final List<HostEntityTypes> hostEntityTypes;
 
     @Autowired
     public EntityObjectScope(EntityObjectRepository repository, EntityDefinitionLookupPort definitions,
-                             ObjectProvider<RecordStates> recordStates) {
+                             ObjectProvider<RecordStates> recordStates, List<HostEntityTypes> hostEntityTypes) {
         this.repository = repository;
         this.definitions = definitions;
         this.recordStates = recordStates;
+        this.hostEntityTypes = hostEntityTypes;
+    }
+
+    public EntityObjectScope(EntityObjectRepository repository, EntityDefinitionLookupPort definitions,
+                             ObjectProvider<RecordStates> recordStates) {
+        this(repository, definitions, recordStates, List.of());
     }
 
     /** A scope of a host without state machines: a type limited to some states is then visible to its owners only. */
     public EntityObjectScope(EntityObjectRepository repository, EntityDefinitionLookupPort definitions) {
-        this(repository, definitions, null);
+        this(repository, definitions, null, List.of());
     }
 
     /** A scope in which no type is shared. */
     public EntityObjectScope(EntityObjectRepository repository) {
-        this(repository, (orgKey, code, channel) -> Optional.empty());
+        this(repository, (orgKey, code, channel) -> Optional.empty(), null, List.of());
     }
 
     /**
@@ -229,6 +237,16 @@ public class EntityObjectScope {
         return repository.findByIdAndOrgKey(id, storageOrgKey(orgKey, entityDefinitionCode))
             .filter(object -> object.getEntityDefinitionCode().equals(entityDefinitionCode))
             .filter(object -> isVisibleTo(orgKey, entityDefinitionCode, object));
+    }
+
+    /** The payload of a linked object, including host-managed types such as Document, for a reference snapshot. */
+    public Optional<Map<String, Object>> findSnapshotPayload(String orgKey, String entityDefinitionCode, UUID id) {
+        return find(orgKey, entityDefinitionCode, id).map(EntityObject::getPayload)
+            .or(() -> hostEntityTypes.stream()
+                .filter(hostType -> hostType.names().contains(entityDefinitionCode))
+                .map(hostType -> hostType.findVisiblePayload(orgKey, entityDefinitionCode, id))
+                .flatMap(Optional::stream)
+                .findFirst());
     }
 
     /** The objects of the type that are not retired. */
