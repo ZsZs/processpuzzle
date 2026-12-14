@@ -41,12 +41,13 @@ class CreateSnapshotOrderTest {
                 List.of(new EntityAttributeView("boat", ValueKindView.REFERENCE, false, false, "boat", true)));
         EntityObject boat = mock(EntityObject.class);
         EntityObject saved = mock(EntityObject.class);
-        when(boat.getPayload()).thenReturn(Map.of("name", "Blue"));
+        Map<String, Object> boatPayload = Map.of("name", "Blue");
+        when(boat.getPayload()).thenReturn(boatPayload);
         when(saved.getId()).thenReturn(UUID.randomUUID());
         when(lookup.findByCode(ORG, "registration")).thenReturn(Optional.of(registration));
         when(lookup.snapshotsOf(ORG, "registration")).thenReturn(Map.of("boat", new SnapshotView("boat", List.of("name"))));
         when(scope.requireWritable(ORG, "registration")).thenReturn(ORG);
-        when(scope.find(ORG, "boat", BOAT)).thenReturn(Optional.of(boat));
+        when(scope.findSnapshotPayload(ORG, "boat", BOAT)).thenReturn(Optional.of(boatPayload));
         when(repository.saveAndFlush(any())).thenReturn(saved);
 
         new CreateEntityInstanceUseCase(repository, scope, lookup, validator, events)

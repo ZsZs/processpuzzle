@@ -1,6 +1,9 @@
 package com.processpuzzle.core.definition;
 
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Entity type names a module of the host serves itself, with no organization defining them: a document, whose editor and
@@ -15,4 +18,9 @@ public interface HostEntityTypes {
 
     /** The names the host resolves a reference to, as a definition writes them in {@code linkedEntityType}. */
     Set<String> names();
+
+    /** A visible host record's payload for a reference snapshot, or empty when this host cannot expose it. */
+    default Optional<Map<String, Object>> findVisiblePayload(String orgKey, String entityType, UUID id) {
+        return Optional.empty();
+    }
 }

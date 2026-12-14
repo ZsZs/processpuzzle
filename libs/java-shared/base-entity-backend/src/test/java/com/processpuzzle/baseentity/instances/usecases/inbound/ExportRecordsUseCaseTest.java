@@ -109,13 +109,19 @@ class ExportRecordsUseCaseTest {
     }
 
     @Test
-    void aTypeHeldByACommonIsNotExported() {
+    void aSharedTypeExportsOnlyRecordsOwnedByTheRequestingOrganization() {
         when(scope.isShared(ORG, "boat-class")).thenReturn(true);
+        when(scope.findAll(ORG, "boat-class")).thenReturn(List.of(
+                stored(UUID.randomUUID(), "boat-class", ORG, Map.of("name", "470")),
+                stored(UUID.randomUUID(), "boat-class", "another-club", Map.of("name", "49er")),
+                stored(UUID.randomUUID(), "boat-class", null, Map.of("name", "420"))));
 
         ExportRecordsUseCase.Exported exported = exporter.export(ORG, Set.of("boat-class"));
 
-        assertThat(exported.counts()).isEmpty();
+        assertThat(exported.counts()).containsExactly(Map.entry("boat-class", 1));
         assertThat(exported.warnings()).singleElement().satisfies(warning -> assertThat(warning).contains("held by a common"));
+        assertThat(RecordsFile.parse(exported.yaml())).singleElement()
+                .satisfies(record -> assertThat(record.payload()).containsEntry("name", "470"));
     }
 
     @Test
@@ -136,6 +142,10 @@ class ExportRecordsUseCaseTest {
     }
 
     private static EntityObject stored(UUID id, String code, Map<String, Object> payload) {
-        return EntityObject.builder().id(id).entityDefinitionCode(code).payload(payload).build();
+        return stored(id, code, null, payload);
+    }
+
+    private static EntityObject stored(UUID id, String code, String ownerOrgKey, Map<String, Object> payload) {
+        return EntityObject.builder().id(id).entityDefinitionCode(code).ownerOrgKey(ownerOrgKey).payload(payload).build();
     }
 }
