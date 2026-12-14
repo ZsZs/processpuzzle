@@ -2,7 +2,7 @@ import { patchState, signalStore, signalStoreFeature, withHooks, withMethods, wi
 import { inject } from '@angular/core';
 import { ActivatedRoute, ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
 import { BaseUrlSegments } from './base-url-segments';
-import { type NavigationPayload } from './navigation-payload';
+import { NavigatorCommand, type NavigationPayload } from './navigation-payload';
 import { EntityRouteRegistry } from './entity-route.registry';
 import { withDevtools } from '@angular-architects/ngrx-toolkit';
 import { type EmbeddedBreadcrumbLevel, readEmbeddedBreadcrumb } from '../base-entity-embedded/embedded-route-context';
@@ -42,6 +42,8 @@ export interface NavigationState {
   responsePayloads: Map<string, NavigationPayload>;
   requestPayloads: Map<string, NavigationPayload>;
   returnTo: string;
+  /** Previous return targets retained across nested navigator screens. */
+  returnToStack: string[];
   /** The values each form left for a round trip, keyed by the entity of the form that left them: each takes its own. */
   formSnapshots: Record<string, Record<string, unknown>>;
   /** Set when a picker sends the user to a list to choose from, until the router navigates on its own. */
@@ -59,6 +61,7 @@ const INITIAL_NAVIGATION_STATE: NavigationState = {
   responsePayloads: new Map<string, NavigationPayload>(),
   requestPayloads: new Map<string, NavigationPayload>(),
   returnTo: '',
+  returnToStack: [],
   formSnapshots: {},
   roundTripOpen: false,
 };
@@ -152,6 +155,7 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       patchState(store, {
         requestPayloads: new Map<string, NavigationPayload>(),
         responsePayloads: new Map<string, NavigationPayload>(),
+        returnToStack: [],
         formSnapshots: {},
         roundTripOpen: false,
       });
@@ -312,6 +316,13 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       return router.parseUrl(url).toString();
     }
 
+    /** Whether a picker-created form is returning to the list that launched it. */
+    function isPickerListUrl(url: string | undefined, entityName: string): boolean {
+      if (!url || !entityName || !store.roundTripOpen()) return false;
+      const listUrl = `${determineBaseUrl(entityName)}/${snakeCaseName(entityName)}/${BaseUrlSegments.ListForm}`;
+      return pathOf(canonicalUrl(url)) === pathOf(canonicalUrl(listUrl));
+    }
+
     function initializeNavigationTracking(): void {
       routerEventsSubscription ??= router.events.subscribe((event) => {
         if (!(event instanceof NavigationEnd)) {
@@ -337,8 +348,10 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       const goTo = store.returnTo() ? store.returnTo() : defaultUrl;
       const requestPayloads = clonePayloads(store.requestPayloads());
       const lastKey = lastKeyOf(requestPayloads);
-      if (lastKey !== undefined) requestPayloads.delete(lastKey);
-      patchState(store, { requestPayloads, returnTo: '' });
+      if (lastKey !== undefined && !isPickerListUrl(goTo, store.entityName())) requestPayloads.delete(lastKey);
+      const returnToStack = store.returnToStack();
+      const returnTo = returnToStack[returnToStack.length - 1] ?? '';
+      patchState(store, { requestPayloads, returnTo, returnToStack: returnToStack.slice(0, -1) });
       if (goTo) {
         pendingNavigatorUrl = goTo;
         await router
@@ -362,7 +375,7 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       const level = store.breadcrumb()[index];
       if (!level) return;
 
-      patchState(store, { entityName: level.entityName, returnTo: '' });
+      patchState(store, { entityName: level.entityName, returnTo: '', returnToStack: [] });
       await navigate(level.url);
     }
 
@@ -472,6 +485,7 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       const key = attrName ?? lastKeyOf(requestPayloads);
       if (key === undefined || !requestPayloads.has(key)) return undefined;
       const payload = requestPayloads.get(key);
+      if (store.roundTripOpen() && payload?.command === NavigatorCommand.SELECT_OR_CREATE) return payload;
       requestPayloads.delete(key);
       patchState(store, { requestPayloads });
       return payload;
@@ -494,11 +508,10 @@ export const BaseFormNavigatorSingletonStore = signalStore(
     }
 
     async function navigateToUrl(url: string, returnTo?: string) {
-      if (returnTo) {
-        patchState(store, { returnTo });
-      } else {
-        patchState(store, { returnTo: router.url });
-      }
+      const nextReturnTo = returnTo || router.url;
+      const previousReturnTo = store.returnTo();
+      const returnToStack = previousReturnTo && previousReturnTo !== nextReturnTo ? [...store.returnToStack(), previousReturnTo] : store.returnToStack();
+      patchState(store, { returnTo: nextReturnTo, returnToStack });
       await navigate(url);
     }
 
