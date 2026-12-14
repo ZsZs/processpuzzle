@@ -22,6 +22,17 @@
     },
     "content": {
       "loading": "Loading content…",
+      "language": "Language",
+      "publish": "Publish",
+      "publishing": "Publishing…",
+      "published": "Translation published",
+      "status": {
+        "label": "Publication status",
+        "not_created": "Not created",
+        "draft": "Draft",
+        "published": "Published",
+        "published_with_draft_changes": "Published with draft changes"
+      },
       "add_text_block": "Add text block",
       "add_widget_block": "Add widget"
     },
