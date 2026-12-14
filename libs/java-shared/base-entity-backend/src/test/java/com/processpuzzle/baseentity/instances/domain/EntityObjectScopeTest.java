@@ -4,11 +4,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import com.processpuzzle.baseentity.common.ConflictException;
 import com.processpuzzle.baseentity.common.ForbiddenException;
 import com.processpuzzle.baseentity.instances.usecases.outbound.EntityDefinitionView;
 import com.processpuzzle.baseentity.instances.usecases.outbound.EntityDefinitionLookupPort;
+import com.processpuzzle.core.definition.HostEntityTypes;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -76,6 +78,29 @@ class EntityObjectScopeTest {
         when(repository.findByIdAndOrgKey(id, ORG)).thenReturn(Optional.of(object(ORG, "order")));
 
         assertThat(scope.find(ORG, "partner", id)).isEmpty();
+    }
+
+    @Test
+    void findSnapshotPayload_usesAHostEntityTypeWhenNoEntityObjectExists() {
+        UUID documentId = UUID.randomUUID();
+        HostEntityTypes documents = new HostEntityTypes() {
+            @Override
+            public Set<String> names() {
+                return Set.of("Document");
+            }
+
+            @Override
+            public Optional<Map<String, Object>> findVisiblePayload(String orgKey, String entityType, UUID referencedId) {
+                return ORG.equals(orgKey) && "Document".equals(entityType) && documentId.equals(referencedId)
+                    ? Optional.of(Map.of("title", "Notice of Race"))
+                    : Optional.empty();
+            }
+        };
+        EntityObjectScope scopeWithHostEntities = new EntityObjectScope(repository, definitions, null, List.of(documents));
+        when(repository.findByIdAndOrgKey(documentId, ORG)).thenReturn(Optional.empty());
+
+        assertThat(scopeWithHostEntities.findSnapshotPayload(ORG, "Document", documentId))
+            .contains(Map.of("title", "Notice of Race"));
     }
 
     @Test

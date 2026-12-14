@@ -48,7 +48,7 @@ public class CreateEntityInstanceUseCase {
         payload = EmbeddedItemIdentity.withIdentities(definition, payload, code -> definitionLookupPort.findByCode(orgKey, code));
         payload = CreationTimes.stamp(definition, payload, Instant.now());
         payload = EntitySnapshots.withSnapshots(payload, definitionLookupPort.snapshotsOf(orgKey, entityDefinitionCode), null,
-            (linkedType, id) -> scope.find(orgKey, linkedType, id).map(EntityObject::getPayload));
+            (linkedType, id) -> scope.findSnapshotPayload(orgKey, linkedType, id));
         payloadValidatorPort.validate(orgKey, definition, payload);
         payload = MeasureNormalizer.withDerivedValues(definition, payload, code -> definitionLookupPort.findByCode(orgKey, code));
         scope.requireUniqueKeys(orgKey, entityDefinitionCode, payload, null);
