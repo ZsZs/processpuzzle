@@ -22,6 +22,17 @@
     },
     "content": {
       "loading": "Inhalt wird geladen…",
+      "language": "Sprache",
+      "publish": "Veröffentlichen",
+      "publishing": "Wird veröffentlicht…",
+      "published": "Übersetzung veröffentlicht",
+      "status": {
+        "label": "Veröffentlichungsstatus",
+        "not_created": "Nicht erstellt",
+        "draft": "Entwurf",
+        "published": "Veröffentlicht",
+        "published_with_draft_changes": "Veröffentlicht mit Entwurfsänderungen"
+      },
       "add_text_block": "Textblock hinzufügen",
       "add_widget_block": "Widget hinzufügen"
     },

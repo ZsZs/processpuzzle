@@ -10,10 +10,11 @@ import { FormControlType } from '../base-entity/abstact-attr.descriptor';
 import { BaseEntityAttrDescriptor } from '../base-entity/base-entity-attr.descriptor';
 import { BaseEntityDescriptor } from '../base-entity/base-entity.descriptor';
 import { BASE_ENTITY_FACADE_REGISTRY } from '../base-entity-facade/base-entity-facade-registry';
+import { DynamicEntityRegistry } from '../base-entity-definition/dynamic-entity.registry';
 import { EntityScreenResolver } from './entity-screens.resolver';
 import { ENTITY_TAB_CONTRIBUTORS, type EntityTabContributor } from './entity-tab-contributor';
 import { EntityDefinition } from '../base-entity-definition/entity-definition';
-import { TEST_ENTITY_DEFINITIONS } from '../base-entity-definition/test-entity-definition';
+import { ORDER_DEFINITION, ORDER_LINE_DEFINITION, TEST_ENTITY_DEFINITIONS } from '../base-entity-definition/test-entity-definition';
 import { FlexboxDescriptor, FlexDirection } from '../base-entity/flexboxDescriptor';
 import { ENTITY_STATE_CONTROL, type EntityStateControl } from '../base-form/state/entity-state-control';
 import { ENTITY_CALCULATED_CONTROL, type EntityCalculatedControl } from '../base-form/calculated/entity-calculated-control';
@@ -234,6 +235,24 @@ describe('EntityScreenResolver', () => {
 
       expect(attrOf(descriptor, 'status')?.formControlType).toBe(FormControlType.STATE);
       expect(attrOf(descriptor, 'name')?.formControlType).toBe(FormControlType.TEXT_BOX);
+    });
+
+    it('turns a metadata-defined embedded child attribute into a STATE control', async () => {
+      const childDefinition = {
+        ...ORDER_LINE_DEFINITION,
+        attributes: [...ORDER_LINE_DEFINITION.attributes!, { code: 'phase', name: 'Phase', displayOrder: 4, valueKind: 'ENUM' as const, formControlType: 'DROPDOWN', enumValues: ['OPEN', 'CLOSED'] }],
+      };
+      const resolver = setup([
+        {
+          provide: ENTITY_STATE_CONTROL,
+          useValue: stateControlAnswering((descriptor) => (descriptor.entityName === 'Order Line' ? 'phase' : undefined)),
+        },
+      ]);
+
+      await resolve(resolver, 'Order', [childDefinition, ORDER_DEFINITION]);
+
+      const childDescriptor = TestBed.inject(DynamicEntityRegistry).descriptorOf('Order Line');
+      expect(childDescriptor?.attrDescriptors.find((attribute) => attribute.attrName === 'phase')?.formControlType).toBe(FormControlType.STATE);
     });
 
     it('finds the attribute inside a flexbox too, and accepts a synchronous answer', async () => {

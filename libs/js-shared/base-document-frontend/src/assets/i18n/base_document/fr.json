@@ -22,6 +22,17 @@
     },
     "content": {
       "loading": "Chargement du contenu…",
+      "language": "Langue",
+      "publish": "Publier",
+      "publishing": "Publication en cours…",
+      "published": "Traduction publiée",
+      "status": {
+        "label": "État de publication",
+        "not_created": "Non créé",
+        "draft": "Brouillon",
+        "published": "Publié",
+        "published_with_draft_changes": "Publié avec des modifications en brouillon"
+      },
       "add_text_block": "Ajouter un bloc de texte",
       "add_widget_block": "Ajouter un widget"
     },

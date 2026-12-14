@@ -44,6 +44,7 @@ export class DocumentContentStore {
   ) {}
 
   readonly blocks: Signal<DocumentBlock[]> = this.blocksSignal.asReadonly();
+  readonly contentRevision = signal(0);
 
   /** The locale this session renders or edits — what a data field formats its value for. */
   currentLocale(): string | null {
@@ -71,6 +72,10 @@ export class DocumentContentStore {
     this.locale = locale;
     this.translationExists = translationExists;
     this.blocksSignal.set(blocks);
+  }
+
+  hasTranslation(): boolean {
+    return this.translationExists;
   }
 
   /**
@@ -156,12 +161,14 @@ export class DocumentContentStore {
     // DocumentBlockReferencedException) and the editor should surface that, not swallow it.
     await this.contentService.deleteBlock(documentId, locale, blockId);
     this.blocksSignal.update((blocks) => blocks.filter((b) => b.id !== blockId));
+    this.markContentChanged();
   }
 
   async reorder(blockIds: string[]): Promise<void> {
     const { documentId, locale } = this.requireTarget();
     const reordered = await this.contentService.reorderBlocks(documentId, locale, blockIds);
     this.blocksSignal.set(reordered);
+    this.markContentChanged();
   }
 
   private async appendBlock(block: Omit<DocumentBlock, 'id'>): Promise<string> {
@@ -171,6 +178,7 @@ export class DocumentContentStore {
     if (!this.translationExists) await this.createDraftTranslation(documentId, locale);
     const created = await this.contentService.appendBlock(documentId, locale, block);
     this.blocksSignal.update((blocks) => [...blocks, created]);
+    this.markContentChanged();
     return created.id;
   }
 
@@ -194,6 +202,10 @@ export class DocumentContentStore {
     this.blocksSignal.update((blocks) => blocks.map((b) => (b.id === blockId ? { ...b, ...patch } : b)));
   }
 
+  private markContentChanged() {
+    this.contentRevision.update((revision) => revision + 1);
+  }
+
   private async persistBlock(blockId: string, patch: Partial<DocumentBlock>) {
     if (!this.documentId || !this.locale) return;
     const current = this.blocksById().get(blockId);
@@ -202,5 +214,6 @@ export class DocumentContentStore {
     const { id, ...withoutId } = { ...current, ...patch };
     const saved = await this.contentService.replaceBlock(this.documentId, this.locale, blockId, withoutId);
     this.patchLocalBlock(blockId, saved);
+    this.markContentChanged();
   }
 }

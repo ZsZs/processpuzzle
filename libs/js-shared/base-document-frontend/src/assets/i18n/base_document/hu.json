@@ -22,6 +22,17 @@
     },
     "content": {
       "loading": "Tartalom betöltése…",
+      "language": "Nyelv",
+      "publish": "Közzététel",
+      "publishing": "Közzététel folyamatban…",
+      "published": "Fordítás közzétéve",
+      "status": {
+        "label": "Közzététel állapota",
+        "not_created": "Nincs létrehozva",
+        "draft": "Piszkozat",
+        "published": "Közzétéve",
+        "published_with_draft_changes": "Közzétéve piszkozatmódosításokkal"
+      },
       "add_text_block": "Szövegblokk hozzáadása",
       "add_widget_block": "Widget hozzáadása"
     },

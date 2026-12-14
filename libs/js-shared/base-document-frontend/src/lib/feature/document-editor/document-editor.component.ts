@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, input, OnChanges, signal, SimpleChanges } from '@angular/core';
+import { Component, computed, effect, inject, input, OnChanges, output, signal, SimpleChanges } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
@@ -116,6 +116,8 @@ export class DocumentEditorComponent implements OnChanges {
   readonly blocks = input.required<DocumentBlock[]>();
   /** False when the locale has no draft yet, so the first append creates one. See DocumentContentStore. */
   readonly translationExists = input<boolean>(true);
+  readonly translationCreated = output<void>();
+  readonly contentChanged = output<void>();
   /** The document's input ports: where data fields and tables take their paths from. */
   readonly inputPorts = input<readonly DocumentInputPort[]>([]);
 
@@ -123,6 +125,17 @@ export class DocumentEditorComponent implements OnChanges {
   private readonly contentStore = inject(DocumentContentStore);
   private readonly dialog = inject(MatDialog);
   private readonly pathCatalog = inject(DocumentPathCatalog);
+  private lastContentRevision = this.contentStore.contentRevision();
+
+  constructor() {
+    effect(() => {
+      const revision = this.contentStore.contentRevision();
+      if (revision === this.lastContentRevision) return;
+
+      this.lastContentRevision = revision;
+      this.contentChanged.emit();
+    });
+  }
 
   protected readonly entityTableType = ENTITY_TABLE_WIDGET;
 
@@ -145,10 +158,10 @@ export class DocumentEditorComponent implements OnChanges {
    * different document into the same editor instance.
    */
   ngOnChanges(changes?: SimpleChanges): void {
-    // The ports arrive on their own — the document entity often loads after its content — and must not
-    // re-seed the blocks, which would drop every edit made since the first seeding.
-    const onlyPortsChanged = changes !== undefined && Object.keys(changes).every((name) => name === 'inputPorts');
-    if (!onlyPortsChanged) this.contentStore.initialize(this.documentId(), this.locale(), this.blocks(), this.translationExists());
+    // Ports and a newly created translation arrive on their own — neither should re-seed the blocks, which
+    // would drop edits made since the first seeding.
+    const onlyNonContentInputsChanged = changes !== undefined && Object.keys(changes).every((name) => name === 'inputPorts' || name === 'translationExists');
+    if (!onlyNonContentInputsChanged) this.contentStore.initialize(this.documentId(), this.locale(), this.blocks(), this.translationExists());
     this.contentStore.inputPorts.set(this.inputPorts());
   }
 
@@ -184,6 +197,7 @@ export class DocumentEditorComponent implements OnChanges {
   private async append(appendBlock: () => Promise<string>): Promise<void> {
     if (this.isAppending()) return;
 
+    const translationAlreadyExisted = this.contentStore.hasTranslation();
     this.isAppending.set(true);
     this.appendError.set(undefined);
     try {
@@ -191,6 +205,7 @@ export class DocumentEditorComponent implements OnChanges {
     } catch (error) {
       this.appendError.set(describeError(error));
     } finally {
+      if (!translationAlreadyExisted && this.contentStore.hasTranslation()) this.translationCreated.emit();
       this.isAppending.set(false);
     }
   }

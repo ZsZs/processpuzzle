@@ -3,6 +3,9 @@ import { DOCUMENT_I18N_SCOPE } from '../base-document.i18n';
 import { DOCUMENT_SLUG_PATTERN, DOCUMENT_SOURCE_LOCALES, DocumentKind } from './base-document';
 import { DOCUMENT_ENTITY_NAME, DOCUMENT_INPUT_PORT_ENTITY_NAME, DOCUMENT_OUTPUT_PORT_ENTITY_NAME } from './document-entity-names';
 import { DOCUMENT_PORT_ID_FIELD } from './document-port.descriptors';
+import { DOCUMENT_CONTENT_TAB } from '../feature/document-content-tab';
+import { DOCUMENT_SIGN_TAB } from '../feature/document-sign/document-sign-tab';
+import { DOCUMENT_PREVIEW_TAB } from '../feature/report/document-preview-tab';
 
 export { DOCUMENT_ENTITY_NAME };
 
@@ -100,6 +103,7 @@ export function createDocumentDescriptor(): BaseEntityDescriptor {
   return new BaseEntityDescriptor({
     entityName: DOCUMENT_ENTITY_NAME,
     attrDescriptors: createDocumentAttrDescriptors(),
+    extraTabs: [DOCUMENT_CONTENT_TAB, DOCUMENT_PREVIEW_TAB, DOCUMENT_SIGN_TAB],
     i18nScope: DOCUMENT_I18N_SCOPE,
   });
 }

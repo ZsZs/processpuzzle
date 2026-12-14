@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { centralHttpErrorInterceptor, EXPECTED_ERROR_STATUSES } from './central-http-error.interceptor';
+import { centralHttpErrorInterceptor, EXPECTED_ERROR_IDS, EXPECTED_ERROR_STATUSES } from './central-http-error.interceptor';
 
 describe('centralHttpErrorInterceptor', () => {
   let httpClient: HttpClient;
@@ -57,6 +57,34 @@ describe('centralHttpErrorInterceptor', () => {
 
     expect(handledErrors).toHaveLength(0);
     expect(errorSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not report an error ID the request declared as expected, but still rethrows it', () => {
+    const errorSpy = vi.fn();
+    const context = new HttpContext().set(EXPECTED_ERROR_IDS, ['document.translation.not-found']);
+
+    httpClient.get('/api/documents/1/translations/de', { context }).subscribe({ error: errorSpy });
+
+    httpTestingController.expectOne('/api/documents/1/translations/de').flush(
+      { errorId: 'document.translation.not-found', errorText: 'No translation' },
+      { status: 404, statusText: 'Not Found' },
+    );
+
+    expect(handledErrors).toHaveLength(0);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports an unexpected error ID even when the request declared another as expected', () => {
+    const context = new HttpContext().set(EXPECTED_ERROR_IDS, ['document.translation.not-found']);
+
+    httpClient.get('/api/documents/1/translations/de', { context }).subscribe({ error: vi.fn() });
+
+    httpTestingController.expectOne('/api/documents/1/translations/de').flush(
+      { errorId: 'document.not-found', errorText: 'No document' },
+      { status: 404, statusText: 'Not Found' },
+    );
+
+    expect(handledErrors).toHaveLength(1);
   });
 
   it('still reports an unexpected status of a request that declared others', () => {

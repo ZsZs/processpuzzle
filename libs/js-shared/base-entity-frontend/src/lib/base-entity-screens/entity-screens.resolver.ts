@@ -54,9 +54,23 @@ export class EntityScreenResolver {
     const descriptor = this.compileTimeDescriptorOf(entityName) ?? (await this.dynamicRegistry.resolve(entityName))?.descriptor;
     if (!descriptor) return undefined;
 
+    await this.markControls(descriptor);
+    return { descriptor, embeddedChildren: this.embeddedChildrenOf(descriptor), extraTabs: await this.extraTabsOf(descriptor) };
+  }
+
+  private async markControls(descriptor: BaseEntityDescriptor, visited = new Set<BaseEntityDescriptor>()): Promise<void> {
+    if (visited.has(descriptor)) return;
+    visited.add(descriptor);
+
     await this.markStateAttribute(descriptor);
     await this.markCalculatedAttributes(descriptor);
-    return { descriptor, embeddedChildren: this.embeddedChildrenOf(descriptor), extraTabs: await this.extraTabsOf(descriptor) };
+
+    for (const attrDescriptor of descriptor.embeddedAttrDescriptors()) {
+      const childEntityName = attrDescriptor.linkedEntityType;
+      if (!childEntityName) continue;
+      const childDescriptor = this.descriptorOf(childEntityName);
+      if (childDescriptor) await this.markControls(childDescriptor, visited);
+    }
   }
 
   /**

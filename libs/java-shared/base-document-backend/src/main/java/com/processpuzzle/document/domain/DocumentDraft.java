@@ -125,12 +125,12 @@ public class DocumentDraft {
     }
 
     /**
-     * True when the source locale has moved on since this translation was made. A translation
-     * with no recorded base is not reported as stale — the source locale itself is the common
-     * case, and guessing about an unknown base would cry wolf on every import.
+     * True when the source locale's current revision differs from the one this translation was
+     * made from. A translation with no recorded base is not reported as stale — the source locale
+     * itself is the common case, and guessing about an unknown base would cry wolf on every import.
      */
     public boolean isOutOfDate(Long sourceRevision) {
-        return basedOnRevision != null && sourceRevision != null && basedOnRevision < sourceRevision;
+        return basedOnRevision != null && sourceRevision != null && !basedOnRevision.equals(sourceRevision);
     }
 
     public String getOrgKey() {
