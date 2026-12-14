@@ -259,7 +259,7 @@ describe('EntityScreenResolver', () => {
     it('marks a metadata-defined embedded child attribute as read-only', async () => {
       const childDefinition = {
         ...ORDER_LINE_DEFINITION,
-        attributes: [...ORDER_LINE_DEFINITION.attributes!, { code: 'finishTime', name: 'Finish time', displayOrder: 4, valueKind: 'DATE_TIME' as const, formControlType: 'DATE' }],
+        attributes: [...(ORDER_LINE_DEFINITION.attributes ?? []), { code: 'finishTime', name: 'Finish time', displayOrder: 4, valueKind: 'DATE_TIME' as const, formControlType: 'DATE' }],
       };
       const resolver = setup([
         {
