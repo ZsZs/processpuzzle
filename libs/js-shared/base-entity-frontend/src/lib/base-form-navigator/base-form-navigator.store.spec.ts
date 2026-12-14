@@ -232,6 +232,26 @@ describe('BaseFormNavigatorStore', () => {
     expect(store.activeRouteSegment()).toEqual(RouteSegments.LIST_ROUTE);
   });
 
+  it('keeps a picker active and restores its return target after creating an entity from the list.', async () => {
+    const pickerRequest: NavigationPayload = { command: NavigatorCommand.SELECT_OR_CREATE, attrName: 'document', payload: { entityName: 'TestEntity' } };
+    TestBed.inject(BaseFormNavigatorSingletonStore).beginRoundTrip();
+    await store.navigateToRelatedList('TestEntity', 'home', pickerRequest);
+    expect(store.popRequestPayload('document')).toEqual(pickerRequest);
+
+    await store.navigateToDetails('new');
+    await store.navigateBack();
+
+    expect(router.url).toEqual('/test-entity/list');
+    expect(store.returnTo()).toEqual('home');
+    expect(store.popRequestPayload('document')).toEqual(pickerRequest);
+
+    store.pushResponsePayload({ command: NavigatorCommand.SELECT_OR_CREATE, attrName: 'document', payload: { id: 'new' } });
+    await store.navigateBack();
+
+    expect(router.url).toEqual('/home');
+    expect(store.requestPayloads().has('document')).toBe(false);
+  });
+
   it('navigation methods add given payloads to the navigator payload map, keyed by attrName.', async () => {
     const detailsPayload: NavigationPayload = { command: NavigatorCommand.EDIT, attrName: 'editTarget', payload: { id: '1' } };
     const listPayload: NavigationPayload = { command: NavigatorCommand.SELECT_OR_CREATE, attrName: 'component', payload: { entityName: 'TestEntity' } };
