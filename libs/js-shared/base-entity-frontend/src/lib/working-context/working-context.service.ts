@@ -151,12 +151,14 @@ export class WorkingContextService {
   }
 
   /** The entity behind an id, from its store or — when the store does not hold it yet — loaded into it. */
-  async load(name: string, id: string): Promise<Record<string, unknown> | undefined> {
+  async load(name: string, id: string, expectedErrorStatuses: readonly number[] = []): Promise<Record<string, unknown> | undefined> {
     const definition = this.definitionOf(name);
     const store = definition ? this.storeOf(definition) : undefined;
     if (!store) return undefined;
     const held = store.entities().find((candidate) => candidate.id === id);
-    return (held ?? (await store.reload(id))) as Record<string, unknown> | undefined;
+    const entity = (held ?? (expectedErrorStatuses.length ? await store.reload(id, expectedErrorStatuses) : await store.reload(id))) as Record<string, unknown> | undefined;
+    if (!entity && expectedErrorStatuses.includes(404)) this.forget(name, id);
+    return entity;
   }
 
   /**

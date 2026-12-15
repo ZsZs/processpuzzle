@@ -64,7 +64,7 @@ export interface BaseEntityStoreApi<Entity extends BaseEntity> {
    * Re-reads one row from the repository — after something other than this store changed it on the server.
    * Also how staged changes are discarded: the row is replaced by what the server holds.
    */
-  reload(id: string): Promise<PersistedEntity<Entity> | undefined>;
+  reload(id: string, expectedErrorStatuses?: readonly number[]): Promise<PersistedEntity<Entity> | undefined>;
   resetErrorState(): void;
   selectEntity(id: string): void;
   /** What identifies a row of this store — its `id`, or for an embedded row the attribute its entity keys it by. */

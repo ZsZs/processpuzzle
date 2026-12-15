@@ -5,7 +5,7 @@ import { BaseEntityMapper } from '../base-entity.mapper';
 import { HttpClient, HttpContext, HttpHeaders } from '@angular/common/http';
 import { BaseEntityLoadResponse, BaseEntityQueryCondition, OrderBy } from './base-entity-load-response';
 import { buildUrl } from 'build-url-ts';
-import { RUNTIME_CONFIGURATION, serviceRootOf } from '@processpuzzle/util';
+import { EXPECTED_ERROR_STATUSES, RUNTIME_CONFIGURATION, serviceRootOf } from '@processpuzzle/util';
 import { BaseEntityService } from './base-entity.service';
 import { toRsql } from './rsql';
 
@@ -90,11 +90,11 @@ export class BaseEntityRestService<Entity extends BaseEntity> implements BaseEnt
    * URL is the collection's, and the response mapper then sees a list where it expects one record — the
    * embedded implementation of this interface addresses one document, and so does this one.
    */
-  findById(id: string): Observable<void | PersistedEntity<Entity>> {
+  findById(id: string, expectedErrorStatuses: readonly number[] = []): Observable<void | PersistedEntity<Entity>> {
     const queryCondition: BaseEntityQueryCondition = { pathParams: new Map<string, string>([['id', String(id)]]) };
     const fullUrl = this.buildFullUrl(this.resourceUrl + '/%{id}', queryCondition);
     if (fullUrl) {
-      return this.httpClient.get(fullUrl, { headers: this.headers, context: this.readContext() }).pipe(
+      return this.httpClient.get(fullUrl, { headers: this.headers, context: this.contextWithExpectedErrors(expectedErrorStatuses) }).pipe(
         map((httpResponse: unknown) => {
           return this.mapEntityResponse(httpResponse);
         }),
@@ -137,6 +137,18 @@ export class BaseEntityRestService<Entity extends BaseEntity> implements BaseEnt
    */
   protected readContext(): HttpContext | undefined {
     return undefined;
+  }
+
+  private contextWithExpectedErrors(expectedErrorStatuses: readonly number[]): HttpContext | undefined {
+    const source = this.readContext();
+    if (!expectedErrorStatuses.length) return source;
+
+    const context = new HttpContext();
+    if (source) {
+      for (const token of source.keys()) context.set(token, source.get(token));
+    }
+    context.set(EXPECTED_ERROR_STATUSES, [...new Set([...context.get(EXPECTED_ERROR_STATUSES), ...expectedErrorStatuses])]);
+    return context;
   }
 
   protected buildFullUrl(resourceUri: string, queryCondition: BaseEntityQueryCondition): string | undefined {
