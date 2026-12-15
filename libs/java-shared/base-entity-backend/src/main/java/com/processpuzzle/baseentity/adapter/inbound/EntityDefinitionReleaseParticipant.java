@@ -3,6 +3,7 @@ package com.processpuzzle.baseentity.adapter.inbound;
 import com.processpuzzle.baseentity.definition.domain.BaseEntityAttribute;
 import com.processpuzzle.baseentity.definition.domain.BaseEntityDefinition;
 import com.processpuzzle.baseentity.definition.domain.EntityDefinitionRepository;
+import com.processpuzzle.baseentity.definition.domain.SharedTypes;
 import com.processpuzzle.baseentity.definition.domain.ValueKind;
 import com.processpuzzle.baseentity.definition.usecases.outbound.EntityInstanceDataPort;
 import com.processpuzzle.core.definition.Channel;
@@ -126,7 +127,7 @@ public class EntityDefinitionReleaseParticipant implements ReleaseParticipant {
 
     /**
      * The types the organization's commons share, as released — of every starter it installed that has a common: the
-     * organization may refer to them but does not release them, so they are referable without being among its
+     * organization may refer to them but does not release them — nor the embedded components of them, which live in their records — so they are referable without being among its
      * {@linkplain #drafts drafts}.
      */
     private List<BaseEntityDefinition> sharedTypesOfCommon(String orgKey) {
@@ -136,7 +137,7 @@ public class EntityDefinitionReleaseParticipant implements ReleaseParticipant {
         }
         return directory.commonsOf(orgKey).stream()
             .flatMap(common -> repository.findAllByOrgKeyAndChannel(common, Channel.RELEASED).stream())
-            .filter(BaseEntityDefinition::isShared)
+            .filter(definition -> SharedTypes.sharingOf(repository, definition).isPresent())
             .toList();
     }
 
