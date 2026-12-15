@@ -62,10 +62,13 @@ export class SamplesComponent {
   });
   /** The name of the context object — the one the URL names, else the one remembered — shown above the forms. */
   protected readonly contextObjectName = signal('');
-  /** The name of the context row — the Embedded Component One picked inside the context object — when the URL names one. */
+  /**
+   * The context row — the Embedded Component One picked inside the context object. Read from what was remembered for that object,
+   * not from the URL: a row picked on the part list is remembered only, as a context object is, so the URL names no row.
+   */
   protected readonly contextRowName = computed(() => {
-    const row = this.workingContext.current(COMPONENT_ONE_PATH)?.entity;
-    return row ? String(row['name'] ?? '') : '';
+    const objectId = this.workingContext.current(DEMO_ROOT_PATH)?.id ?? this.workingContext.lastId(DEMO_ROOT_PATH);
+    return objectId ? (this.workingContext.lastId(COMPONENT_ONE_PATH, objectId) ?? '') : '';
   });
   readonly selectedButton = computed(() => this.host()?.selectedButton() ?? '');
 

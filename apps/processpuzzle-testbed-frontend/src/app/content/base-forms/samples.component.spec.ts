@@ -65,14 +65,27 @@ describe('SamplesComponent context object banner', () => {
   });
 });
 
+/** What the context row banner's mock remembers: the root's object, and the row picked inside it. */
+function rememberedFor(rowKey: string | undefined, name: string, scope: string | undefined): string | undefined {
+  if (name === 'demo-root') return 'r1';
+  return name === 'demo-component-one' && scope === 'r1' ? rowKey : undefined;
+}
+
 describe('SamplesComponent context row banner', () => {
-  const bannerOf = async (row: Record<string, unknown> | undefined): Promise<string> => {
+  const bannerOf = async (rowKey: string | undefined): Promise<string> => {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideTranslocoTesting({ translations: { en: {} } }),
         provideRouter([{ path: 'samples/:sample', component: SamplesComponent }]),
-        { provide: WorkingContextService, useValue: { current: (name: string) => (name === 'demo-component-one' && row ? { entity: row } : undefined), lastId: () => undefined, load: vi.fn() } },
+        {
+          provide: WorkingContextService,
+          useValue: {
+            current: () => undefined,
+            lastId: (name: string, scope?: string) => rememberedFor(rowKey, name, scope),
+            load: vi.fn(),
+          },
+        },
       ],
     });
     const harness = await RouterTestingHarness.create();
@@ -82,8 +95,8 @@ describe('SamplesComponent context row banner', () => {
     return (harness.routeNativeElement as HTMLElement).querySelector('[data-testid="context-row-banner"]')?.textContent?.trim() ?? '';
   };
 
-  it('names the context row the URL holds', async () => {
-    expect(await bannerOf({ name: 'Alpha one A' })).toBe('Context row: Alpha one A');
+  it('names the context row remembered for the context object', async () => {
+    expect(await bannerOf('Alpha one A')).toBe('Context row: Alpha one A');
   });
 
   it('says none is selected without one', async () => {
