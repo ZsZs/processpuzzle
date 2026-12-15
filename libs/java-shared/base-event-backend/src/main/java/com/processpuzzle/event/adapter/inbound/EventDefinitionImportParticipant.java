@@ -3,10 +3,13 @@ package com.processpuzzle.event.adapter.inbound;
 import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.core.definition.DefinitionImportParticipant;
 import com.processpuzzle.core.definition.DefinitionKinds;
+import com.processpuzzle.core.definition.DefinitionRemoval;
+import com.processpuzzle.core.definition.DefinitionYaml;
 import com.processpuzzle.core.definition.ImportedItem;
 import com.processpuzzle.core.definition.ParticipantResult;
 import com.processpuzzle.event.domain.EventDefinition;
 import com.processpuzzle.event.domain.EventDefinitionRepository;
+import com.processpuzzle.event.usecase.DeleteEventDefinition;
 import com.processpuzzle.event.usecase.ImportEventDefinitions;
 import com.processpuzzle.event.usecase.ImportOutcome;
 import java.io.ByteArrayInputStream;
@@ -22,17 +25,46 @@ import org.springframework.stereotype.Component;
  * Imports a Business Starter's event files, in the {@code event-definitions:} YAML format, as drafts through
  * {@link ImportEventDefinitions}. Released by {@link EventDefinitionReleaseParticipant} like any other draft.
  *
- * <p>Events are not exported, and they are installed whole with their starter rather than upgraded one by one.
+ * <p>Events are not exported, but they are upgraded definition by definition, so a common that gained events after
+ * its first rollout receives them with its next version.
  */
 @Component
 public class EventDefinitionImportParticipant implements DefinitionImportParticipant {
 
     private final ImportEventDefinitions importDefinitions;
-    private final EventDefinitionRepository repository;
+    private static final String LIST = "event-definitions";
+    private static final String KEY = "id";
 
-    public EventDefinitionImportParticipant(ImportEventDefinitions importDefinitions, EventDefinitionRepository repository) {
+    private final EventDefinitionRepository repository;
+    private final DeleteEventDefinition deleteDefinition;
+
+    public EventDefinitionImportParticipant(ImportEventDefinitions importDefinitions, EventDefinitionRepository repository,
+                                            DeleteEventDefinition deleteDefinition) {
         this.importDefinitions = importDefinitions;
         this.repository = repository;
+        this.deleteDefinition = deleteDefinition;
+    }
+
+    @Override
+    public boolean supportsUpgrade() {
+        return true;
+    }
+
+    @Override
+    public Set<String> keysIn(String fileName, byte[] yaml) {
+        return DefinitionYaml.keys(yaml, LIST, KEY);
+    }
+
+    @Override
+    public ParticipantResult applyOnly(String orgKey, String fileName, byte[] yaml, Set<String> keys) {
+        return keysIn(fileName, yaml).stream().noneMatch(keys::contains)
+                ? new ParticipantResult(List.of(), List.of())
+                : apply(orgKey, fileName, DefinitionYaml.only(yaml, LIST, KEY, keys));
+    }
+
+    @Override
+    public DefinitionRemoval removeDrafts(String orgKey, Set<String> keys) {
+        return DefinitionRemoval.removing(keys, id -> deleteDefinition.delete(orgKey, id));
     }
 
     @Override
