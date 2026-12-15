@@ -66,7 +66,7 @@ class GetEntityObjectStateTest {
     void execute_shouldReturnInitialStateWhenObjectHasNoStateAttributeYet() {
         EntityObjectSnapshot snapshot = new EntityObjectSnapshot(OBJECT_ID, 1L, Map.of());
         when(gateway.findObject(ORG, ENTITY, OBJECT_ID)).thenReturn(snapshot);
-        when(engine.availableTransitions(definition, OBJECT_ID, "draft", snapshot))
+        when(engine.availableTransitions(definition, ORG, OBJECT_ID, "draft", snapshot))
                 .thenReturn(List.of(new AvailableTransitionProjection("t1", "approve", "approved", true, null)));
 
         EntityObjectStateProjection result = usecase.execute(ORG, ENTITY, OBJECT_ID);
@@ -81,7 +81,7 @@ class GetEntityObjectStateTest {
     void execute_shouldReturnStoredStateWhenPresent() {
         EntityObjectSnapshot snapshot = new EntityObjectSnapshot(OBJECT_ID, 2L, Map.of("state", "approved"));
         when(gateway.findObject(ORG, ENTITY, OBJECT_ID)).thenReturn(snapshot);
-        when(engine.availableTransitions(definition, OBJECT_ID, "approved", snapshot))
+        when(engine.availableTransitions(definition, ORG, OBJECT_ID, "approved", snapshot))
                 .thenReturn(List.of());
 
         EntityObjectStateProjection result = usecase.execute(ORG, ENTITY, OBJECT_ID);

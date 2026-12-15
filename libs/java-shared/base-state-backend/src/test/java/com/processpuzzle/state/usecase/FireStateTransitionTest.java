@@ -78,7 +78,7 @@ class FireStateTransitionTest {
     void execute_shouldSucceedAndUpdateStateAndPublishEvent() {
         EntityObjectSnapshot snapshot = new EntityObjectSnapshot(OBJECT_ID, 1L, Map.of("state", "draft"));
         when(gateway.findObject(ORG, ENTITY, OBJECT_ID)).thenReturn(snapshot);
-        when(engine.fire(definition, OBJECT_ID, "draft", "approve", snapshot, Map.of()))
+        when(engine.fire(definition, ORG, OBJECT_ID, "draft", "approve", snapshot, Map.of()))
                 .thenReturn(TransitionOutcome.success("draft", "approved", "t1", List.of()));
         when(gateway.updateStateAttribute(ORG, ENTITY, OBJECT_ID, "state", "approved", 1L))
                 .thenReturn(2L);
@@ -111,7 +111,7 @@ class FireStateTransitionTest {
     void execute_shouldDefaultToInitialStateWhenRawStateIsNull() {
         EntityObjectSnapshot snapshot = new EntityObjectSnapshot(OBJECT_ID, 1L, Map.of());
         when(gateway.findObject(ORG, ENTITY, OBJECT_ID)).thenReturn(snapshot);
-        when(engine.fire(definition, OBJECT_ID, "draft", "approve", snapshot, null))
+        when(engine.fire(definition, ORG, OBJECT_ID, "draft", "approve", snapshot, null))
                 .thenReturn(TransitionOutcome.success("draft", "approved", "t1", List.of()));
         when(gateway.updateStateAttribute(ORG, ENTITY, OBJECT_ID, "state", "approved", 1L))
                 .thenReturn(2L);
@@ -138,7 +138,7 @@ class FireStateTransitionTest {
     void execute_shouldNotUpdateOrPublishWhenOutcomeIsRejected() {
         EntityObjectSnapshot snapshot = new EntityObjectSnapshot(OBJECT_ID, 1L, Map.of("state", "draft"));
         when(gateway.findObject(ORG, ENTITY, OBJECT_ID)).thenReturn(snapshot);
-        when(engine.fire(definition, OBJECT_ID, "draft", "approve", snapshot, null))
+        when(engine.fire(definition, ORG, OBJECT_ID, "draft", "approve", snapshot, null))
                 .thenReturn(TransitionOutcome.rejected("draft", "t1", "guard failed"));
 
         FireStateTransition.Result result = usecase.execute(ORG, ENTITY, OBJECT_ID, "approve", null, 1L);
