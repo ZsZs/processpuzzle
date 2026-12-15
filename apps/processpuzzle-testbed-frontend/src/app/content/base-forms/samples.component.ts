@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 // eslint-disable-next-line @nx/enforce-module-boundaries
 import { WorkingContextService } from '@processpuzzle/base-entity';
 import { SampleHostComponent, SampleTab } from '../common/sample-host.component';
@@ -63,7 +64,12 @@ export class SamplesComponent {
   }
 
   private async showName(id: string | undefined): Promise<void> {
-    const entity = id ? await this.workingContext.load(DEMO_ROOT_PATH, id) : undefined;
-    this.contextObjectName.set(entity ? String(entity['name'] ?? entity['id']) : '');
+    try {
+      const entity = id ? await this.workingContext.load(DEMO_ROOT_PATH, id, [404]) : undefined;
+      this.contextObjectName.set(entity ? String(entity['name'] ?? entity['id']) : '');
+    } catch (error) {
+      if (!(error instanceof HttpErrorResponse)) throw error;
+      this.contextObjectName.set('');
+    }
   }
 }

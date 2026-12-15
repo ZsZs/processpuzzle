@@ -6,7 +6,7 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { TestEntity, TestEnum } from '../test-entity';
 import { BaseEntityLoadResponse, BaseEntityQueryCondition, FilterCondition } from './base-entity-load-response';
 import { TestConfiguration } from '../test-configuration';
-import { RUNTIME_CONFIGURATION } from '@processpuzzle/util';
+import { EXPECTED_ERROR_STATUSES, RUNTIME_CONFIGURATION } from '@processpuzzle/util';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 describe('BaseEntityService', () => {
@@ -152,6 +152,17 @@ describe('BaseEntityService', () => {
       request.flush(payload);
       controller.verify();
       expect(actual).toEqual(expectedEntity);
+    });
+
+    it('marks expected errors on an id read', () => {
+      let actualError: HttpErrorResponse | undefined;
+      baseEntityService.findById('missing', [404]).subscribe({ error: (error: HttpErrorResponse) => (actualError = error) });
+      const request = controller.expectOne((req) => req.url.endsWith('/node/missing'));
+
+      expect(request.request.context.get(EXPECTED_ERROR_STATUSES)).toEqual([404]);
+      request.flush({ message: 'Not Found' }, { status: 404, statusText: 'Not Found' });
+      controller.verify();
+      expect(actualError?.status).toBe(404);
     });
   });
 

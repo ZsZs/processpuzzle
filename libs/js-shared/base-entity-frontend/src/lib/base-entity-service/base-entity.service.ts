@@ -14,7 +14,7 @@ export interface BaseEntityService<Entity extends BaseEntity> {
 
   findAll(page?: number, pageSize?: number): Observable<BaseEntityLoadResponse<PersistedEntity<Entity>> | PersistedEntity<Entity>[] | PersistedEntity<Entity>>;
 
-  findById(id: string): Observable<PersistedEntity<Entity> | void>;
+  findById(id: string, expectedErrorStatuses?: readonly number[]): Observable<PersistedEntity<Entity> | void>;
 
   findByQuery(condition: BaseEntityQueryCondition): Observable<BaseEntityLoadResponse<PersistedEntity<Entity>> | PersistedEntity<Entity>[] | PersistedEntity<Entity>>;
 

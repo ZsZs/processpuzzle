@@ -96,6 +96,18 @@ describe('WorkingContextService', () => {
     expect(service().current('race')?.entity).toEqual(RACES[2]);
   });
 
+  it('forgets a remembered entity when an expected 404 leaves it unresolved', async () => {
+    const id = 'missing';
+    const store = TestBed.inject(RaceFacadeStub).store;
+    service().remember('race', id);
+
+    expect(await service().load('race', id, [404])).toBeUndefined();
+
+    expect(store.reload).toHaveBeenCalledWith(id, [404]);
+    expect(service().lastId('race')).toBeUndefined();
+    expect(service().recent('race')).not.toContain(id);
+  });
+
   it('lands a bare context URL on the first view', async () => {
     await RouterTestingHarness.create('/conduct/ctx/race/r1');
 

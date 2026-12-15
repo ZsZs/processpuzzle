@@ -1,6 +1,6 @@
 import { TestEntity, TestEnum } from '../test-entity';
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { TestEntityService } from '../base-entity-service/test-entity.service';
 import { TestEntityStore } from '../test-entity.store';
 import { provideRouter } from '@angular/router';
@@ -181,6 +181,24 @@ describe('BaseEntityStore', () => {
       expect(await store.reload('1')).toBeUndefined();
       expect(store.error()).toStrictEqual('API Failed');
       expect(store.entities()).toStrictEqual(MOCK_API_RESPONSE);
+    });
+
+    it('treats an expected missing entity as an empty result without setting the error state', async () => {
+      const { store, mockService } = setup();
+      mockService.findById.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404, statusText: 'Not Found' })));
+
+      expect(await store.reload('missing', [404])).toBeUndefined();
+      expect(store.error()).toBeUndefined();
+      expect(store.entities()).toStrictEqual(MOCK_API_RESPONSE);
+    });
+
+    it('rethrows unexpected errors when a missing response is expected', async () => {
+      const { store, mockService } = setup();
+      const failure = new HttpErrorResponse({ status: 500, statusText: 'Internal Server Error' });
+      mockService.findById.mockReturnValue(throwError(() => failure));
+
+      await expect(store.reload('1', [404])).rejects.toBe(failure);
+      expect(store.error()).toBeTruthy();
     });
   });
 
