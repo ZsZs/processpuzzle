@@ -381,3 +381,32 @@ describe('a working context as the root of the chain', () => {
     expect(readEmbeddedBreadcrumb(emptyState)).toEqual([]);
   });
 });
+
+/**
+ * The chain of a context row's part list: `test-entity/1/details/embedded-component/embedded_1_1/embedded-detail/list`. The row is named
+ * by a bare `:entityId` route — no `details` segment — below the branch that declares its entity.
+ */
+describe('the chain through a context row', () => {
+  function contextRowChain(): ActivatedRouteSnapshot {
+    const root = { data: {}, params: { entityId: '1' }, url: segments('1', 'details'), parent: null, routeConfig: { path: ':entityId/details', data: { entityName: 'Test Entity' } } };
+    const branch = { data: {}, params: { entityId: '1' }, url: segments('embedded-component'), parent: root, routeConfig: { path: 'embedded-component', data: { entityName: 'Embedded Component' } } };
+    const row = { data: {}, params: { entityId: 'embedded_1_1' }, url: segments('embedded_1_1'), parent: branch, routeConfig: { path: ':entityId' } };
+    const part = { data: {}, params: { entityId: 'embedded_1_1' }, url: segments('embedded-detail'), parent: row, routeConfig: { path: 'embedded-detail', data: { entityName: 'Embedded Detail' } } };
+    const list = { data: {}, params: { entityId: 'embedded_1_1' }, url: segments('list'), parent: part, routeConfig: { path: 'list' } };
+    return list as unknown as ActivatedRouteSnapshot;
+  }
+
+  it('names the row by its bare id route and ends in the part with no id', () => {
+    expect(readEmbeddedRouteChain(contextRowChain())).toEqual([
+      { entityName: 'Test Entity', entityId: '1' },
+      { entityName: 'Embedded Component', entityId: 'embedded_1_1' },
+      { entityName: 'Embedded Detail', entityId: undefined },
+    ]);
+  });
+
+  it('resolves the part list to the row\'s own collection', () => {
+    const context = resolveEmbeddedRouteContext(readEmbeddedRouteChain(contextRowChain()), aggregate, descriptorOf);
+
+    expect(context).toMatchObject({ rootEntityName: 'Test Entity', rootId: '1', path: [{ attrName: 'embeddedComponents', index: 0 }], attrName: 'embeddedDetails', entityName: 'Embedded Detail' });
+  });
+});

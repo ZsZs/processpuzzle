@@ -122,7 +122,7 @@ export function descriptorOf(definition: EntityDefinition, lookup: DefinitionLoo
     // and it is worth more to render its attributes read-through than to fail the whole route with an
     // exception thrown while the router is building children.
     isEmbedded: definition.isEmbedded === true && componentParents.length > 0,
-    canContextObject: definition.canContextObject === true && definition.isEmbedded !== true,
+    canContextObject: definition.canContextObject === true,
     // A common's owner-written type is writable by its owning organization; other shared types are read-only here.
     isReadOnly: !!definition.sharedFrom && !ownerWrites,
     entityDefinitionCode: definition.code,

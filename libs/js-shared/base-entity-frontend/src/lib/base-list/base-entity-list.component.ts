@@ -124,7 +124,7 @@ export class BaseEntityListComponent<Entity extends BaseEntity> implements After
   });
 
   constructor() {
-    // An entity that canContextObject is the root of its own context, with no declaration of it anywhere.
+    // An entity that canContextObject is the root of its own context, with no declaration of it anywhere — or, embedded, a row of one.
     if (this.entityDescriptor().canContextObject) this.workingContext.ensureAggregate(this.entityDescriptor().entityName);
     this.store = this.entityDescriptor().store as BaseEntityStoreApi<PersistedEntity<Entity>>;
     this.registerEffects();
@@ -193,7 +193,7 @@ export class BaseEntityListComponent<Entity extends BaseEntity> implements After
   }
 
   async onSetActive(definition: WorkingContextDefinition, entity: PersistedEntity<Entity>): Promise<void> {
-    await this.workingContext.select(definition.name, entity.id);
+    await this.workingContext.select(definition.name, this.keyOf(entity));
   }
 
   /** Makes the one selected row the context object. */

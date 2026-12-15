@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { BaseEntity } from '../base-entity/base-entity';
 import { BaseEntityDescriptor } from '../base-entity/base-entity.descriptor';
 import { BaseEntityDescriptorRegistry } from '../base-entity-facade/base-entity-descriptor.registry';
+import { findRow, readRows, rowId } from '../base-entity-embedded/embedded-aggregate';
 import { BaseEntityStoreApi } from '../base-entity-store/base-entity.store';
 import { DeleteConfirmationDialog, DeleteConfirmationDialogData } from '../dialogs/delete-confirmation.dialog';
 import { DEFAULT_RECENT_CONTEXTS, WORKING_CONTEXT_DEFINITIONS, WorkingContextDefinition } from './working-context.definition';
@@ -74,17 +75,18 @@ export class WorkingContextService {
   });
 
   /** The contexts the URL names an entity for, outermost first. */
-  readonly active: Signal<ActiveWorkingContext[]> = computed(() =>
-    this.levels()
-      .filter((level): level is WorkingContextRouteLevel & { id: string } => level.id !== undefined)
-      .flatMap((level) => {
-        const definition = this.definitionOf(level.name);
-        if (!definition) return [];
-        const store = this.storeOf(definition);
-        const entity = store?.entities().find((candidate) => candidate.id === level.id) as Record<string, unknown> | undefined;
-        return [{ name: level.name, id: level.id, definition, descriptor: this.descriptorRegistry.getDescriptor(definition.entityName), entity, url: level.url }];
-      }),
-  );
+  readonly active: Signal<ActiveWorkingContext[]> = computed(() => {
+    const contexts: ActiveWorkingContext[] = [];
+    for (const level of this.levels()) {
+      const definition = this.definitionOf(level.name);
+      if (level.id === undefined || !definition) continue;
+      const descriptor = this.descriptorRegistry.getDescriptor(definition.entityName);
+      // A context row is read from the payload of the context above it; every other context from its own store.
+      const entity = definition.row ? this.rowEntity(definition, level.id, contexts.at(-1)) : (this.storeOf(definition)?.entities().find((candidate) => candidate.id === level.id) as Record<string, unknown> | undefined);
+      contexts.push({ name: level.name, id: level.id, definition, descriptor, entity, url: level.url });
+    }
+    return contexts;
+  });
 
   constructor() {
     const subscription = this.router.events.subscribe((event) => {
@@ -94,7 +96,7 @@ export class WorkingContextService {
     this.readUrl();
     // Follows the active entities, and their saved changes: a new version is a new question to the state machine.
     effect(() => {
-      for (const context of this.active()) untracked(() => void this.loadState(context));
+      for (const context of this.active()) if (!context.definition.row) untracked(() => void this.loadState(context));
     });
   }
 
@@ -114,9 +116,39 @@ export class WorkingContextService {
     const existing = this.definitionOf(name);
     if (existing) return existing;
 
-    const definition: WorkingContextDefinition = { name, entityName, aggregate: true };
+    const descriptor = this.descriptorRegistry.getDescriptor(entityName);
+    // An embedded entity is a context row of whichever of its owners is itself a context, else of its first.
+    const owners = descriptor?.isEmbedded ? descriptor.componentParents : [];
+    const owner = owners.find((candidate) => this.definitionOf(snakeCaseName(candidate))) ?? owners[0];
+    return owner ? this.ensureContextRow(entityName, owner) : this.addDefinition(name, { name, entityName, aggregate: true });
+  }
+
+  /**
+   * The context of a row of the embedded entity `entityName`, picked inside the context of its owner `ownerEntityName`. Addressed by
+   * the row's key in the aggregate's URL (`<aggregate>/<id>/<part>/<row key>/<its part>/list`). Created on first ask and then kept.
+   */
+  ensureContextRow(entityName: string, ownerEntityName: string): WorkingContextDefinition {
+    const name = snakeCaseName(entityName);
+    return this.definitionOf(name) ?? this.addDefinition(name, { name, entityName, aggregate: true, row: true, parent: snakeCaseName(ownerEntityName) });
+  }
+
+  private addDefinition(name: string, definition: WorkingContextDefinition): WorkingContextDefinition {
     this.registered.update((current) => [...current, definition]);
     return definition;
+  }
+
+  /**
+   * What a context can be picked from: the rows of its store, or — a context row — the rows its owner's payload carries. Each is
+   * paired with the key the URL names it by. Empty for a context row while its owner is not active.
+   */
+  candidates(name: string): Array<{ id: string; entity: Record<string, unknown> }> {
+    const definition = this.definitionOf(name);
+    if (!definition) return [];
+    if (!definition.row) return (this.storeOf(definition)?.entities() ?? []).map((entity) => ({ id: String(entity.id), entity: entity as Record<string, unknown> }));
+
+    const attr = this.rowsAttrOf(definition, this.current(definition.parent ?? '')?.definition);
+    const owner = this.current(definition.parent ?? '')?.entity;
+    return attr && owner ? readRows(owner, [], attr.attrName).map((row) => ({ id: rowId(row, attr.referenceIdField), entity: row as Record<string, unknown> })) : [];
   }
 
   /** Remembers the URL a user asked for while no context object was known; {@link takeTarget} hands it back once one is chosen. */
@@ -178,7 +210,7 @@ export class WorkingContextService {
 
     const url = definition.aggregate ? this.aggregateUrlFor(definition, id) : this.urlFor(definition, id);
     if (url === undefined) return false;
-    this.remember(name, id);
+    this.remember(name, id, this.scopeOf(definition));
     // A context object chosen from its own list with no page waiting is only remembered: the user stays on the list.
     return url === null ? true : this.router.navigateByUrl(url);
   }
@@ -190,7 +222,7 @@ export class WorkingContextService {
     if (!level) return false;
     if (current && !(await this.confirmLeaving(current))) return false;
 
-    this.forgetLast(name);
+    this.forgetLast(this.scoped(name, this.scopeOf(this.definitionOf(name))));
     // A context object's URL keeps its view and asks for the object again; its guard sends the user to the list to choose.
     if (level.aggregate) return this.router.navigateByUrl(`${level.baseUrl}/${UNKNOWN_CONTEXT_OBJECT_ID}${level.rest}`);
     return this.router.navigateByUrl(`${level.baseUrl}/${WORKING_CONTEXT_SEGMENT}/${name}${level.id === undefined ? level.rest : this.viewOf(level.rest)}`);
@@ -237,37 +269,60 @@ export class WorkingContextService {
 
   // region persistence
   /** The ids of the context's recently active entities, most recent first. */
-  recent(name: string): string[] {
+  recent(name: string, scope?: string): string[] {
     const limit = this.definitionOf(name)?.picker?.recent ?? DEFAULT_RECENT_CONTEXTS;
-    return this.readList(name, 'recent').slice(0, limit);
+    return this.readList(this.scoped(name, scope), 'recent').slice(0, limit);
+  }
+
+  /** The id of the context above a context row, which its remembered rows are kept per — a lap belongs to its race. */
+  scopeOf(definition: WorkingContextDefinition | undefined): string | undefined {
+    return definition?.row ? this.current(definition.parent ?? '')?.id : undefined;
   }
 
   /** The id a context view opened without a context restores, when the context persists to localStorage. */
-  lastId(name: string): string | undefined {
+  lastId(name: string, scope?: string): string | undefined {
     this.rememberedVersion();
     if (this.definitionOf(name)?.persist === 'url') return undefined;
-    return this.storage()?.getItem(STORAGE_PREFIX + name + '.last') ?? undefined;
+    return this.storage()?.getItem(STORAGE_PREFIX + this.scoped(name, scope) + '.last') ?? undefined;
   }
 
-  remember(name: string, id: string): void {
+  /** `scope` keeps the remembered ids of a context row apart per owner — see {@link scopeOf}. */
+  remember(name: string, id: string, scope?: string): void {
     const storage = this.storage();
+    const key = this.scoped(name, scope);
     if (!storage) return;
-    storage.setItem(STORAGE_PREFIX + name + '.last', id);
-    const recent = [id, ...this.readList(name, 'recent').filter((candidate) => candidate !== id)].slice(0, 10);
-    storage.setItem(STORAGE_PREFIX + name + '.recent', JSON.stringify(recent));
+    storage.setItem(STORAGE_PREFIX + key + '.last', id);
+    const recent = [id, ...this.readList(key, 'recent').filter((candidate) => candidate !== id)].slice(0, 10);
+    storage.setItem(STORAGE_PREFIX + key + '.recent', JSON.stringify(recent));
     this.rememberedVersion.update((version) => version + 1);
   }
 
   /** Drops an id that no longer resolves, so neither the fallback nor the picker offers it again. */
-  forget(name: string, id: string): void {
+  forget(name: string, id: string, scope?: string): void {
     const storage = this.storage();
+    const key = this.scoped(name, scope);
     if (!storage) return;
-    if (storage.getItem(STORAGE_PREFIX + name + '.last') === id) this.forgetLast(name);
-    storage.setItem(STORAGE_PREFIX + name + '.recent', JSON.stringify(this.readList(name, 'recent').filter((candidate) => candidate !== id)));
+    if (storage.getItem(STORAGE_PREFIX + key + '.last') === id) this.forgetLast(key);
+    storage.setItem(STORAGE_PREFIX + key + '.recent', JSON.stringify(this.readList(key, 'recent').filter((candidate) => candidate !== id)));
   }
   // endregion
 
   // region private helper methods
+  private scoped(name: string, scope: string | undefined): string {
+    return scope === undefined ? name : `${name}@${scope}`;
+  }
+
+  /** The attribute of the owner's descriptor that carries a context row's entity. */
+  private rowsAttrOf(definition: WorkingContextDefinition, owner: WorkingContextDefinition | undefined) {
+    return owner ? this.descriptorRegistry.getDescriptor(owner.entityName)?.embeddedAttrFor(definition.entityName) : undefined;
+  }
+
+  private rowEntity(definition: WorkingContextDefinition, id: string, owner: ActiveWorkingContext | undefined): Record<string, unknown> | undefined {
+    const attr = this.rowsAttrOf(definition, owner?.definition);
+    if (!attr || !owner?.entity || owner.name !== definition.parent) return undefined;
+    return findRow(readRows(owner.entity, [], attr.attrName), id, attr.referenceIdField) as Record<string, unknown> | undefined;
+  }
+
   private stateKey(context: ActiveWorkingContext): string {
     return `${context.definition.entityName}/${context.id}`;
   }

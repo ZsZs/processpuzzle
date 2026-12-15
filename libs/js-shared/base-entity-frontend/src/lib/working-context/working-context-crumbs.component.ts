@@ -78,9 +78,11 @@ interface ContextCrumb {
           <button mat-menu-item [attr.data-testid]="crumb.testId + '-menu-switch'" (click)="onSwitch(crumb)">
             <mat-icon>swap_horiz</mat-icon><span>{{ 'base_entity.working_context.switch' | transloco }}</span>
           </button>
-          <button mat-menu-item [attr.data-testid]="crumb.testId + '-menu-open'" (click)="onOpen(crumb)">
-            <mat-icon>edit</mat-icon><span>{{ 'base_entity.working_context.open' | transloco }}</span>
-          </button>
+          @if (!crumb.context.definition.row) {
+            <button mat-menu-item [attr.data-testid]="crumb.testId + '-menu-open'" (click)="onOpen(crumb)">
+              <mat-icon>edit</mat-icon><span>{{ 'base_entity.working_context.open' | transloco }}</span>
+            </button>
+          }
           <button mat-menu-item [attr.data-testid]="crumb.testId + '-menu-clear'" (click)="onClear(crumb)">
             <mat-icon>close</mat-icon><span>{{ 'base_entity.working_context.clear' | transloco }}</span>
           </button>

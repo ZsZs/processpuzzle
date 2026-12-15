@@ -21,7 +21,7 @@ describe('SamplesComponent', () => {
     return component.selectedButton();
   };
 
-  it.each([['test-entity'], ['test-entity-component'], ['related-entity'], ['trunk-data'], ['dynamic-entity'], ['demo-root'], ['demo-component-one'], ['demo-component-two']])('highlights the toggle of the sample being shown: %s', async (sample) => {
+  it.each([['test-entity'], ['test-entity-component'], ['related-entity'], ['trunk-data'], ['dynamic-entity'], ['demo-root'], ['demo-component-one'], ['demo-component-two'], ['demo-detail']])('highlights the toggle of the sample being shown: %s', async (sample) => {
     expect(await selectedButtonAt(sample)).toBe(sample);
   });
 
@@ -62,5 +62,31 @@ describe('SamplesComponent context object banner', () => {
 
   it('says none is selected when the remembered object no longer loads', async () => {
     expect(await bannerOf('gone', undefined)).toBe('Context object: none selected');
+  });
+});
+
+describe('SamplesComponent context row banner', () => {
+  const bannerOf = async (row: Record<string, unknown> | undefined): Promise<string> => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideTranslocoTesting({ translations: { en: {} } }),
+        provideRouter([{ path: 'samples/:sample', component: SamplesComponent }]),
+        { provide: WorkingContextService, useValue: { current: (name: string) => (name === 'demo-component-one' && row ? { entity: row } : undefined), lastId: () => undefined, load: vi.fn() } },
+      ],
+    });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/samples/demo-detail', SamplesComponent);
+    await harness.fixture.whenStable();
+    harness.fixture.detectChanges();
+    return (harness.routeNativeElement as HTMLElement).querySelector('[data-testid="context-row-banner"]')?.textContent?.trim() ?? '';
+  };
+
+  it('names the context row the URL holds', async () => {
+    expect(await bannerOf({ name: 'Alpha one A' })).toBe('Context row: Alpha one A');
+  });
+
+  it('says none is selected without one', async () => {
+    expect(await bannerOf(undefined)).toBe('Context row: none selected');
   });
 });
