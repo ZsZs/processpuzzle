@@ -22,7 +22,9 @@ import org.springframework.stereotype.Component;
  * Resolves {@code (currentStateKey, triggerKey) -> Transition} and runs its guards/actions.
  * Shared by {@code GetEntityObjectState} (dry run: guards only, no actions, side-effect-free) and
  * {@code FireStateTransition} (guards then actions, the only call that is authoritative) — see
- * {@link TransitionGuard} for why a guard implementation must be safe to call from both.
+ * {@link TransitionGuard} for why a guard implementation must be safe to call from both. The
+ * organization supplied by the operation is preserved in each transition context; it can differ
+ * from the definition's organization when a common provides a shared machine.
  */
 @Component
 public class StateMachineEngine {
@@ -40,11 +42,11 @@ public class StateMachineEngine {
      * carries.
      */
     public List<AvailableTransitionProjection> availableTransitions(
-            StateMachineDefinition definition, UUID objectId,
+            StateMachineDefinition definition, String orgKey, UUID objectId,
             String currentStateKey, EntityObjectSnapshot snapshot) {
         List<AvailableTransitionProjection> result = new ArrayList<>();
         for (Transition transition : definition.transitionsFrom(currentStateKey)) {
-            GuardOutcome outcome = evaluateGuards(definition, transition, objectId, snapshot, null);
+            GuardOutcome outcome = evaluateGuards(definition, orgKey, transition, objectId, snapshot, null);
             result.add(new AvailableTransitionProjection(
                     transition.key(), transition.triggerKey(), transition.targetStateKey(),
                     outcome.allowed(), outcome.blockedReason()));
@@ -64,7 +66,7 @@ public class StateMachineEngine {
      *         triggerKey} matches no transition anywhere on the machine, not just from the current
      *         state — see that exception's javadoc for the distinction from a normal rejection
      */
-    public TransitionOutcome fire(StateMachineDefinition definition, UUID objectId,
+    public TransitionOutcome fire(StateMachineDefinition definition, String orgKey, UUID objectId,
                                    String currentStateKey, String triggerKey,
                                    EntityObjectSnapshot snapshot, Map<String, Object> requestContext) {
         boolean triggerExistsAnywhere = definition.getTransitions().stream()
@@ -82,7 +84,7 @@ public class StateMachineEngine {
                     "No transition for trigger '" + triggerKey + "' from state '" + currentStateKey + "'");
         }
 
-        GuardOutcome guardOutcome = evaluateGuards(definition, matching, objectId, snapshot, requestContext);
+        GuardOutcome guardOutcome = evaluateGuards(definition, orgKey, matching, objectId, snapshot, requestContext);
         if (!guardOutcome.allowed()) {
             return TransitionOutcome.rejected(currentStateKey, matching.key(), guardOutcome.blockedReason());
         }
@@ -91,7 +93,7 @@ public class StateMachineEngine {
         for (ActionRef actionRef : matching.actions()) {
             TransitionAction action = guardActionResolver.resolveAction(actionRef.beanName());
             TransitionContext context = contextFor(
-                    definition, matching, objectId, snapshot, requestContext, actionRef.params());
+                    definition, orgKey, matching, objectId, snapshot, requestContext, actionRef.params());
             action.execute(context);
             executed.add(actionRef.beanName());
         }
@@ -99,13 +101,13 @@ public class StateMachineEngine {
         return TransitionOutcome.success(currentStateKey, matching.targetStateKey(), matching.key(), executed);
     }
 
-    private GuardOutcome evaluateGuards(StateMachineDefinition definition, Transition transition,
+    private GuardOutcome evaluateGuards(StateMachineDefinition definition, String orgKey, Transition transition,
                                          UUID objectId, EntityObjectSnapshot snapshot,
                                          Map<String, Object> requestContext) {
         for (GuardRef guardRef : transition.guards()) {
             TransitionGuard guard = guardActionResolver.resolveGuard(guardRef.beanName());
             TransitionContext context = contextFor(
-                    definition, transition, objectId, snapshot, requestContext, guardRef.params());
+                    definition, orgKey, transition, objectId, snapshot, requestContext, guardRef.params());
             GuardResult result = guard.evaluate(context);
             if (!result.isAllowed()) {
                 return new GuardOutcome(false, result.reason());
@@ -114,12 +116,12 @@ public class StateMachineEngine {
         return new GuardOutcome(true, null);
     }
 
-    private TransitionContext contextFor(StateMachineDefinition definition, Transition transition,
+    private TransitionContext contextFor(StateMachineDefinition definition, String orgKey, Transition transition,
                                           UUID objectId, EntityObjectSnapshot snapshot,
                                           Map<String, Object> requestContext, Map<String, Object> guardParams) {
         State source = definition.findState(transition.sourceStateKey()).orElse(null);
         State target = definition.findState(transition.targetStateKey()).orElse(null);
-        return new TransitionContext(definition.getOrgKey(), objectId, definition.getEntityName(),
+        return new TransitionContext(orgKey, objectId, definition.getEntityName(),
                 source, target, snapshot, guardParams, requestContext);
     }
 
