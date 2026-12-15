@@ -44,8 +44,10 @@ import java.util.stream.Collectors;
  * {@code classpath*:} so a host application can contribute its own {@code default-entities/} directory
  * alongside this library's.
  *
- * <p><strong>Existing data is never touched.</strong> A definition whose code is already present is
- * left untouched, and sample instances are not created if instances for that definition already exist.
+ * <p><strong>Existing defaults are not replaced.</strong> A definition whose code is already present is left
+ * untouched apart from the narrow measure and context-row upgrades, and sample instances are not created if
+ * instances for that definition already exist. Existing sample instances only receive those upgrades and missing
+ * context-row demo details.
  *
  * <p>The second half of that sentence was a promise this class did not keep until 2026-09-21: the
  * definition guard was implemented and the instance guard was not, so every restart appended another
@@ -77,6 +79,7 @@ public class DefaultEntityLoader {
     private final ResourcePatternResolver resourceResolver;
     private final SeededMeasureUpgrader measureUpgrader;
     private final SeededInstanceUpgrader instanceUpgrader;
+    private final SeededContextRowUpgrader contextRowUpgrader;
     private final ObjectMapper yamlMapper = new ObjectMapper(new YAMLFactory())
             .setSerializationInclusion(JsonInclude.Include.NON_NULL)
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
@@ -88,7 +91,8 @@ public class DefaultEntityLoader {
                                EntityObjectScope objectScope,
                                ResourcePatternResolver resourceResolver,
                                SeededMeasureUpgrader measureUpgrader,
-                               SeededInstanceUpgrader instanceUpgrader) {
+                               SeededInstanceUpgrader instanceUpgrader,
+                               SeededContextRowUpgrader contextRowUpgrader) {
         this.createDefinitionUseCase = createDefinitionUseCase;
         this.definitionRepository = definitionRepository;
         this.definitionMapper = definitionMapper;
@@ -97,6 +101,7 @@ public class DefaultEntityLoader {
         this.resourceResolver = resourceResolver;
         this.measureUpgrader = measureUpgrader;
         this.instanceUpgrader = instanceUpgrader;
+        this.contextRowUpgrader = contextRowUpgrader;
     }
 
     /**
@@ -162,6 +167,14 @@ public class DefaultEntityLoader {
         for (EntityObjectInput entity : document.entities()) {
             instanceTally.add(createInstance(orgKey, entity, fileName, alreadySeeded));
         }
+        try {
+            int contextRowsUpgraded = contextRowUpgrader.upgradeInstances(orgKey, document.entities());
+            if (contextRowsUpgraded > 0) {
+                LOG.info("Default context row samples: {} existing object(s) brought up to their seeded details.", contextRowsUpgraded);
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("Could not bring the seeded context-row samples up to their details.", e);
+        }
 
         LOG.info("Loaded default entities from {} into organization '{}': definitions (created={}, already present={}, rejected={}), instances (created={}, already present={}, rejected={})",
                 fileName, orgKey,
@@ -177,7 +190,16 @@ public class DefaultEntityLoader {
 
         if (definitionRepository.existsByOrgKeyAndCodeAndChannel(orgKey, input.getCode(), Channel.DRAFT)) {
             upgradeMeasures(orgKey, input);
-            LOG.info("Default entity definition '{}' already exists; left untouched apart from its measure attributes.", input.getCode());
+            try {
+                int contextRowUpgrades = contextRowUpgrader.upgradeDefinition(orgKey, definitionMapper.toDomain(input));
+                if (contextRowUpgrades > 0) {
+                    LOG.info("Default entity definition '{}': context-row capability brought up on {} channel(s).",
+                            input.getCode(), contextRowUpgrades);
+                }
+            } catch (RuntimeException e) {
+                LOG.warn("Could not bring default entity definition '{}' up to its context-row capability.", input.getCode(), e);
+            }
+            LOG.info("Default entity definition '{}' already exists; left untouched apart from supported seed upgrades.", input.getCode());
             return Outcome.SKIPPED;
         }
 

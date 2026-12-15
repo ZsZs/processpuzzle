@@ -57,6 +57,7 @@ class DefaultEntityLoaderTest {
     private ResourcePatternResolver resourceResolver;
     private SeededMeasureUpgrader measureUpgrader;
     private SeededInstanceUpgrader instanceUpgrader;
+    private SeededContextRowUpgrader contextRowUpgrader;
     private DefaultEntityLoader loader;
 
     @BeforeEach
@@ -96,6 +97,7 @@ class DefaultEntityLoaderTest {
 
         measureUpgrader = mock(SeededMeasureUpgrader.class);
         instanceUpgrader = mock(SeededInstanceUpgrader.class);
+        contextRowUpgrader = mock(SeededContextRowUpgrader.class);
 
         loader = new DefaultEntityLoader(
                 createDefinitionUseCase,
@@ -105,7 +107,8 @@ class DefaultEntityLoaderTest {
                 new EntityObjectScope(objectRepository),
                 resourceResolver,
                 measureUpgrader,
-                instanceUpgrader
+                instanceUpgrader,
+                contextRowUpgrader
         );
     }
 
@@ -127,6 +130,28 @@ class DefaultEntityLoaderTest {
 
         verify(createDefinitionUseCase, org.mockito.Mockito.never()).create(anyString(), any(BaseEntityDefinition.class));
         verify(measureUpgrader, org.mockito.Mockito.atLeastOnce()).upgrade(eq(ORG), any(BaseEntityDefinition.class));
+        verify(contextRowUpgrader).upgradeDefinition(eq(ORG), argThat(definition -> "demo-component-one".equals(definition.getCode())));
+        verify(contextRowUpgrader).upgradeInstances(eq(ORG), any());
+    }
+
+    @Test
+    void logsContextRowInstanceUpgrades() {
+        when(contextRowUpgrader.upgradeInstances(anyString(), any())).thenReturn(1);
+
+        assertThatCode(loader::loadDefaults).doesNotThrowAnyException();
+
+        verify(contextRowUpgrader).upgradeInstances(eq(ORG), any());
+    }
+
+    @Test
+    void survivesContextRowUpgradeFailures() {
+        when(contextRowUpgrader.upgradeInstances(anyString(), any()))
+                .thenThrow(new RuntimeException("unexpected instance upgrade error"));
+        when(definitionRepository.existsByOrgKeyAndCodeAndChannel(anyString(), anyString(), eq(Channel.DRAFT))).thenReturn(true);
+        doThrow(new RuntimeException("unexpected definition upgrade error"))
+                .when(contextRowUpgrader).upgradeDefinition(eq(ORG), any(BaseEntityDefinition.class));
+
+        assertThatCode(loader::loadDefaults).doesNotThrowAnyException();
     }
 
     @Test
