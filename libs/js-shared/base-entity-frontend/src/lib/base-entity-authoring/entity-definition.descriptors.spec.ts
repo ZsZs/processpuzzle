@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AbstractAttrDescriptor, FormControlType } from '../base-entity/abstact-attr.descriptor';
 import type { BaseEntityAttrDescriptor } from '../base-entity/base-entity-attr.descriptor';
+import { DEFAULT_DATE_TIME_FORMAT } from '../base-entity/date-format';
 import { FlexboxDescriptor } from '../base-entity/flexboxDescriptor';
 import { ENTITY_DEFINITION_STATUSES, ENTITY_FORM_CONTROL_TYPES, ENTITY_VALUE_KINDS, EntityDefinition } from '../base-entity-definition/entity-definition';
 import { ENTITY_ATTRIBUTE_I18N_SCOPE, ENTITY_DEFINITION_I18N_SCOPE } from '../i18n/base-entity.i18n';
@@ -107,6 +108,14 @@ describe('createEntityDefinitionDescriptor', () => {
   it('shows the server-assigned revision fields read-only', () => {
     expect(attrOf(attrs, 'version').disabled).toBe(true);
     expect(attrOf(attrs, 'updatedAt').disabled).toBe(true);
+  });
+
+  /** The backend's ISO instant must reach the author as a date and time in the active language, not as the raw string. */
+  it('shows the update time as a formatted date and time', () => {
+    const updatedAtAttr = attrOf(attrs, 'updatedAt');
+
+    expect(updatedAtAttr.formControlType).toBe(FormControlType.DATE);
+    expect(updatedAtAttr.dateFormat).toEqual(DEFAULT_DATE_TIME_FORMAT);
   });
 });
 

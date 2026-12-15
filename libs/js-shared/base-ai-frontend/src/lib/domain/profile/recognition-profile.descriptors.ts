@@ -1,4 +1,4 @@
-import { AbstractAttrDescriptor, BaseEntityAttrDescriptor, BaseEntityDescriptor, FlexboxDescriptor, FlexDirection, FormControlType } from '@processpuzzle/base-entity';
+import { AbstractAttrDescriptor, BaseEntityAttrDescriptor, BaseEntityDescriptor, DEFAULT_DATE_TIME_FORMAT, FlexboxDescriptor, FlexDirection, FormControlType } from '@processpuzzle/base-entity';
 import { RECOGNITION_PROFILE_I18N_SCOPE } from '../../base-ai.i18n';
 import { RECOGNITION_PROFILE_ENTITY_NAME } from './recognition-profile';
 
@@ -56,7 +56,8 @@ function createRecognitionProfileAttrDescriptors(): AbstractAttrDescriptor[] {
   versionAttr.disabled = true;
   versionAttr.hideInTable = true;
 
-  const updatedAtAttr = new BaseEntityAttrDescriptor('updatedAt', FormControlType.TEXT_BOX, 'Updated At');
+  const updatedAtAttr = new BaseEntityAttrDescriptor('updatedAt', FormControlType.DATE, 'Updated At');
+  updatedAtAttr.dateFormat = { ...DEFAULT_DATE_TIME_FORMAT };
   updatedAtAttr.disabled = true;
 
   const row = (attrs: AbstractAttrDescriptor[]) => {
