@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { ActivatedRouteSnapshot, CanActivateFn, Router } from '@angular/router';
+import { ActivatedRouteSnapshot, CanActivateFn, PRIMARY_OUTLET, Router, UrlSegment, UrlTree } from '@angular/router';
 import { BaseEntity } from '../base-entity/base-entity';
 import { BaseEntityDescriptorRegistry } from '../base-entity-facade/base-entity-descriptor.registry';
 import { findRow, readRows } from '../base-entity-embedded/embedded-aggregate';
@@ -29,18 +29,20 @@ export const contextRowGuard: CanActivateFn = async (route, state) => {
   const owner = readEmbeddedRouteChain(route).at(-2);
   if (owner) service.ensureContextRow(entityName, owner.entityName);
 
+  const location = locateRowKey(router, route, state.url);
+  if (!location) return true;
+
   if (key !== UNKNOWN_CONTEXT_OBJECT_ID) {
     if (await rowExists(route, key)) service.remember(name, key, owner?.entityId);
     else service.forget(name, key, owner?.entityId);
     return true;
   }
 
-  const prefix = urlBefore(route);
   const remembered = service.lastId(name, owner?.entityId);
-  if (remembered && (await rowExists(route, remembered))) return router.parseUrl(withKey(state.url, prefix, key, remembered));
+  if (remembered && (await rowExists(route, remembered))) return withRowKey(location, remembered);
 
-  service.rememberTarget(name, withKey(state.url, prefix, key, UNKNOWN_CONTEXT_OBJECT_ID));
-  return router.parseUrl(`${prefix}/list`);
+  service.rememberTarget(name, state.url);
+  return partListOf(location);
 };
 
 // region private helper functions
@@ -59,16 +61,37 @@ async function rowExists(route: ActivatedRouteSnapshot, key: string): Promise<bo
   return !!context && !!findRow(readRows(payload, context.path, context.attrName), key, context.referenceIdField);
 }
 
-/** The URL up to — not including — the row's key: every segment the routes down to this one matched, but the last. */
-function urlBefore(route: ActivatedRouteSnapshot): string {
-  const segments = route.pathFromRoot.flatMap((snapshot) => snapshot.url.map((segment) => segment.path));
-  return '/' + segments.slice(0, -1).map(encodeURIComponent).join('/');
+/**
+ * Where the row's key sits in the URL the user asked for, found in the parsed segments. A string prefix of the URL cannot be used: the
+ * serialized URL carries the locale (`/en/…`) that the route segments do not, so the two never match. The segments below the row are the
+ * ones its child routes matched, so the key is counted from the end. Undefined when the segment there is not the row's own key.
+ */
+function locateRowKey(router: Router, route: ActivatedRouteSnapshot, url: string): RowKeyLocation | undefined {
+  const tree = router.parseUrl(url);
+  const primary = tree.root.children[PRIMARY_OUTLET];
+  const key = route.url.at(-1)?.path;
+  let below = 0;
+  for (let child = route.firstChild; child; child = child.firstChild) below += child.url.length;
+  const index = (primary?.segments.length ?? 0) - 1 - below;
+  if (!primary || key === undefined || primary.segments[index]?.path !== key) return undefined;
+  return { tree, segments: primary.segments, index };
 }
 
-/** The same URL with the row's key replaced. */
-function withKey(url: string, prefix: string, key: string, replacement: string): string {
-  const path = url.split(/[?#]/)[0];
-  const keyed = `${prefix}/${encodeURIComponent(key)}`;
-  return path.startsWith(keyed) ? `${prefix}/${encodeURIComponent(replacement)}${path.slice(keyed.length)}` : path;
+/** The URL asked for, with the row's key replaced. */
+function withRowKey(location: RowKeyLocation, replacement: string): UrlTree {
+  location.segments[location.index] = new UrlSegment(replacement, {});
+  return location.tree;
+}
+
+/** The part's own list: everything up to the row's key, then `list`. */
+function partListOf(location: RowKeyLocation): UrlTree {
+  location.segments.splice(location.index, location.segments.length - location.index, new UrlSegment('list', {}));
+  return location.tree;
+}
+
+interface RowKeyLocation {
+  tree: UrlTree;
+  segments: UrlSegment[];
+  index: number;
 }
 // endregion
