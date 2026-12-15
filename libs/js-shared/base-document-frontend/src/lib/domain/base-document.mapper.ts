@@ -38,6 +38,8 @@ export class BaseDocumentMapper implements BaseEntityMapper<Document> {
       dto.updatedAt,
       dto.kind ?? DocumentKind.DOCUMENT,
       dto.archive ?? undefined,
+      dto.sharing ?? undefined,
+      dto.ownerOrgKey ?? undefined,
     );
   }
 

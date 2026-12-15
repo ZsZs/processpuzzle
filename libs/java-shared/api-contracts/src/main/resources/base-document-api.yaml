@@ -1437,6 +1437,14 @@ components:
         invoice template, rendered once per invoice). Both share the content model, the
         editor and the publication lifecycle; see docs/document-vs-report-template.md.
 
+    DocumentSharing:
+      type: string
+      enum: [ OWNER_ONLY, PUBLIC ]
+      description: >-
+        Who may read a document stored in a common beyond the organization that wrote it:
+        PUBLIC lets every member of the common read it once it is published, OWNER_ONLY keeps
+        it with its owner. A document that is not shared has no value here at all.
+
     DocumentInput:
       description: >-
         A document with content — the properties above plus the block list of one or more
@@ -1454,6 +1462,16 @@ components:
                 Absent on createDocument — the server assigns one — and ignored on import,
                 which matches on `slug`. Required only on updateDocument, where the path
                 supplies it anyway.
+            sharing:
+              allOf:
+                - $ref: "#/components/schemas/DocumentSharing"
+              nullable: true
+              description: >-
+                createDocument only, ignored on update and import: store the new document in the
+                common the organization belongs to, owned and written by the organization, and
+                readable by the members of the common as this says. Absent keeps the document
+                private to the organization. Rejected with 400 when the organization is a
+                member of no common, or of several.
             translations:
               type: array
               description: >-
@@ -1477,6 +1495,18 @@ components:
               format: uuid
             orgKey:
               $ref: "#/components/schemas/OrganizationKey"
+            ownerOrgKey:
+              allOf:
+                - $ref: "#/components/schemas/OrganizationKey"
+              nullable: true
+              description: >-
+                The organization that writes the document when it is stored in a common, whose
+                key `orgKey` then is; null for a document the organization holds itself.
+            sharing:
+              allOf:
+                - $ref: "#/components/schemas/DocumentSharing"
+              nullable: true
+              description: Null unless the document is stored in a common.
             translation:
               allOf:
                 - $ref: "#/components/schemas/DocumentTranslation"
@@ -1537,6 +1567,18 @@ components:
               format: uuid
             orgKey:
               $ref: "#/components/schemas/OrganizationKey"
+            ownerOrgKey:
+              allOf:
+                - $ref: "#/components/schemas/OrganizationKey"
+              nullable: true
+              description: >-
+                The organization that writes the document when it is stored in a common, whose
+                key `orgKey` then is; null for a document the organization holds itself.
+            sharing:
+              allOf:
+                - $ref: "#/components/schemas/DocumentSharing"
+              nullable: true
+              description: Null unless the document is stored in a common.
             translations:
               type: array
               items:

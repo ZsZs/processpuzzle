@@ -38,6 +38,15 @@ export enum DocumentKind {
   REPORT_TEMPLATE = 'REPORT_TEMPLATE',
 }
 
+/**
+ * Who may read a document stored in a common, beyond the organization that wrote it. `PUBLIC` lets every member of
+ * the common read it once published; `OWNER_ONLY` keeps it with its owner. Chosen when the document is created.
+ */
+export enum DocumentSharing {
+  OWNER_ONLY = 'OWNER_ONLY',
+  PUBLIC = 'PUBLIC',
+}
+
 export enum BlockKind {
   TEXT = 'TEXT',
   WIDGET = 'WIDGET',
@@ -241,6 +250,13 @@ export class Document implements BaseEntity {
     public kind: DocumentKind = DocumentKind.DOCUMENT,
     /** Set once the document is archived; server-owned, so not part of {@link DocumentProperties}. */
     public archive?: DocumentArchive,
+    /**
+     * Create only: store the new document in the organization's common, which then holds it while the organization
+     * stays its owner and editor. Server-owned afterwards, so not part of {@link DocumentProperties}.
+     */
+    public sharing?: DocumentSharing,
+    /** The organization that writes the document when `orgKey` is a common's key; absent for a document held by its own. */
+    public ownerOrgKey?: string,
   ) {}
 }
 

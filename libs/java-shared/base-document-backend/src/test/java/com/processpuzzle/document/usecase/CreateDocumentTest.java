@@ -18,6 +18,9 @@ import com.processpuzzle.shared.event.PlatformEventAction;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import com.processpuzzle.document.domain.DocumentVisibility;
+import com.processpuzzle.document.usecase.port.DocumentStorageScope;
+import com.processpuzzle.document.usecase.service.DocumentStorage;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -40,6 +43,7 @@ class CreateDocumentTest {
     private DocumentDraftRepository draftRepository;
     private PublishedDocumentRepository publishedRepository;
     private final List<PlatformEvent> facts = new ArrayList<>();
+    private DocumentStorageScope scope = DocumentStorageScope.NONE;
 
     @BeforeEach
     void setUp() {
@@ -175,7 +179,49 @@ class CreateDocumentTest {
         assertThat(document.getAuthor()).isEqualTo("ada");
     }
 
+    @Test
+    void aSharedDocumentIsStoredInTheCommonAndOwnedByTheOrganization() {
+        scope = orgKey -> java.util.Set.of("common");
+
+        Document document = create(TestPolicies.permitAll())
+                .execute(ORG, sharedInput(DocumentVisibility.PUBLIC)).document();
+
+        assertThat(document.getOrgKey()).isEqualTo("common");
+        assertThat(document.getOwnerOrgKey()).isEqualTo(ORG);
+        assertThat(document.getSharingVisibility()).isEqualTo(DocumentVisibility.PUBLIC);
+        ArgumentCaptor<DocumentDraft> draft = ArgumentCaptor.forClass(DocumentDraft.class);
+        verify(draftRepository).save(draft.capture());
+        assertThat(draft.getValue().getOrgKey()).isEqualTo("common");
+    }
+
+    @Test
+    void sharingNeedsExactlyOneCommon() {
+        scope = orgKey -> java.util.Set.of();
+        assertThatThrownBy(() -> create(TestPolicies.permitAll()).execute(ORG, sharedInput(DocumentVisibility.PUBLIC)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no common");
+
+        scope = orgKey -> new java.util.LinkedHashSet<>(List.of("a", "b"));
+        assertThatThrownBy(() -> create(TestPolicies.permitAll()).execute(ORG, sharedInput(DocumentVisibility.PUBLIC)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("several");
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void aDocumentWithoutSharingStaysWithTheOrganization() {
+        scope = orgKey -> java.util.Set.of("common");
+
+        Document document = create(TestPolicies.permitAll()).execute(ORG, input()).document();
+
+        assertThat(document.getOrgKey()).isEqualTo(ORG);
+        assertThat(document.isShared()).isFalse();
+    }
+
     // region fixtures
+    private static DocumentCommand sharedInput(DocumentVisibility sharing) {
+        DocumentCommand plain = input();
+        return new DocumentCommand(plain.properties(), plain.translations(), sharing);
+    }
+
     private CreateDocument create(DocumentAccessPolicy policy) {
         return new CreateDocument(
                 repository,
@@ -183,7 +229,8 @@ class CreateDocumentTest {
                 new DocumentReferentialIntegrityChecker(),
                 new DocumentTranslationAssembler(draftRepository, publishedRepository),
                 TestGuards.with(policy),
-                TestFacts.recordingInto(facts));
+                TestFacts.recordingInto(facts),
+                new DocumentStorage(repository, scope));
     }
 
 
