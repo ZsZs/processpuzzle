@@ -35,6 +35,7 @@ describe('createDocumentDescriptor', () => {
       'author',
       'description',
       'isPublic',
+      'sharing',
       'readerRoles',
       'editorRoles',
       'publisherRoles',

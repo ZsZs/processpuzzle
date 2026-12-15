@@ -91,10 +91,17 @@ class FindAllDocumentsTest {
 
         Root<Document> root = mock(Root.class);
         Path<Object> orgKey = mock(Path.class);
+        Path<Object> ownerOrgKey = mock(Path.class);
         CriteriaBuilder cb = mock(CriteriaBuilder.class);
+        Predicate held = mock(Predicate.class);
+        Predicate owned = mock(Predicate.class);
         Predicate tenantPredicate = mock(Predicate.class);
         when(root.get("orgKey")).thenReturn(orgKey);
-        when(cb.equal(orgKey, ORG)).thenReturn(tenantPredicate);
+        when(root.get("ownerOrgKey")).thenReturn(ownerOrgKey);
+        when(cb.equal(orgKey, ORG)).thenReturn(held);
+        // A document the organization owns in a common is its own to manage, so it is listed with the ones it holds.
+        when(cb.equal(ownerOrgKey, ORG)).thenReturn(owned);
+        when(cb.or(held, owned)).thenReturn(tenantPredicate);
 
         assertThat(capturedSpecification().toPredicate(root, null, cb)).isSameAs(tenantPredicate);
     }

@@ -41,4 +41,16 @@ class DocumentSharingTest {
 
         assertThat(document.isSharedWithMembers()).isTrue();
     }
+
+    @Test
+    void membershipIsCheckedAgainstTheOwnerOfASharedDocumentNotTheCommon() {
+        Document document = notice();
+        assertThat(document.accessOrgKey()).isEqualTo(document.getOrgKey());
+        assertThat(document.isShared()).isFalse();
+
+        document.shareWith("club-a", DocumentVisibility.OWNER_ONLY);
+
+        assertThat(document.isShared()).isTrue();
+        assertThat(document.accessOrgKey()).isEqualTo("club-a");
+    }
 }

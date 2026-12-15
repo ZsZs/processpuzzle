@@ -85,7 +85,7 @@ public class DocumentGuard {
      * exactly what a private document is for.
      */
     public boolean canRead(Document document) {
-        return canRead(document.getOrgKey(), document.isPublic(), document.getRoles());
+        return canRead(document.accessOrgKey(), document.isPublic(), document.getRoles());
     }
 
     /**
@@ -109,7 +109,7 @@ public class DocumentGuard {
 
     /** Rejects with 403 unless the principal may edit this document's metadata or draft content. */
     public void requireEditor(Document document) {
-        requireEditor(document.getOrgKey(), document.getRoles(), "document", document.getId());
+        requireEditor(document.accessOrgKey(), document.getRoles(), "document", document.getId());
     }
 
     /**
@@ -131,7 +131,7 @@ public class DocumentGuard {
      * data rather than re-derived at each call site.
      */
     public void requirePublisher(Document document) {
-        requireOrganizationAccess(document.getOrgKey());
+        requireOrganizationAccess(document.accessOrgKey());
         if (!holdsAnyOf(document.getRoles().effectivePublisherRoles())) {
             throw DocumentAccessDeniedException.lacksRole("publish", document.getId());
         }

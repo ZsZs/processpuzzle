@@ -74,6 +74,7 @@ public class FindAllDocuments {
     }
 
     private static Specification<Document> orgKeySpec(String orgKey) {
-        return (root, query, cb) -> cb.equal(root.get("orgKey"), orgKey);
+        // Held by the organization, or stored in a common and owned by it: a shared document is its owner's to manage.
+        return (root, query, cb) -> cb.or(cb.equal(root.get("orgKey"), orgKey), cb.equal(root.get("ownerOrgKey"), orgKey));
     }
 }

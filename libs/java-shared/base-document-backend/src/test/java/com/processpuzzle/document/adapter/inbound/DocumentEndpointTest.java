@@ -140,7 +140,10 @@ class DocumentEndpointTest {
                 removeDocumentTranslation, publishDocumentTranslation, unpublishDocumentTranslation,
                 discardDocumentDraft, findPublishedContent, appendDocumentBlock, replaceDocumentBlock,
                 deleteDocumentBlock, reorderDocumentBlocks, validateDocument, importDocuments, exportDocument,
-                signDocument, findDocumentSignatures, attachSignedPdf, findIssuedDocuments, archiveDocument, new DocumentMapper(), new DocumentYamlCodec(new DocumentMapper()));
+                signDocument, findDocumentSignatures, attachSignedPdf, findIssuedDocuments, archiveDocument, new DocumentMapper(), new DocumentYamlCodec(new DocumentMapper()),
+                new com.processpuzzle.document.usecase.service.DocumentStorage(
+                        mock(com.processpuzzle.document.domain.DocumentRepository.class),
+                        com.processpuzzle.document.usecase.port.DocumentStorageScope.NONE));
     }
 
     // ── Documents ───────────────────────────────────────────────

@@ -1,6 +1,6 @@
 import { AbstractAttrDescriptor, BaseEntityAttrDescriptor, BaseEntityDescriptor, FlexboxDescriptor, FlexDirection, FormControlType, REALM_ROLE_SUGGESTIONS, toSelectables } from '@processpuzzle/base-entity';
 import { DOCUMENT_I18N_SCOPE } from '../base-document.i18n';
-import { DOCUMENT_SLUG_PATTERN, DOCUMENT_SOURCE_LOCALES, DocumentKind } from './base-document';
+import { DOCUMENT_SLUG_PATTERN, DOCUMENT_SOURCE_LOCALES, DocumentKind, DocumentSharing } from './base-document';
 import { DOCUMENT_ENTITY_NAME, DOCUMENT_INPUT_PORT_ENTITY_NAME, DOCUMENT_OUTPUT_PORT_ENTITY_NAME } from './document-entity-names';
 import { DOCUMENT_PORT_ID_FIELD } from './document-port.descriptors';
 import { DOCUMENT_CONTENT_TAB } from '../feature/document-content-tab';
@@ -11,6 +11,7 @@ export { DOCUMENT_ENTITY_NAME };
 
 const sourceLocaleSelectables = toSelectables([...DOCUMENT_SOURCE_LOCALES]);
 const kindSelectables = toSelectables(Object.values(DocumentKind));
+const sharingSelectables = toSelectables(Object.values(DocumentSharing));
 
 function createDocumentAttrDescriptors(): AbstractAttrDescriptor[] {
   // Required and pattern-validated because the contract makes it both: `POST /documents` and
@@ -47,6 +48,12 @@ function createDocumentAttrDescriptors(): AbstractAttrDescriptor[] {
   const isPublicAttr = new BaseEntityAttrDescriptor('isPublic', FormControlType.CHECKBOX, 'Public');
   isPublicAttr.description = 'Published content is readable without authentication; reader roles are then ignored';
 
+  // Chosen once, when the document is created, and then the server's: `PUT .../properties` carries no sharing, so a
+  // save cannot move a document in or out of a common. Left empty, the document stays private to the organization.
+  const sharingAttr = new BaseEntityAttrDescriptor('sharing', FormControlType.DROPDOWN, 'Share in common', sharingSelectables);
+  sharingAttr.createOnly = true;
+  sharingAttr.hideInTable = true;
+
   // Plain role names by contract, with no referential link to a role registry — so a chip list, not a picker
   // over some list this form would have to invent. Empty means "any authenticated member".
   const readerRolesAttr = new BaseEntityAttrDescriptor('readerRoles', FormControlType.TAGS, 'Reader roles');
@@ -81,7 +88,7 @@ function createDocumentAttrDescriptors(): AbstractAttrDescriptor[] {
   identityRow.style = { 'column-gap': '10px' };
   const aboutRow = new FlexboxDescriptor([kindAttr, subjectAttr, authorAttr], FlexDirection.ROW);
   aboutRow.style = { 'column-gap': '10px' };
-  const accessRow = new FlexboxDescriptor([isPublicAttr, readerRolesAttr, editorRolesAttr, publisherRolesAttr], FlexDirection.ROW);
+  const accessRow = new FlexboxDescriptor([isPublicAttr, sharingAttr, readerRolesAttr, editorRolesAttr, publisherRolesAttr], FlexDirection.ROW);
   accessRow.style = { 'column-gap': '10px' };
   const portsRow = new FlexboxDescriptor([inputPortsAttr, outputPortsAttr], FlexDirection.ROW);
   portsRow.style = { 'column-gap': '10px' };

@@ -279,6 +279,19 @@ public class Document {
         this.sharingVisibility = visibility == null ? DocumentVisibility.OWNER_ONLY : visibility;
     }
 
+    /** Whether the document is stored in a common and written by another organization. */
+    public boolean isShared() {
+        return ownerOrgKey != null;
+    }
+
+    /**
+     * The organization whose members may write the document: its owner when it is shared, otherwise the one that
+     * holds it. The key a membership check is made against, since a common has no members of its own.
+     */
+    public String accessOrgKey() {
+        return ownerOrgKey != null ? ownerOrgKey : orgKey;
+    }
+
     /** Whether the members of the common it is stored in may read it: {@link DocumentVisibility#PUBLIC}, and published. */
     public boolean isSharedWithMembers() {
         return getSharingVisibility() == DocumentVisibility.PUBLIC && publishedAt != null;
