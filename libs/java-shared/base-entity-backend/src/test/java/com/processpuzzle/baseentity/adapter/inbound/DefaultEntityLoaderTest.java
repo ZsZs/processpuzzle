@@ -135,6 +135,26 @@ class DefaultEntityLoaderTest {
     }
 
     @Test
+    void logsContextRowInstanceUpgrades() {
+        when(contextRowUpgrader.upgradeInstances(anyString(), any())).thenReturn(1);
+
+        assertThatCode(loader::loadDefaults).doesNotThrowAnyException();
+
+        verify(contextRowUpgrader).upgradeInstances(eq(ORG), any());
+    }
+
+    @Test
+    void survivesContextRowUpgradeFailures() {
+        when(contextRowUpgrader.upgradeInstances(anyString(), any()))
+                .thenThrow(new RuntimeException("unexpected instance upgrade error"));
+        when(definitionRepository.existsByOrgKeyAndCodeAndChannel(anyString(), anyString(), eq(Channel.DRAFT))).thenReturn(true);
+        doThrow(new RuntimeException("unexpected definition upgrade error"))
+                .when(contextRowUpgrader).upgradeDefinition(eq(ORG), any(BaseEntityDefinition.class));
+
+        assertThatCode(loader::loadDefaults).doesNotThrowAnyException();
+    }
+
+    @Test
     void createsEveryDefinitionAndInstanceInBundledFile() {
         loader.loadDefaults();
 

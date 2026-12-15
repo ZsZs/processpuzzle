@@ -25,6 +25,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class SeededContextRowUpgraderTest {
@@ -75,6 +76,41 @@ class SeededContextRowUpgraderTest {
     }
 
     @Test
+    void ignoresDefinitionsThatAreNotTheSeededContextRow() {
+        assertThat(upgrader.upgradeDefinition("other-org", seededDefinition())).isZero();
+        assertThat(upgrader.upgradeDefinition(ORG, definition(Channel.DRAFT, false, false))).isZero();
+
+        BaseEntityDefinition wrongCode = seededDefinition();
+        wrongCode.setCode("other-component");
+        assertThat(upgrader.upgradeDefinition(ORG, wrongCode)).isZero();
+        verifyNoInteractions(definitionRepository);
+    }
+
+    @Test
+    void ignoresASeedWithoutDetails() {
+        BaseEntityDefinition seed = BaseEntityDefinition.builder()
+                .orgKey(ORG)
+                .code("demo-component-one")
+                .canContextObject(true)
+                .build();
+
+        assertThat(upgrader.upgradeDefinition(ORG, seed)).isZero();
+        verifyNoInteractions(definitionRepository);
+    }
+
+    @Test
+    void skipsMissingAndAlreadyDetailedStoredDefinitions() {
+        BaseEntityDefinition detailed = definition(Channel.RELEASED, false, true);
+        when(definitionRepository.findByOrgKeyAndCodeAndChannel(ORG, "demo-component-one", Channel.DRAFT))
+                .thenReturn(Optional.empty());
+        when(definitionRepository.findByOrgKeyAndCodeAndChannel(ORG, "demo-component-one", Channel.RELEASED))
+                .thenReturn(Optional.of(detailed));
+
+        assertThat(upgrader.upgradeDefinition(ORG, seededDefinition())).isZero();
+        verify(definitionRepository, never()).save(any(BaseEntityDefinition.class));
+    }
+
+    @Test
     void addsOnlyMissingDetailsToExistingSampleParts() {
         UUID id = UUID.randomUUID();
         Map<String, Object> payload = Map.of(
@@ -97,9 +133,26 @@ class SeededContextRowUpgraderTest {
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, Object>> payloadCaptor = ArgumentCaptor.forClass(Map.class);
         verify(objectRepository).replacePayloadKeepingVersion(eq(id), eq(ORG), eq(7L), payloadCaptor.capture());
-        assertThat(payloadCaptor.getValue().get("componentsOne")).isEqualTo(List.of(
+        assertThat(payloadCaptor.getValue()).containsEntry("componentsOne", List.of(
                 Map.of("name", "Alpha one A", "note", "keep this note", "details", List.of(Map.of("name", "Alpha detail 1"))),
                 Map.of("name", "Alpha one B", "details", List.of(Map.of("name", "custom detail")))));
+    }
+
+    @Test
+    void ignoresUnknownRowsAndNonTestbedSeeds() {
+        EntityObject root = EntityObject.builder()
+                .id(UUID.randomUUID())
+                .orgKey(ORG)
+                .entityDefinitionCode("demo-root")
+                .version(1L)
+                .payload(Map.of("name", "Not in the seed"))
+                .build();
+        when(objects.findAll(ORG, "demo-root")).thenReturn(List.of(root));
+
+        assertThat(upgrader.upgradeInstances("other-org", List.of(seededRoot()))).isZero();
+        assertThat(upgrader.upgradeInstances(ORG, List.of())).isZero();
+        assertThat(upgrader.upgradeInstances(ORG, List.of(seededRoot()))).isZero();
+        verifyNoInteractions(objectRepository);
     }
 
     private static BaseEntityDefinition seededDefinition() {
