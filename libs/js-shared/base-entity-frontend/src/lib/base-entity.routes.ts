@@ -14,6 +14,7 @@ import { EMBEDDED_ENTITY_ROUTE_DATA_KEY, ENTITY_NAME_ROUTE_DATA_KEY } from './ba
 import { BaseEntityListComponent } from './base-list/base-entity-list.component';
 import { EmbeddedListScreenComponent } from './base-entity-embedded/embedded-list-screen.component';
 import { contextObjectGuard, CONTEXT_OBJECT_ENTITY_ROUTE_DATA_KEY } from './working-context/context-object.guard';
+import { contextRowGuard } from './working-context/context-row.guard';
 import { AGGREGATE_ID_PARAM, WORKING_CONTEXT_ROUTE_DATA_KEY } from './working-context/working-context.url';
 
 /**
@@ -31,6 +32,11 @@ export interface EmbeddedChildRoute {
    * `App Nav Item`, which no eager value could express.
    */
   children?: () => EmbeddedChildRoute[];
+  /**
+   * True when a row of this child can be picked as a **context row** (its descriptor's `canContextObject`): its own
+   * embedded children are then also listed straight from the row's address, `<part>/<row key>/<its part>/list`.
+   */
+  contextRow?: boolean;
 }
 
 /**
@@ -104,7 +110,7 @@ export function embeddedChildRoute(child: EmbeddedChildRoute, withList = false):
     providers: [{ provide: ACTIVE_ENTITY_FACADE, useExisting: child.facade }, ...(child.providers ?? [])],
     canActivate: [embeddedAggregateGuard],
     component: EmbeddedEntityHostComponent,
-    loadChildren: () => embeddedEntityRoutes(child.children?.() ?? [], withList),
+    loadChildren: () => embeddedEntityRoutes(child.children?.() ?? [], withList, child.contextRow ? child.entityName : undefined),
   };
 }
 
@@ -130,7 +136,7 @@ function contextObjectRoute({ entityName }: ContextObjectRoutes, embeddedChildre
  * are already listed on the form of the entity that contains them, which is also the only place they can
  * be reached from, so a list of its own would be a second door to the same room.
  */
-function embeddedEntityRoutes(embeddedChildren: EmbeddedChildRoute[], withList = false): Routes {
+function embeddedEntityRoutes(embeddedChildren: EmbeddedChildRoute[], withList = false, contextRowEntity?: string): Routes {
   return [
     ...(withList ? [{ path: BaseUrlSegments.ListForm, component: EmbeddedListScreenComponent, canActivate: [embeddedAggregateGuard] }] : []),
     {
@@ -142,6 +148,22 @@ function embeddedEntityRoutes(embeddedChildren: EmbeddedChildRoute[], withList =
       canDeactivate: [unsavedChangesGuard],
       ...(embeddedChildren.length > 0 ? { loadChildren: () => embeddedChildren.map((child) => embeddedChildRoute(child)) } : {}),
     },
+    ...(contextRowEntity && embeddedChildren.length > 0 ? [contextRowRoute(contextRowEntity, embeddedChildren)] : []),
   ];
+}
+
+/**
+ * `<part>/<row key>/<its part>/list` — the parts of a **context row** listed straight from the row's address, without its
+ * form in between, as {@link contextObjectRoute} does for the aggregate. It follows the list and details routes so neither
+ * is taken for a row key; a bare `<part>/<row key>` lands on the first kind of its parts. The key may be `unknown`, which
+ * {@link contextRowGuard} resolves to the row last picked in the owner, or to the choice of one.
+ */
+function contextRowRoute(entityName: string, embeddedChildren: EmbeddedChildRoute[]): Route {
+  return {
+    path: ':' + AGGREGATE_ID_PARAM,
+    data: { [WORKING_CONTEXT_ROUTE_DATA_KEY]: snakeCaseName(entityName), [CONTEXT_OBJECT_ENTITY_ROUTE_DATA_KEY]: entityName },
+    canActivate: [contextRowGuard, embeddedAggregateGuard],
+    children: [{ path: '', pathMatch: 'full', redirectTo: snakeCaseName(embeddedChildren[0].entityName) + '/' + BaseUrlSegments.ListForm }, ...embeddedChildren.map((child) => embeddedChildRoute(child, true))],
+  };
 }
 // endregion

@@ -46,13 +46,9 @@ class EntityDefinitionValidatorTest {
     }
 
     @Test
-    void validate_embeddedContextObject_throwsValidationException() {
-        BaseEntityDefinition definition = BaseEntityDefinition.builder()
-                .code("line").name("Line").isEmbedded(true).componentParents(List.of("order")).canContextObject(true).build();
-
-        assertThatThrownBy(() -> validator.validate(definition))
-                .isInstanceOfSatisfying(ValidationException.class, ve ->
-                        assertThat(ve.getViolations().get(0).message()).contains("canContextObject"));
+    void validate_embeddedContextRow_passes() {
+        validator.validate(BaseEntityDefinition.builder()
+                .code("line").name("Line").isEmbedded(true).componentParents(List.of("order")).canContextObject(true).build());
     }
 
     @Test

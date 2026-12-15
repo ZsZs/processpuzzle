@@ -53,7 +53,7 @@ export const embeddedAggregateGuard: CanActivateFn = async (route: ActivatedRout
 
 // region private helper functions
 /** Resolves once the entity is there, or once the store has finished loading without it. */
-async function loadRootEntity(rootStore: BaseEntityStoreApi<BaseEntity>, rootId: string): Promise<BaseEntity | undefined> {
+export async function loadRootEntity(rootStore: BaseEntityStoreApi<BaseEntity>, rootId: string): Promise<BaseEntity | undefined> {
   const alreadyLoaded = rootStore.loadById(rootId);
   if (alreadyLoaded) return alreadyLoaded;
 
