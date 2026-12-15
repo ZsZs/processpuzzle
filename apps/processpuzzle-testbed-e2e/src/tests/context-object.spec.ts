@@ -67,6 +67,35 @@ test.describe('[ContextObject] SCENARIOS', () => {
     await page.goBack();
     await expect(rowOf(page, BETA).getByRole('checkbox')).not.toBeChecked();
   });
+
+  test('4. forgets a context object that no longer exists', async ({ page }) => {
+    const staleId = '00000000-0000-4000-8000-000000000001';
+    const staleLookup = `/organizations/processpuzzle-testbed/entities/demo-root/${staleId}`;
+    let staleLookups = 0;
+    page.on('response', (response) => {
+      if (response.url().endsWith(staleLookup)) staleLookups++;
+    });
+    const staleResponse = page.waitForResponse((response) => response.url().endsWith(staleLookup));
+    await page.addInitScript((id) => {
+      if (sessionStorage.getItem('stale-context-seeded')) return;
+      localStorage.setItem('pp.workingContext.demo-root.last', id);
+      sessionStorage.setItem('stale-context-seeded', 'true');
+    }, staleId);
+
+    await openRootList(page);
+    expect((await staleResponse).status()).toBe(404);
+    await expect(page.getByTestId('context-object-banner')).toContainText('none selected');
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('pp.workingContext.demo-root.last'))).toBeNull();
+    await expect(page.locator('simple-snack-bar, .mat-mdc-snack-bar-label')).toHaveCount(0);
+
+    await page.reload();
+    await expect(rowOf(page, ALPHA)).toBeVisible({ timeout: 30_000 });
+    expect(staleLookups).toBe(1);
+
+    await tick(page, ALPHA);
+    await page.getByTestId('demoRoot-set-active-context').click();
+    await expect(page.getByTestId('context-object-banner')).toContainText(ALPHA);
+  });
 });
 
 async function openRootList(page: Page): Promise<void> {

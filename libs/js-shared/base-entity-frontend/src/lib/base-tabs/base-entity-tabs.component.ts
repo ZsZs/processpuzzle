@@ -11,6 +11,7 @@ import { BaseEntity } from '../base-entity/base-entity';
 import { BaseEntityStoreApi } from '../base-entity-store/base-entity.store';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { translateLabel } from '../i18n/entity-label.pipe';
+import { BaseEntityDescriptorRegistry } from '../base-entity-facade/base-entity-descriptor.registry';
 
 @Component({
   selector: 'base-entity-tabs',
@@ -59,6 +60,7 @@ export class BaseEntityTabsComponent implements OnDestroy, OnInit {
   protected readonly hidesStatusbar = computed(() => this.entityDescriptor().extraTabs.some((tab) => tab.hideStatusbar && this.store?.currentTab() === this.tabName(tab)));
   protected readonly formNavigator = inject(BaseFormNavigatorSingletonStore);
   private readonly transloco = inject(TranslocoService);
+  private readonly descriptorRegistry = inject(BaseEntityDescriptorRegistry);
 
   constructor() {
     this.registerEffects();
@@ -118,8 +120,10 @@ export class BaseEntityTabsComponent implements OnDestroy, OnInit {
    * switch, and the translation is not a signal dependency.
    */
   protected entityLabel(): string {
-    const descriptor = this.entityDescriptor();
-    return translateLabel(this.transloco, descriptor.i18nKey(), descriptor.entityName);
+    const owner = this.entityDescriptor();
+    const displayedEntityName = this.hostedTab() ? owner.entityName : (this.formNavigator.breadcrumb().at(-1)?.entityName ?? owner.entityName);
+    const descriptor = displayedEntityName === owner.entityName ? owner : this.descriptorRegistry.getDescriptor(displayedEntityName);
+    return translateLabel(this.transloco, descriptor?.i18nKey(), descriptor?.entityName ?? displayedEntityName);
   }
 
   /** Name this tab is tracked under in the store, in the same `<entity> - <what>` shape as the two generic ones. */

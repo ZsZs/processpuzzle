@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { BaseEntity, PersistedEntity } from '../base-entity/base-entity';
 import { BaseEntityService } from '../base-entity-service/base-entity.service';
 import { firstValueFrom } from 'rxjs';
@@ -12,9 +13,10 @@ import { unstage } from './stageEntity';
  * holds would show a stale state and fail its next save with a 409.
  */
 export const reloadEntity = <Entity extends BaseEntity>(store: EntityStoreHandle<Entity>, repository: BaseEntityService<Entity>, keyOf: EntityKeyResolver<Entity> = entityKeyById) => {
-  return async (id: string): Promise<PersistedEntity<Entity> | undefined> => {
+  return async (id: string, expectedErrorStatuses: readonly number[] = []): Promise<PersistedEntity<Entity> | undefined> => {
     try {
-      const reloaded = await firstValueFrom(repository.findById(id));
+      const request = expectedErrorStatuses.length ? repository.findById(id, expectedErrorStatuses) : repository.findById(id);
+      const reloaded = await firstValueFrom(request);
       if (!reloaded) return undefined;
       const entities = [...store.entities()];
       const index = entities.findIndex((item) => keyOf(item) === id);
@@ -23,7 +25,9 @@ export const reloadEntity = <Entity extends BaseEntity>(store: EntityStoreHandle
       patchState(store, { entities, stagedIds: unstage(store, id) });
       return reloaded;
     } catch (error) {
+      if (error instanceof HttpErrorResponse && expectedErrorStatuses.includes(error.status)) return undefined;
       patchState(store, { error: httpErrorMessage(error) });
+      if (expectedErrorStatuses.length) throw error;
       return undefined;
     }
   };

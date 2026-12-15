@@ -3,7 +3,8 @@ import { DummyComponent, HOSTED_SCREENS_SEGMENT, setupContainerComponentTest, TE
 import { DebugElement } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { describe, expect, it, vi } from 'vitest';
-import { EntityTabDescriptor } from '../base-entity/base-entity.descriptor';
+import { BaseEntityDescriptor, EntityTabDescriptor } from '../base-entity/base-entity.descriptor';
+import { BaseEntityDescriptorRegistry } from '../base-entity-facade/base-entity-descriptor.registry';
 
 describe('BaseEntityTabsComponent', () => {
   describe('component sanity', () => {
@@ -60,6 +61,28 @@ describe('BaseEntityTabsComponent', () => {
 
       expect(labels.list).toBe('TestEntity - list');
       expect(labels.details).toBe('TestEntity - details');
+    });
+
+    it('uses the displayed embedded entity name in the generic tab labels', async () => {
+      const translations = {
+        'base_entity.tabs.list': '{{ entity }} - list',
+        'base_entity.tabs.details': '{{ entity }} - details',
+        'embedded_component._self': 'Embedded Component',
+      };
+      const embeddedDescriptor = new BaseEntityDescriptor({ attrDescriptors: [], entityName: 'Embedded Component', i18nScope: 'embedded_component' });
+      const descriptorRegistry = {
+        getDescriptor: vi.fn((entityName: string) => (entityName === embeddedDescriptor.entityName ? embeddedDescriptor : undefined)),
+      };
+      const { fixture, formNavigator } = await setupContainerComponentTest(BaseEntityTabsComponent, { en: translations }, [
+        { provide: BaseEntityDescriptorRegistry, useValue: descriptorRegistry },
+      ]);
+
+      await formNavigator.navigateToUrl('/test-entity/1/details/embedded-component/embedded_1_1/details');
+      fixture.detectChanges();
+      const [listLink, detailsLink] = fixture.debugElement.queryAll(By.css('a[mat-tab-link]'));
+
+      expect(listLink.nativeElement.textContent.trim()).toBe('Embedded Component - list');
+      expect(detailsLink.nativeElement.textContent.trim()).toBe('Embedded Component - details');
     });
   });
 
