@@ -42,6 +42,7 @@ import com.processpuzzle.document.usecase.ReplaceDocumentBlock;
 import com.processpuzzle.document.usecase.UnpublishDocumentTranslation;
 import com.processpuzzle.document.usecase.UpdateDocument;
 import com.processpuzzle.document.usecase.UpdateDocumentProperties;
+import com.processpuzzle.document.usecase.service.DocumentStorage;
 import com.processpuzzle.document.usecase.ValidateDocument;
 import com.processpuzzle.shared.model.ImportResult;
 import org.springframework.core.io.ByteArrayResource;
@@ -98,6 +99,7 @@ public class DocumentEndpoint implements BaseDocumentApi {
     private final ArchiveDocument archiveDocument;
     private final DocumentMapper mapper;
     private final DocumentYamlCodec yaml;
+    private final DocumentStorage storage;
 
     @SuppressWarnings("java:S107") // one constructor parameter per use case; the alternative is a service locator
     public DocumentEndpoint(CreateDocument createDocument,
@@ -126,7 +128,8 @@ public class DocumentEndpoint implements BaseDocumentApi {
                             FindIssuedDocuments findIssuedDocuments,
                             ArchiveDocument archiveDocument,
                             DocumentMapper mapper,
-                            DocumentYamlCodec yaml) {
+                            DocumentYamlCodec yaml,
+                            DocumentStorage storage) {
         this.createDocument = createDocument;
         this.updateDocument = updateDocument;
         this.updateDocumentProperties = updateDocumentProperties;
@@ -154,6 +157,12 @@ public class DocumentEndpoint implements BaseDocumentApi {
         this.archiveDocument = archiveDocument;
         this.mapper = mapper;
         this.yaml = yaml;
+        this.storage = storage;
+    }
+
+    /** The key the document is stored under for this caller: its own, or the common of a document it owns. */
+    private String at(String orgKey, UUID documentId) {
+        return storage.storageOrgKey(orgKey, documentId.toString());
     }
 
     // ── Documents ───────────────────────────────────────────────
@@ -173,37 +182,37 @@ public class DocumentEndpoint implements BaseDocumentApi {
     @Override
     public ResponseEntity<Document> getDocument(String orgKey, UUID documentId, String locale, Boolean draft) {
         return ResponseEntity.ok(toModel(
-                findDocument.execute(orgKey, documentId.toString(), locale, Boolean.TRUE.equals(draft))));
+                findDocument.execute(at(orgKey, documentId), documentId.toString(), locale, Boolean.TRUE.equals(draft))));
     }
 
     @Override
     public ResponseEntity<Document> updateDocument(String orgKey, UUID documentId, DocumentInput documentInput) {
-        return ResponseEntity.ok(toModel(updateDocument.execute(orgKey, documentId.toString(), mapper.toCommand(documentInput))));
+        return ResponseEntity.ok(toModel(updateDocument.execute(at(orgKey, documentId), documentId.toString(), mapper.toCommand(documentInput))));
     }
 
     @Override
     public ResponseEntity<Document> updateDocumentProperties(String orgKey, UUID documentId,
                                                              DocumentPropertiesInput documentPropertiesInput) {
         return ResponseEntity.ok(toModel(
-                updateDocumentProperties.execute(orgKey, documentId.toString(), mapper.toCommand(documentPropertiesInput))));
+                updateDocumentProperties.execute(at(orgKey, documentId), documentId.toString(), mapper.toCommand(documentPropertiesInput))));
     }
 
     @Override
     public ResponseEntity<Void> deleteDocument(String orgKey, UUID documentId) {
-        deleteDocument.execute(orgKey, documentId.toString());
+        deleteDocument.execute(at(orgKey, documentId), documentId.toString());
         return ResponseEntity.noContent().build();
     }
 
     @Override
     public ResponseEntity<Document> archiveDocument(String orgKey, UUID documentId) {
-        return ResponseEntity.ok(toModel(archiveDocument.execute(orgKey, documentId.toString())));
+        return ResponseEntity.ok(toModel(archiveDocument.execute(at(orgKey, documentId), documentId.toString())));
     }
 
     // ── Translations ────────────────────────────────────────────
 
     @Override
     public ResponseEntity<List<DocumentTranslationSummary>> listDocumentTranslations(String orgKey, UUID documentId) {
-        return ResponseEntity.ok(findDocumentTranslations.executeAll(orgKey, documentId.toString()).stream()
+        return ResponseEntity.ok(findDocumentTranslations.executeAll(at(orgKey, documentId), documentId.toString()).stream()
                 .map(mapper::toTranslationSummaryModel)
                 .toList());
     }
@@ -212,19 +221,19 @@ public class DocumentEndpoint implements BaseDocumentApi {
     public ResponseEntity<DocumentTranslation> addDocumentTranslation(String orgKey, UUID documentId,
                                                                       DocumentTranslationInput input) {
         return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toTranslationModel(
-                addDocumentTranslation.execute(orgKey, documentId.toString(), mapper.toCommand(input))));
+                addDocumentTranslation.execute(at(orgKey, documentId), documentId.toString(), mapper.toCommand(input))));
     }
 
     @Override
     public ResponseEntity<DocumentTranslation> getDocumentTranslation(String orgKey, UUID documentId, String locale,
                                                                       Boolean draft) {
         return ResponseEntity.ok(mapper.toTranslationModel(findDocumentTranslations.executeOne(
-                orgKey, documentId.toString(), locale, Boolean.TRUE.equals(draft))));
+                at(orgKey, documentId), documentId.toString(), locale, Boolean.TRUE.equals(draft))));
     }
 
     @Override
     public ResponseEntity<Void> removeDocumentTranslation(String orgKey, UUID documentId, String locale) {
-        removeDocumentTranslation.execute(orgKey, documentId.toString(), locale);
+        removeDocumentTranslation.execute(at(orgKey, documentId), documentId.toString(), locale);
         return ResponseEntity.noContent().build();
     }
 
@@ -233,19 +242,19 @@ public class DocumentEndpoint implements BaseDocumentApi {
     @Override
     public ResponseEntity<DocumentTranslation> publishDocumentTranslation(String orgKey, UUID documentId, String locale) {
         return ResponseEntity.ok(mapper.toTranslationModel(
-                publishDocumentTranslation.execute(orgKey, documentId.toString(), locale)));
+                publishDocumentTranslation.execute(at(orgKey, documentId), documentId.toString(), locale)));
     }
 
     @Override
     public ResponseEntity<DocumentTranslation> unpublishDocumentTranslation(String orgKey, UUID documentId, String locale) {
         return ResponseEntity.ok(mapper.toTranslationModel(
-                unpublishDocumentTranslation.execute(orgKey, documentId.toString(), locale)));
+                unpublishDocumentTranslation.execute(at(orgKey, documentId), documentId.toString(), locale)));
     }
 
     @Override
     public ResponseEntity<DocumentTranslation> discardDocumentDraft(String orgKey, UUID documentId, String locale) {
         return ResponseEntity.ok(mapper.toTranslationModel(
-                discardDocumentDraft.execute(orgKey, documentId.toString(), locale)));
+                discardDocumentDraft.execute(at(orgKey, documentId), documentId.toString(), locale)));
     }
 
     // ── Blocks ──────────────────────────────────────────────────
@@ -254,14 +263,14 @@ public class DocumentEndpoint implements BaseDocumentApi {
     public ResponseEntity<DocumentBlock> appendDocumentBlock(String orgKey, UUID documentId, String locale,
                                                              DocumentBlockInput documentBlockInput) {
         return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toModel(
-                appendDocumentBlock.execute(orgKey, documentId.toString(), locale, mapper.toBlock(null, documentBlockInput))));
+                appendDocumentBlock.execute(at(orgKey, documentId), documentId.toString(), locale, mapper.toBlock(null, documentBlockInput))));
     }
 
     @Override
     public ResponseEntity<List<DocumentBlock>> reorderDocumentBlocks(String orgKey, UUID documentId, String locale,
                                                                      ReorderBlocksRequest reorderBlocksRequest) {
         return ResponseEntity.ok(reorderDocumentBlocks
-                .execute(orgKey, documentId.toString(), locale, reorderBlocksRequest.getBlockIds()).stream()
+                .execute(at(orgKey, documentId), documentId.toString(), locale, reorderBlocksRequest.getBlockIds()).stream()
                 .map(mapper::toModel)
                 .toList());
     }
@@ -270,12 +279,12 @@ public class DocumentEndpoint implements BaseDocumentApi {
     public ResponseEntity<DocumentBlock> replaceDocumentBlock(String orgKey, UUID documentId, String locale,
                                                               String blockId, DocumentBlockInput documentBlockInput) {
         return ResponseEntity.ok(mapper.toModel(
-                replaceDocumentBlock.execute(orgKey, documentId.toString(), locale, blockId, mapper.toBlock(blockId, documentBlockInput))));
+                replaceDocumentBlock.execute(at(orgKey, documentId), documentId.toString(), locale, blockId, mapper.toBlock(blockId, documentBlockInput))));
     }
 
     @Override
     public ResponseEntity<Void> deleteDocumentBlock(String orgKey, UUID documentId, String locale, String blockId) {
-        deleteDocumentBlock.execute(orgKey, documentId.toString(), locale, blockId);
+        deleteDocumentBlock.execute(at(orgKey, documentId), documentId.toString(), locale, blockId);
         return ResponseEntity.noContent().build();
     }
 
@@ -353,7 +362,7 @@ public class DocumentEndpoint implements BaseDocumentApi {
 
     @Override
     public ResponseEntity<Resource> exportDocument(String orgKey, UUID documentId) {
-        String content = yaml.write(exportDocument.execute(orgKey, documentId.toString()));
+        String content = yaml.write(exportDocument.execute(at(orgKey, documentId), documentId.toString()));
         Resource body = new ByteArrayResource(content.getBytes(StandardCharsets.UTF_8));
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + documentId + ".yaml\"")

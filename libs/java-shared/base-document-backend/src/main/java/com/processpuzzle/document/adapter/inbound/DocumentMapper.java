@@ -8,10 +8,12 @@ import com.processpuzzle.document.domain.DocumentDraft;
 import com.processpuzzle.document.domain.DocumentInputPort;
 import com.processpuzzle.document.domain.DocumentOutputPort;
 import com.processpuzzle.document.domain.DocumentPorts;
+import com.processpuzzle.document.domain.DocumentVisibility;
 import com.processpuzzle.document.domain.DocumentRoles;
 import com.processpuzzle.document.domain.PortType;
 import com.processpuzzle.document.domain.WidgetPlacement;
 import com.processpuzzle.document.model.DocumentArchive;
+import com.processpuzzle.document.model.DocumentSharing;
 import com.processpuzzle.document.model.DocumentBlockInput;
 import com.processpuzzle.document.model.DocumentInput;
 import com.processpuzzle.document.model.DocumentPropertiesInput;
@@ -68,7 +70,8 @@ public class DocumentMapper {
                 new DocumentProperties(input.getSlug(), input.getTitle(), input.getSubject(), input.getDescription(),
                         input.getAuthor(), input.getSourceLocale(), Boolean.TRUE.equals(input.getIsPublic()),
                         toRoles(input), toPorts(input), toDomain(input.getKind())),
-                input.getTranslations() == null ? null : input.getTranslations().stream().map(this::toCommand).toList());
+                input.getTranslations() == null ? null : input.getTranslations().stream().map(this::toCommand).toList(),
+                input.getSharing() == null ? null : DocumentVisibility.valueOf(input.getSharing().name()));
     }
 
     public DocumentProperties toCommand(DocumentPropertiesInput input) {
@@ -179,6 +182,8 @@ public class DocumentMapper {
         model.setId(toUuid(document.getId()));
         model.setKind(toModel(document.getKind()));
         model.setOrgKey(document.getOrgKey());
+        model.setOwnerOrgKey(document.getOwnerOrgKey());
+        model.setSharing(toSharingModel(document));
         model.setTranslation(selected == null ? null : toTranslationModel(selected));
         model.setTranslations(states.stream().map(this::toTranslationSummaryModel).toList());
         model.setLockVersion(document.getLockVersion());
@@ -199,6 +204,8 @@ public class DocumentMapper {
         model.setId(toUuid(document.getId()));
         model.setKind(toModel(document.getKind()));
         model.setOrgKey(document.getOrgKey());
+        model.setOwnerOrgKey(document.getOwnerOrgKey());
+        model.setSharing(toSharingModel(document));
         model.setTranslations(states.stream().map(this::toTranslationSummaryModel).toList());
         model.setLockVersion(document.getLockVersion());
         model.setCreatedBy(document.getCreatedBy());
@@ -207,6 +214,11 @@ public class DocumentMapper {
         model.setUpdatedAt(toOffsetDateTime(document.getUpdatedAt()));
         model.setArchive(toArchiveModel(document));
         return model;
+    }
+
+    /** Null unless the document is stored in a common: only then does the visibility mean anything. */
+    private DocumentSharing toSharingModel(com.processpuzzle.document.domain.Document document) {
+        return document.isShared() ? DocumentSharing.valueOf(document.getSharingVisibility().name()) : null;
     }
 
     private DocumentArchive toArchiveModel(com.processpuzzle.document.domain.Document document) {
