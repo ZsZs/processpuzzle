@@ -1,6 +1,9 @@
 package com.processpuzzle.starter.usecase;
 
+import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.core.definition.DefinitionImportParticipant;
+import com.processpuzzle.core.definition.ExportResult;
+import com.processpuzzle.core.definition.ExportedFile;
 import com.processpuzzle.core.definition.ImportedItem;
 import com.processpuzzle.core.definition.ParticipantResult;
 import java.nio.charset.StandardCharsets;
@@ -43,13 +46,15 @@ class FakeParticipant implements DefinitionImportParticipant {
         Map<String, String> org = store.computeIfAbsent(orgKey, k -> new LinkedHashMap<>());
         List<ImportedItem> items = new ArrayList<>();
         for (String line : new String(yaml, StandardCharsets.UTF_8).split("\n")) {
-            String key = line.trim();
+            String definition = line.trim();
+            String key = keyOf(definition);
             if (key.startsWith("!")) {
                 return ParticipantResult.rejected(List.of(key.substring(1)));
             }
             if (!key.isEmpty()) {
                 items.add(new ImportedItem(key, org.containsKey(key) ? ImportedItem.Action.UPDATE : ImportedItem.Action.CREATE));
-                org.put(key, "{\"key\":\"" + key + "\"}");
+                int separator = definition.indexOf('|');
+                org.put(key, separator < 0 ? "{\"key\":\"" + key + "\"}" : definition.substring(separator + 1));
             }
         }
         return new ParticipantResult(items, List.of());
@@ -57,6 +62,8 @@ class FakeParticipant implements DefinitionImportParticipant {
 
     /** Whether this kind can be upgraded; a test turns it on. */
     boolean upgradeable;
+    /** Whether a test needs the common planner to compare the live draft with the bundle. */
+    boolean exportable;
     /** Keys the removal refuses, with the reason. */
     final Map<String, String> refusals = new LinkedHashMap<>();
 
@@ -66,11 +73,17 @@ class FakeParticipant implements DefinitionImportParticipant {
     }
 
     @Override
+    public boolean supportsExport() {
+        return exportable;
+    }
+
+    @Override
     public Set<String> keysIn(String fileName, byte[] yaml) {
         Set<String> keys = new java.util.LinkedHashSet<>();
         for (String line : new String(yaml, StandardCharsets.UTF_8).split("\n")) {
-            if (!line.isBlank() && !line.trim().startsWith("!")) {
-                keys.add(line.trim());
+            String definition = line.trim();
+            if (!definition.isBlank() && !definition.startsWith("!")) {
+                keys.add(keyOf(definition));
             }
         }
         return keys;
@@ -80,13 +93,9 @@ class FakeParticipant implements DefinitionImportParticipant {
     public ParticipantResult applyOnly(String orgKey, String fileName, byte[] yaml, Set<String> keys) {
         calls.add(kind + ":only:" + String.join(",", keys));
         StringBuilder narrowed = new StringBuilder();
-        for (String key : keysIn(fileName, yaml)) {
-            if (keys.contains(key)) {
-                narrowed.append(key).append('\n');
-            }
-        }
         for (String line : new String(yaml, StandardCharsets.UTF_8).split("\n")) {
-            if (line.trim().startsWith("!")) {
+            String definition = line.trim();
+            if (definition.startsWith("!") || keys.contains(keyOf(definition))) {
                 narrowed.append(line).append('\n');
             }
         }
@@ -128,5 +137,28 @@ class FakeParticipant implements DefinitionImportParticipant {
             }
         });
         return result;
+    }
+
+    @Override
+    public ExportResult export(String orgKey, Set<String> keys, Channel channel) {
+        Map<String, String> org = store.getOrDefault(orgKey, Map.of());
+        List<ExportedFile> files = new ArrayList<>();
+        Set<String> notReleased = new java.util.LinkedHashSet<>();
+        keys.stream().sorted().forEach(key -> {
+            String fingerprint = org.get(key);
+            if (fingerprint == null) {
+                notReleased.add(key);
+            } else {
+                String path = "entities/" + ExportedFile.fileName(key) + ".yaml";
+                String content = key + "|" + fingerprint + "\n";
+                files.add(new ExportedFile(path, content.getBytes(StandardCharsets.UTF_8)));
+            }
+        });
+        return new ExportResult(files, notReleased);
+    }
+
+    private static String keyOf(String definition) {
+        int separator = definition.indexOf('|');
+        return (separator < 0 ? definition : definition.substring(0, separator)).trim();
     }
 }

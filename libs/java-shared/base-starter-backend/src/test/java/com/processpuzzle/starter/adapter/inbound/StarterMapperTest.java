@@ -187,4 +187,20 @@ class StarterMapperTest {
 
         assertThat(mapper.toModel(report).getWarnings()).containsExactly("Release the application to make new navigation visible.");
     }
+
+    @Test
+    void mapsTheCommonPlannerActionsInTheStarterApiContract() {
+        var report = new com.processpuzzle.starter.usecase.UpgradeReport(false,
+                com.processpuzzle.starter.usecase.UpgradeReport.Status.APPLIED, "common", "1.0.0", "2.0.0",
+                List.of(new com.processpuzzle.starter.usecase.UpgradeReport.Item("entity", "lap",
+                                com.processpuzzle.starter.usecase.UpgradeReport.Action.ADOPT, "already matches"),
+                        new com.processpuzzle.starter.usecase.UpgradeReport.Item("entity", "race",
+                                com.processpuzzle.starter.usecase.UpgradeReport.Action.UNEXPORTED_EDIT, "bundle is missing the edit")),
+                List.of(), List.of(), List.of(), List.of());
+
+        var model = mapper.toModel(report);
+
+        assertThat(model.getItems()).extracting(item -> item.getAction().getValue())
+                .containsExactly("adopt", "unexported-edit");
+    }
 }

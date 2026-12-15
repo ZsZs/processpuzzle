@@ -74,6 +74,32 @@ class ExportCheckTest {
     }
 
     @Test
+    void aDefinitionInAGroupedBundleFileMatchesItsPerDefinitionExport() {
+        String bundle = """
+                entityDefinitions:
+                  - code: inv-a
+                    name: Alpha
+                  - code: inv-b
+                    name: Beta
+                    attributes:
+                      - code: field
+                        required: false
+                """;
+        String exported = """
+                entityDefinitions:
+                  - code: inv-b
+                    name: Beta
+                    attributes:
+                      - code: field
+                        required: false
+                        indexed: false
+                """;
+
+        assertThat(ExportCheck.sameDefinition("entities/race.yaml", "inv-b", bytes(bundle), bytes(exported))).isTrue();
+        assertThat(ExportCheck.sameDefinition("entities/race.yaml", "inv-a", bytes(bundle), bytes(exported))).isFalse();
+    }
+
+    @Test
     void anUnreadableFileIsADifferenceNotAnError() {
         assertThat(ExportCheck.compare("entities/a.yaml", bytes("entities: [unclosed"), bytes("a: 1\n")))
                 .singleElement().satisfies(message -> assertThat(message).contains("not readable"));

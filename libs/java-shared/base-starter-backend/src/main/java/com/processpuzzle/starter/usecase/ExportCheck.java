@@ -80,32 +80,130 @@ final class ExportCheck {
         return differences;
     }
 
+    /** Whether the bundle and the draft export describe the same definition content. */
+    static boolean same(String path, byte[] bundleFile, byte[] exported) {
+        if (Arrays.equals(bundleFile, exported)) {
+            return true;
+        }
+        try {
+            if (path.endsWith(".yaml") || path.endsWith(".yml")) {
+                return YAML.readTree(bundleFile).equals(YAML.readTree(exported));
+            }
+            if (path.endsWith(".json")) {
+                return JSON.readTree(bundleFile).equals(JSON.readTree(exported));
+            }
+            return false;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** Whether one definition in a grouped bundle file is represented by a participant's per-definition export. */
+    static boolean sameDefinition(String path, String key, byte[] bundleFile, byte[] exported) {
+        try {
+            ObjectMapper mapper = path.endsWith(".yaml") || path.endsWith(".yml") ? YAML
+                : path.endsWith(".json") ? JSON : null;
+            if (mapper == null) {
+                return false;
+            }
+            JsonNode inBundle = definition(mapper.readTree(bundleFile), key);
+            JsonNode inExport = definition(mapper.readTree(exported), key);
+            if (inBundle == null || inExport == null) {
+                return false;
+            }
+            List<String> differences = new ArrayList<>();
+            subset(inBundle, inExport, "", differences);
+            return differences.isEmpty();
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static JsonNode definition(JsonNode node, String key) {
+        if (node == null) {
+            return null;
+        }
+        if (node.isObject()) {
+            return definitionInObject(node, key);
+        }
+        if (node.isArray()) {
+            return definitionInArray(node, key);
+        }
+        return null;
+    }
+
+    private static JsonNode definitionInObject(JsonNode node, String key) {
+        JsonNode best = isDefinition(node, key) ? node : null;
+        var fields = node.fields();
+        while (fields.hasNext()) {
+            best = largerDefinition(best, definition(fields.next().getValue(), key));
+        }
+        return best;
+    }
+
+    private static JsonNode definitionInArray(JsonNode node, String key) {
+        JsonNode best = null;
+        for (JsonNode child : node) {
+            best = largerDefinition(best, definition(child, key));
+        }
+        return best;
+    }
+
+    private static boolean isDefinition(JsonNode node, String key) {
+        for (String field : List.of("code", "id", "key", "entityName")) {
+            JsonNode value = node.get(field);
+            if (value != null && value.isTextual() && key.equals(value.asText())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static JsonNode largerDefinition(JsonNode current, JsonNode candidate) {
+        return candidate != null && (current == null || candidate.size() > current.size()) ? candidate : current;
+    }
+
     /** Every part of {@code want} is in {@code got}, with the same value. What {@code got} adds is not a difference. */
     private static void subset(JsonNode want, JsonNode got, String at, List<String> out) {
         String where = at.isEmpty() ? "the file" : at;
         if (want.isObject()) {
-            if (!got.isObject()) {
-                out.add(where + " is an object in the file but not in the export.");
-                return;
-            }
-            want.fields().forEachRemaining(field -> {
-                String name = at + "." + field.getKey();
-                if (!got.has(field.getKey())) {
-                    out.add(name + " is in the file but missing from the export.");
-                } else {
-                    subset(field.getValue(), got.get(field.getKey()), name, out);
-                }
-            });
-        } else if (want.isArray()) {
-            if (!got.isArray() || got.size() != want.size()) {
-                out.add(where + " is a list of " + want.size() + " in the file but " + (got.isArray() ? got.size() + " in the export." : "not a list in the export."));
-                return;
-            }
-            for (int index = 0; index < want.size(); index++) {
-                subset(want.get(index), got.get(index), at + "[" + index + "]", out);
-            }
-        } else if (!want.equals(got)) {
+            subsetObject(want, got, at, where, out);
+            return;
+        }
+        if (want.isArray()) {
+            subsetArray(want, got, at, where, out);
+            return;
+        }
+        if (!want.equals(got)) {
             out.add(where + " is " + want + " in the file but " + got + " when exported.");
+        }
+    }
+
+    private static void subsetObject(JsonNode want, JsonNode got, String at, String where, List<String> out) {
+        if (!got.isObject()) {
+            out.add(where + " is an object in the file but not in the export.");
+            return;
+        }
+        want.fields().forEachRemaining(field -> subsetField(got, field.getKey(), field.getValue(), at, out));
+    }
+
+    private static void subsetField(JsonNode got, String key, JsonNode want, String at, List<String> out) {
+        String name = at + "." + key;
+        if (!got.has(key)) {
+            out.add(name + " is in the file but missing from the export.");
+        } else {
+            subset(want, got.get(key), name, out);
+        }
+    }
+
+    private static void subsetArray(JsonNode want, JsonNode got, String at, String where, List<String> out) {
+        if (!got.isArray() || got.size() != want.size()) {
+            String exportedSize = got.isArray() ? got.size() + " in the export." : "not a list in the export.";
+            out.add(where + " is a list of " + want.size() + " in the file but " + exportedSize);
+            return;
+        }
+        for (int index = 0; index < want.size(); index++) {
+            subset(want.get(index), got.get(index), at + "[" + index + "]", out);
         }
     }
 }
