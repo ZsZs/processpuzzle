@@ -184,7 +184,7 @@ export class EntityScreenResolver {
     const descriptor = this.descriptorOf(entityName);
     if (!facade || !descriptor) return undefined;
 
-    return { entityName, facade, children: () => this.embeddedChildrenOf(descriptor) };
+    return { entityName, facade, children: () => this.embeddedChildrenOf(descriptor), ...(descriptor.canContextObject ? { contextRow: true } : {}) };
   }
 
   /** Only the *compile-time* descriptor: `BaseEntityDescriptorRegistry` would answer for both. */

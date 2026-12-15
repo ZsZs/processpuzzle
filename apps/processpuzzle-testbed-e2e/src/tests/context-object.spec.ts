@@ -96,6 +96,26 @@ test.describe('[ContextObject] SCENARIOS', () => {
     await page.getByTestId('demoRoot-set-active-context').click();
     await expect(page.getByTestId('context-object-banner')).toContainText(ALPHA);
   });
+
+  test('5. a part picked as the context row narrows the details below it', async ({ page }) => {
+    await openRootList(page);
+    await tick(page, ALPHA);
+    await page.getByTestId('demoRoot-set-active-context').click();
+    await page.getByRole('radio', { name: 'Embedded Component One' }).click();
+    await expect(page).toHaveURL(PART_LIST);
+
+    await tick(page, 'Alpha one A');
+    await page.getByTestId('demoComponentOne-set-active-context').click();
+    await expect(page.getByTestId('context-row-banner')).toContainText('Alpha one A');
+
+    await page.getByRole('radio', { name: 'Embedded Detail' }).click();
+
+    await expect(page).toHaveURL(/\/demo-root\/[^/]+\/demo-component-one\/Alpha%20one%20A\/demo-detail\/list$/);
+    await expect(rowOf(page, 'Alpha detail 1')).toBeVisible();
+    await expect(rowOf(page, 'Alpha detail 2')).toBeVisible();
+    await expect(rowOf(page, 'Alpha detail 3')).toHaveCount(0);
+    await expect(rowOf(page, 'Beta detail 1')).toHaveCount(0);
+  });
 });
 
 async function openRootList(page: Page): Promise<void> {

@@ -1776,8 +1776,8 @@ components:
           default: false
           description: >
             True: a user can pick one object of this type as the "context object" — the aggregate
-            whose embedded components are then listed and edited without naming it again. Only
-            meaningful for a stand-alone (not embedded) definition.
+            whose embedded components are then listed and edited without naming it again. On an
+            embedded definition it makes one row of it a "context row" within the level above.
         sharing:
           $ref: '#/components/schemas/EntitySharing'
         validity:

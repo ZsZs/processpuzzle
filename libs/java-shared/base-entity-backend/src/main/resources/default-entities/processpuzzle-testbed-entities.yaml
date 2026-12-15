@@ -619,15 +619,41 @@ entityDefinitions:
         valueKind: TEXT
         formControlType: TEXT_BOX
 
-  # 7.–9. The Context Object demonstration: three entities that exist only to show a working context (the
-  # testbed's base-entity › Context Object page). An aggregate root, and two entities it embeds. Nothing in them
-  # is specific to a domain — they have a name and a little data, which is all the demonstration needs.
+  # 7.–10. The Context Object demonstration: four entities that exist only to show a working context (the
+  # testbed's base-entity › Context Object page). An aggregate root, and two entities it embeds — one of which
+  # can be picked as a context row and embeds details of its own. Nothing in them is specific to a domain — they
+  # have a name and a little data, which is all the demonstration needs.
+  - code: demo-detail
+    name: Demo Detail
+    description: >-
+      A detail of one Demo Component One, in the Context Object demonstration: listed below the component picked
+      as the context row.
+    status: ACTIVE
+    isEmbedded: true
+    componentParents:
+      - demo-component-one
+    attributes:
+      - code: name
+        name: Name
+        displayOrder: 1
+        valueKind: TEXT
+        formControlType: TEXT_BOX
+        required: true
+        isLinkToDetails: true
+      - code: note
+        name: Note
+        displayOrder: 2
+        valueKind: TEXT
+        formControlType: TEXTAREA
+
   - code: demo-component-one
     name: Demo Component One
     description: >-
-      The first kind of part an aggregate root embeds, in the Context Object demonstration.
+      The first kind of part an aggregate root embeds, in the Context Object demonstration. One of them can be
+      picked as the context row, below which its own details are listed.
     status: ACTIVE
     isEmbedded: true
+    canContextObject: true
     componentParents:
       - demo-root
     attributes:
@@ -652,6 +678,13 @@ entityDefinitions:
         displayOrder: 3
         valueKind: TEXT
         formControlType: TEXTAREA
+      - code: details
+        name: Details
+        displayOrder: 4
+        valueKind: REFERENCE
+        formControlType: EMBEDDED_COMPONENTS
+        linkedEntityType: demo-detail
+        multiplicity: '0..n'
 
   - code: demo-component-two
     name: Demo Component Two
@@ -1097,8 +1130,8 @@ entities:
       name: Demo Root Alpha
       description: The first sample aggregate root.
       componentsOne:
-        - { name: Alpha one A, quantity: { amount: "3", unit: pc }, note: First part of the first kind. }
-        - { name: Alpha one B, quantity: { amount: "8", unit: pc } }
+        - { name: Alpha one A, quantity: { amount: "3", unit: pc }, note: First part of the first kind., details: [ { name: Alpha detail 1 }, { name: Alpha detail 2, note: Second detail of the first part. } ] }
+        - { name: Alpha one B, quantity: { amount: "8", unit: pc }, details: [ { name: Alpha detail 3 } ] }
       componentsTwo:
         - { name: Alpha two A, owner: Sam, note: First part of the second kind. }
   - entityDefinitionCode: demo-root
@@ -1106,7 +1139,7 @@ entities:
       name: Demo Root Beta
       description: The second sample aggregate root.
       componentsOne:
-        - { name: Beta one A, quantity: { amount: "1", unit: pc } }
+        - { name: Beta one A, quantity: { amount: "1", unit: pc }, details: [ { name: Beta detail 1 } ] }
       componentsTwo:
         - { name: Beta two A, owner: Kim }
         - { name: Beta two B, owner: Lee }

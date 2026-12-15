@@ -8,12 +8,15 @@ export const DEMO_ROOT_NAME = 'Demo Root';
 /** The two kinds of part it embeds. */
 export const DEMO_COMPONENT_ONE_NAME = 'Demo Component One';
 export const DEMO_COMPONENT_TWO_NAME = 'Demo Component Two';
+/** What a Demo Component One embeds: listed below the component picked as the context row. */
+export const DEMO_DETAIL_NAME = 'Demo Detail';
 
 /** The root's URL segment — its name in snake case, which is also the name of the context its `canContextObject` makes. */
 export const DEMO_ROOT_PATH = 'demo-root';
 /** The URL segment of a part's list: the part's name in snake case, the same segment its embedded form uses. */
 export const COMPONENT_ONE_PATH = 'demo-component-one';
 export const COMPONENT_TWO_PATH = 'demo-component-two';
+export const DETAIL_PATH = 'demo-detail';
 
 /**
  * The one screen the demonstration contributes: the Demo Root's ordinary screens, mounted at `demo-root`. The three entities

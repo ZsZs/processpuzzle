@@ -21,7 +21,7 @@ describe('SamplesComponent', () => {
     return component.selectedButton();
   };
 
-  it.each([['test-entity'], ['test-entity-component'], ['related-entity'], ['trunk-data'], ['dynamic-entity'], ['demo-root'], ['demo-component-one'], ['demo-component-two']])('highlights the toggle of the sample being shown: %s', async (sample) => {
+  it.each([['test-entity'], ['test-entity-component'], ['related-entity'], ['trunk-data'], ['dynamic-entity'], ['demo-root'], ['demo-component-one'], ['demo-component-two'], ['demo-detail']])('highlights the toggle of the sample being shown: %s', async (sample) => {
     expect(await selectedButtonAt(sample)).toBe(sample);
   });
 
@@ -62,5 +62,44 @@ describe('SamplesComponent context object banner', () => {
 
   it('says none is selected when the remembered object no longer loads', async () => {
     expect(await bannerOf('gone', undefined)).toBe('Context object: none selected');
+  });
+});
+
+/** What the context row banner's mock remembers: the root's object, and the row picked inside it. */
+function rememberedFor(rowKey: string | undefined, name: string, scope: string | undefined): string | undefined {
+  if (name === 'demo-root') return 'r1';
+  return name === 'demo-component-one' && scope === 'r1' ? rowKey : undefined;
+}
+
+describe('SamplesComponent context row banner', () => {
+  const bannerOf = async (rowKey: string | undefined): Promise<string> => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideTranslocoTesting({ translations: { en: {} } }),
+        provideRouter([{ path: 'samples/:sample', component: SamplesComponent }]),
+        {
+          provide: WorkingContextService,
+          useValue: {
+            current: () => undefined,
+            lastId: (name: string, scope?: string) => rememberedFor(rowKey, name, scope),
+            load: vi.fn(),
+          },
+        },
+      ],
+    });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/samples/demo-detail', SamplesComponent);
+    await harness.fixture.whenStable();
+    harness.fixture.detectChanges();
+    return (harness.routeNativeElement as HTMLElement).querySelector('[data-testid="context-row-banner"]')?.textContent?.trim() ?? '';
+  };
+
+  it('names the context row remembered for the context object', async () => {
+    expect(await bannerOf('Alpha one A')).toBe('Context row: Alpha one A');
+  });
+
+  it('says none is selected without one', async () => {
+    expect(await bannerOf(undefined)).toBe('Context row: none selected');
   });
 });

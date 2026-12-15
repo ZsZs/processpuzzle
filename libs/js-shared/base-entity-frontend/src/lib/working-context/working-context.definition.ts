@@ -17,6 +17,12 @@ export interface WorkingContextDefinition {
    * derived from its descriptor's `canContextObject` rather than declared. Such a context has no `ctx` segment, parent or base path.
    */
   aggregate?: boolean;
+  /**
+   * True for a **context row**: the context is one row of an embedded entity, picked inside its `parent` context and read from
+   * that context's payload — it has no store, state machine or list of its own. Always `aggregate`: its URL carries the row's key
+   * (`<aggregate>/<id>/<part>/<row key>/<its part>/list`), derived from the descriptor's `canContextObject`.
+   */
+  row?: boolean;
   /** A parent context. Selecting another parent clears this context, because its routes nest below the parent's. */
   parent?: string;
   /**

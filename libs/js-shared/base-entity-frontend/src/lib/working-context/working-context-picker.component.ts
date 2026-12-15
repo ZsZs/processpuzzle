@@ -111,15 +111,17 @@ export class WorkingContextPickerComponent implements OnInit {
   private readonly descriptor = computed(() => this.descriptorRegistry.getDescriptor(this.definition()?.entityName));
   private readonly store = computed(() => this.descriptorRegistry.getStore<BaseEntityStoreApi<BaseEntity>>(this.definition()?.entityName));
   private readonly activeId = computed(() => this.service.current(this.contextName())?.id);
-  private readonly allRows = computed<PickerRow[]>(() => (this.store()?.entities() ?? []).map((entity) => this.rowOf(entity as Record<string, unknown>)));
+  /** What the context can be picked from — its store's entities, or the owner's rows for a context row. */
+  private readonly candidates = computed(() => this.service.candidates(this.contextName()));
+  private readonly allRows = computed<PickerRow[]>(() => this.candidates().map((candidate) => this.rowOf(candidate.id, candidate.entity)));
 
   protected readonly rows = computed<PickerRow[]>(() => {
     const key = this.searchKey().trim().toLocaleLowerCase();
     if (key.length === 0) return this.allRows();
     const fields = this.definition()?.picker?.searchFields ?? [this.descriptor()?.titleAttrName() ?? 'id'];
-    const entities = this.store()?.entities() ?? [];
+    const candidates = this.candidates();
     return this.allRows().filter((row) => {
-      const entity = entities.find((candidate) => candidate.id === row.id);
+      const entity = candidates.find((candidate) => candidate.id === row.id)?.entity;
       return (
         row.label.toLocaleLowerCase().includes(key) ||
         fields.some((field) =>
@@ -135,11 +137,11 @@ export class WorkingContextPickerComponent implements OnInit {
   protected readonly recentRows = computed<PickerRow[]>(() => {
     if (this.searchKey().trim().length > 0) return [];
     const rows = this.allRows();
-    return this.service.recent(this.contextName()).flatMap((id) => rows.filter((row) => row.id === id));
+    return this.service.recent(this.contextName(), this.service.scopeOf(this.definition())).flatMap((id) => rows.filter((row) => row.id === id));
   });
 
   ngOnInit(): void {
-    const store = this.store();
+    const store = this.definition()?.row ? undefined : this.store();
     if (store && store.entities().length === 0) store.load({ pathParams: new Map<string, string>(), filters: [] });
   }
 
@@ -155,8 +157,7 @@ export class WorkingContextPickerComponent implements OnInit {
     return createTestId(this.definition()?.entityName ?? this.contextName(), 'context-picker-' + suffix);
   }
 
-  private rowOf(entity: Record<string, unknown>): PickerRow {
-    const id = String(entity['id']);
+  private rowOf(id: string, entity: Record<string, unknown>): PickerRow {
     return { id, label: contextLabel(this.definition()?.display?.label, entity, this.descriptor(), id), isActive: id === this.activeId() };
   }
 }

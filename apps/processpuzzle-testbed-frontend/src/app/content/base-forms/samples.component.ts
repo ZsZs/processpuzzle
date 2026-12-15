@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 // eslint-disable-next-line @nx/enforce-module-boundaries
 import { WorkingContextService } from '@processpuzzle/base-entity';
 import { SampleHostComponent, SampleTab } from '../common/sample-host.component';
-import { COMPONENT_ONE_PATH, COMPONENT_TWO_PATH, DEMO_ROOT_NAME, DEMO_ROOT_PATH } from './context-object/context-object.routes';
+import { COMPONENT_ONE_PATH, COMPONENT_TWO_PATH, DEMO_ROOT_NAME, DEMO_ROOT_PATH, DETAIL_PATH } from './context-object/context-object.routes';
 
 /** What stands for "the context object, whichever it is": the guard of the aggregate's route resolves it, or asks for a choice. */
 const UNKNOWN = 'unknown';
@@ -16,6 +16,7 @@ const UNKNOWN = 'unknown';
     <pp-sample-host prefix="base-entity" groupName="fontStyle" ariaLabel="Font Style" desc2Key="samples_desc_1" [tabs]="tabs()">
       <img sample-header src="https://github.com/ZsZs/processpuzzle/blob/develop/docs/base-entity-sample_entities.png?raw=true" width="600px" alt="Sample Entities" />
       <p sample-banner class="context-object-banner" data-testid="context-object-banner">Context object: <strong>{{ contextObjectName() || 'none selected' }}</strong></p>
+      <p sample-banner class="context-row-banner" data-testid="context-row-banner">Context row: <strong>{{ contextRowName() || 'none selected' }}</strong></p>
     </pp-sample-host>
   `,
 })
@@ -50,10 +51,25 @@ export class SamplesComponent {
         label: 'Embedded Component Two',
         description: 'The second kind of part the context object embeds, listed and edited the same way.',
       },
+      {
+        route: DETAIL_PATH,
+        link: [DEMO_ROOT_PATH, id, COMPONENT_ONE_PATH, UNKNOWN, DETAIL_PATH, 'list'],
+        label: 'Embedded Detail',
+        description:
+          'The details of one Embedded Component One. Pick the component as the context row — select it in its list and press "Set as context object" — and only its details are listed here, until you pick another component or another context object.',
+      },
     ];
   });
   /** The name of the context object — the one the URL names, else the one remembered — shown above the forms. */
   protected readonly contextObjectName = signal('');
+  /**
+   * The context row — the Embedded Component One picked inside the context object. Read from what was remembered for that object,
+   * not from the URL: a row picked on the part list is remembered only, as a context object is, so the URL names no row.
+   */
+  protected readonly contextRowName = computed(() => {
+    const objectId = this.workingContext.current(DEMO_ROOT_PATH)?.id ?? this.workingContext.lastId(DEMO_ROOT_PATH);
+    return objectId ? (this.workingContext.lastId(COMPONENT_ONE_PATH, objectId) ?? '') : '';
+  });
   readonly selectedButton = computed(() => this.host()?.selectedButton() ?? '');
 
   constructor() {
