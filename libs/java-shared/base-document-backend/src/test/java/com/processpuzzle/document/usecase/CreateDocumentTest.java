@@ -18,6 +18,7 @@ import com.processpuzzle.shared.event.PlatformEventAction;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import com.processpuzzle.core.tenancy.PlatformCommon;
 import com.processpuzzle.document.domain.DocumentVisibility;
 import com.processpuzzle.document.usecase.port.DocumentStorageScope;
 import com.processpuzzle.document.usecase.service.DocumentStorage;
@@ -204,6 +205,16 @@ class CreateDocumentTest {
         assertThatThrownBy(() -> create(TestPolicies.permitAll()).execute(ORG, sharedInput(DocumentVisibility.PUBLIC)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("several");
         verify(repository, never()).save(any());
+    }
+
+    @Test
+    void thePlatformCommonIsNotAChoiceForSharing() {
+        scope = orgKey -> new java.util.LinkedHashSet<>(List.of(PlatformCommon.KEY, "common"));
+
+        Document document = create(TestPolicies.permitAll())
+                .execute(ORG, sharedInput(DocumentVisibility.PUBLIC)).document();
+
+        assertThat(document.getOrgKey()).isEqualTo("common");
     }
 
     @Test
