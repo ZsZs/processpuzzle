@@ -102,6 +102,13 @@ test('a key outside the prefix is refused', () => {
   })), refusalContaining("'item'"));
 });
 
+test('an event key outside the prefix is refused', () => {
+  assert.throws(() => readStarter(starter({
+    'manifest.yaml': HEAD + 'contents:\n  events:\n    - events/e.yaml\n',
+    'events/e.yaml': 'event-definitions:\n  - id: RaceAnnounced\n',
+  })), refusalContaining("'RaceAnnounced'"));
+});
+
 test('a module scope outside the prefix is refused', () => {
   assert.throws(() => readStarter(starter({
     'manifest.yaml': HEAD + CONTENTS,

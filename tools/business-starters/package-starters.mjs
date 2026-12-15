@@ -59,6 +59,7 @@ const KEYED_GROUPS = {
   rules: ['rules', 'id'],
   chats: ['chat-definitions', 'key'],
   modules: ['moduleDefinitions', 'key'],
+  events: ['event-definitions', 'id'],
 };
 const CONTENT_GROUPS = [
   'entities', 'states', 'rules', 'calculations', 'widgets', 'chats', 'documents', 'workflows', 'modules', 'apps', 'translations',
