@@ -212,6 +212,22 @@ class EntityDefinitionReleaseParticipantTest {
     }
 
     @Test
+    void aMembersReferencesCanResolveToAnEmbeddedComponentOfASharedType() {
+        saveSharedTypeOfCommon("race");
+        BaseEntityDefinition component = BaseEntityDefinition.builder().orgKey(COMMON).code("participant").name("Participant")
+            .channel(Channel.RELEASED).isEmbedded(true).componentParents(java.util.List.of("race")).build();
+        component.addAttribute(attribute("label", ValueKind.TEXT));
+        repository.save(component);
+        BaseEntityDefinition stray = BaseEntityDefinition.builder().orgKey(COMMON).code("stray").name("Stray")
+            .channel(Channel.RELEASED).build();
+        stray.addAttribute(attribute("label", ValueKind.TEXT));
+        repository.save(stray);
+        commons.member = true;
+
+        assertThat(participant.referableKeys(ORG)).contains("participant", "Participant").doesNotContain("stray", "Stray");
+    }
+
+    @Test
     void aCommonOfAStarterTheOrganizationDidNotInstallIsNotReferable() {
         saveSharedTypeOf(COMMON, "asset");
         saveSharedTypeOf(OTHER_COMMON, "invoice");
