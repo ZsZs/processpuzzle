@@ -1,6 +1,7 @@
 import { FormControlType, type AbstractAttrDescriptor } from '../base-entity/abstact-attr.descriptor';
 import { BaseEntityAttrDescriptor, type Selectable } from '../base-entity/base-entity-attr.descriptor';
 import { BaseEntityDescriptor } from '../base-entity/base-entity.descriptor';
+import { DEFAULT_DATE_TIME_FORMAT } from '../base-entity/date-format';
 import { FlexboxDescriptor, FlexDirection } from '../base-entity/flexboxDescriptor';
 import { toSelectables } from '../base-entity/selectables';
 import { ENTITY_DEFINITION_STATUSES, type EntityDefinition } from '../base-entity-definition/entity-definition';
@@ -82,7 +83,8 @@ function createEntityDefinitionAttrDescriptors(entityCodes?: () => Selectable[])
   const versionAttr = new BaseEntityAttrDescriptor('version', FormControlType.TEXT_BOX, 'Version');
   versionAttr.disabled = true;
 
-  const updatedAtAttr = new BaseEntityAttrDescriptor('updatedAt', FormControlType.TEXT_BOX, 'Updated At');
+  const updatedAtAttr = new BaseEntityAttrDescriptor('updatedAt', FormControlType.DATE, 'Updated At');
+  updatedAtAttr.dateFormat = { ...DEFAULT_DATE_TIME_FORMAT };
   updatedAtAttr.disabled = true;
   // endregion
 

@@ -1,4 +1,4 @@
-import { AbstractAttrDescriptor, AllowedProperty, BaseEntityAttrDescriptor, BaseEntityDescriptor, FlexboxDescriptor, FlexDirection, FormControlType, toSelectables } from '@processpuzzle/base-entity';
+import { AbstractAttrDescriptor, AllowedProperty, BaseEntityAttrDescriptor, BaseEntityDescriptor, DEFAULT_DATE_TIME_FORMAT, FlexboxDescriptor, FlexDirection, FormControlType, toSelectables } from '@processpuzzle/base-entity';
 import { AppAssetsAttrDescriptor } from './app-assets-control.component';
 import { AppTranslationsAttrDescriptor } from './app-translations-control.component';
 import { APP_DEFINITION_I18N_SCOPE } from '../base-app.i18n';
@@ -65,7 +65,8 @@ function createAppDefinitionAttrDescriptors(): AbstractAttrDescriptor[] {
   const publishedVersionAttr = new BaseEntityAttrDescriptor('publishedVersion', FormControlType.TEXT_BOX, 'Published Version');
   publishedVersionAttr.disabled = true;
 
-  const updatedAtAttr = new BaseEntityAttrDescriptor('updatedAt', FormControlType.TEXT_BOX, 'Updated At');
+  const updatedAtAttr = new BaseEntityAttrDescriptor('updatedAt', FormControlType.DATE, 'Updated At');
+  updatedAtAttr.dateFormat = { ...DEFAULT_DATE_TIME_FORMAT };
   updatedAtAttr.disabled = true;
 
   // region theme — flattened out of `theme` by AppDefinitionMapper

@@ -18,6 +18,7 @@ import { ORDER_DEFINITION, ORDER_LINE_DEFINITION, TEST_ENTITY_DEFINITIONS } from
 import { FlexboxDescriptor, FlexDirection } from '../base-entity/flexboxDescriptor';
 import { ENTITY_STATE_CONTROL, type EntityStateControl } from '../base-form/state/entity-state-control';
 import { ENTITY_CALCULATED_CONTROL, type EntityCalculatedControl } from '../base-form/calculated/entity-calculated-control';
+import { ENTITY_READ_ONLY_ATTRIBUTES } from '../base-form/read-only/entity-read-only-attributes';
 
 const ENTITY_DEFINITIONS_URL = 'http://localhost:8080/organizations/acme/entity-definitions?page=0&size=200';
 
@@ -253,6 +254,26 @@ describe('EntityScreenResolver', () => {
 
       const childDescriptor = TestBed.inject(DynamicEntityRegistry).descriptorOf('Order Line');
       expect(childDescriptor?.attrDescriptors.find((attribute) => attribute.attrName === 'phase')?.formControlType).toBe(FormControlType.STATE);
+    });
+
+    it('marks a metadata-defined embedded child attribute as read-only', async () => {
+      const childDefinition = {
+        ...ORDER_LINE_DEFINITION,
+        attributes: [...(ORDER_LINE_DEFINITION.attributes ?? []), { code: 'finishTime', name: 'Finish time', displayOrder: 4, valueKind: 'DATE_TIME' as const, formControlType: 'DATE' }],
+      };
+      const resolver = setup([
+        {
+          provide: ENTITY_READ_ONLY_ATTRIBUTES,
+          useValue: { readOnlyAttributesOf: (descriptor: BaseEntityDescriptor) => (descriptor.entityName === 'Order Line' ? ['finishTime'] : []) },
+        },
+      ]);
+
+      await resolve(resolver, 'Order', [childDefinition, ORDER_DEFINITION]);
+
+      const childDescriptor = TestBed.inject(DynamicEntityRegistry).descriptorOf('Order Line');
+      const finishTime = childDescriptor?.attrDescriptors.find((attribute) => attribute.attrName === 'finishTime');
+      expect(finishTime?.formControlType).toBe(FormControlType.DATE);
+      expect(finishTime?.disabled).toBe(true);
     });
 
     it('finds the attribute inside a flexbox too, and accepts a synchronous answer', async () => {

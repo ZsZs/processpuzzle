@@ -837,10 +837,12 @@ components:
         action:
           type: string
           description: >-
-            add - new in the starter; replace - in the starter and untouched here; remove - dropped by the starter and
-            untouched here; keep-customized - changed here, so this organization's version stays; keep-deleted - deleted
-            here, not brought back; keep-in-use - dropped by the starter, but something still depends on it.
-          enum: [ add, replace, remove, keep-customized, keep-deleted, keep-in-use ]
+            add - new in the starter; replace - in the starter and untouched here; adopt - a common definition already
+            matches the bundle, so only its provenance is refreshed; unexported-edit - a common definition has a local
+            change the bundle does not carry; remove - dropped by the starter and untouched here; keep-customized -
+            changed here, so this organization's version stays; keep-deleted - deleted here, not brought back;
+            keep-in-use - dropped by the starter, but something still depends on it.
+          enum: [ add, replace, adopt, unexported-edit, remove, keep-customized, keep-deleted, keep-in-use ]
         note:
           type: string
 

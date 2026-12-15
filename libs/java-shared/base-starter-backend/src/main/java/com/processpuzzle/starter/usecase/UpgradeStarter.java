@@ -145,7 +145,7 @@ public class UpgradeStarter {
     /** An organization's administrator upgrading their own organization. */
     public UpgradeReport execute(String orgKey, String starterId, String version, boolean dryRun, String by) {
         guard.requireDesign(orgKey);
-        return upgrade(orgKey, starterId, version, dryRun, by);
+        return upgrade(orgKey, starterId, version, dryRun, by, false);
     }
 
     /**
@@ -153,10 +153,18 @@ public class UpgradeStarter {
      * itself: the rollout of a common's new version.
      */
     public UpgradeReport provision(String orgKey, String starterId, String version, String by) {
-        return upgrade(orgKey, starterId, version, false, by);
+        return provision(orgKey, starterId, version, by, false);
     }
 
-    private UpgradeReport upgrade(String orgKey, String starterId, String requested, boolean dryRun, String by) {
+    /**
+     * @param force for a common: replace the definitions that were changed in the common's organization and are not in
+     *              the bundle, instead of refusing the upgrade and naming them (design §13.4)
+     */
+    public UpgradeReport provision(String orgKey, String starterId, String version, String by, boolean force) {
+        return upgrade(orgKey, starterId, version, false, by, force);
+    }
+
+    private UpgradeReport upgrade(String orgKey, String starterId, String requested, boolean dryRun, String by, boolean force) {
         InstalledStarter installed = installedRepository.findByOrgKeyAndStarterId(orgKey, starterId).orElse(null);
         if (installed == null) {
             return refused(dryRun, starterId, null, requested, "Starter '" + starterId + "' is not installed in '" + orgKey + "'.");
@@ -182,7 +190,17 @@ public class UpgradeStarter {
         if (!problems.isEmpty()) {
             return UpgradeReport.rejected(dryRun, starterId, installed.getVersion(), version, problems);
         }
-        UpgradePlanner.Plan plan = planner.plan(orgKey, bundle);
+        UpgradePlanner.Plan plan = planner.plan(orgKey, bundle, force);
+        List<UpgradeReport.Item> unexported = plan.kinds().stream().flatMap(kind -> kind.items().stream())
+            .filter(item -> item.action() == UpgradeReport.Action.UNEXPORTED_EDIT).toList();
+        if (!unexported.isEmpty()) {
+            return new UpgradeReport(dryRun, UpgradeReport.Status.REJECTED, starterId, installed.getVersion(), version,
+                plan.kinds().stream().flatMap(kind -> kind.items().stream()).toList(), plan.skippedKinds(),
+                List.of(new ImportReport.Error(BundleReader.MANIFEST, unexported.size() + " definition(s) were changed in '" + orgKey
+                    + "' and the change is not in version " + version + ": "
+                    + unexported.stream().map(item -> item.kind() + " " + item.key()).collect(java.util.stream.Collectors.joining(", "))
+                    + ". Export the edits into the bundle, or force the rollout to replace them.")));
+        }
         return transactionTemplate.execute(status -> apply(orgKey, bundle, plan, installed.getVersion(), dryRun, by, status));
     }
 
@@ -423,20 +441,21 @@ public class UpgradeStarter {
     }
 
     /**
-     * What was written now has this version as its origin, with the hash of what the database holds; what was kept
-     * keeps its old row, so it stays "customized" next time; what is gone loses its row.
+     * What was written or adopted now has this version as its origin, with the hash of what the database holds; what was
+     * kept keeps its old row, so it stays "customized" next time; what is gone loses its row.
      */
     private void recordProvenance(String orgKey, StarterManifest manifest, UpgradePlanner.Plan plan,
                                   Map<String, Set<String>> removed, String by) {
         Instant now = clock.instant();
         for (UpgradePlanner.KindPlan kind : plan.kinds()) {
             String name = kind.participant().kind();
-            Set<String> written = kind.written();
-            Map<String, String> fingerprints = written.isEmpty() ? Map.of() : kind.participant().fingerprints(orgKey, written);
-            for (String key : written) {
+            Set<String> tracked = new java.util.LinkedHashSet<>(kind.written());
+            tracked.addAll(kind.adopted());
+            Map<String, String> fingerprints = tracked.isEmpty() ? Map.of() : kind.participant().fingerprints(orgKey, tracked);
+            for (String key : tracked) {
                 String fingerprint = fingerprints.get(key);
                 if (fingerprint == null) {
-                    throw new IllegalStateException("The " + name + " participant wrote '" + key + "' but reports no fingerprint for it.");
+                    throw new IllegalStateException("The " + name + " participant wrote or adopted '" + key + "' but reports no fingerprint for it.");
                 }
                 DefinitionProvenance row = provenanceRepository.findByOrgKeyAndKindAndKey(orgKey, name, key)
                     .orElseGet(() -> new DefinitionProvenance(orgKey, name, key));

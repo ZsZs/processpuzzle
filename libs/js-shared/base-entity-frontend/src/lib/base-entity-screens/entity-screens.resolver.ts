@@ -10,6 +10,7 @@ import { FormControlType } from '../base-entity/abstact-attr.descriptor';
 import { filterAttributeDescriptors } from '../base-entity/filter-attr-descriptor';
 import { ENTITY_STATE_CONTROL } from '../base-form/state/entity-state-control';
 import { ENTITY_CALCULATED_CONTROL } from '../base-form/calculated/entity-calculated-control';
+import { ENTITY_READ_ONLY_ATTRIBUTES } from '../base-form/read-only/entity-read-only-attributes';
 
 /** Everything needed to mount one entity's List and Details screens somewhere. */
 export interface EntityScreens {
@@ -46,6 +47,7 @@ export class EntityScreenResolver {
   private readonly tabContributors = inject(ENTITY_TAB_CONTRIBUTORS, { optional: true }) ?? [];
   private readonly stateControl = inject(ENTITY_STATE_CONTROL, { optional: true });
   private readonly calculatedControl = inject(ENTITY_CALCULATED_CONTROL, { optional: true });
+  private readonly readOnlyAttributes = inject(ENTITY_READ_ONLY_ATTRIBUTES, { optional: true });
 
   /** `undefined` when neither a facade nor a definition answers to `entityName`. */
   async resolve(entityName: string | undefined): Promise<EntityScreens | undefined> {
@@ -64,6 +66,7 @@ export class EntityScreenResolver {
 
     await this.markStateAttribute(descriptor);
     await this.markCalculatedAttributes(descriptor);
+    await this.markReadOnlyAttributes(descriptor);
 
     for (const attrDescriptor of descriptor.embeddedAttrDescriptors()) {
       const childEntityName = attrDescriptor.linkedEntityType;
@@ -107,6 +110,19 @@ export class EntityScreenResolver {
     filterAttributeDescriptors(descriptor.attrDescriptors)
       .filter((candidate) => names.has(candidate.attrName) && candidate.formControlType !== FormControlType.STATE)
       .forEach((candidate) => (candidate.formControlType = FormControlType.CALCULATED));
+  }
+
+  /** Applies a host's field-level read-only policy without adding host-specific metadata to the shared contract. */
+  private async markReadOnlyAttributes(descriptor: BaseEntityDescriptor): Promise<void> {
+    const readOnlyAttributes = this.readOnlyAttributes;
+    if (!readOnlyAttributes) return;
+    const attrNames = await Promise.resolve()
+      .then(() => readOnlyAttributes.readOnlyAttributesOf(descriptor))
+      .catch(() => [] as string[]);
+    const names = new Set(attrNames);
+    filterAttributeDescriptors(descriptor.attrDescriptors)
+      .filter((candidate) => names.has(candidate.attrName))
+      .forEach((candidate) => (candidate.disabled = true));
   }
 
   /**
