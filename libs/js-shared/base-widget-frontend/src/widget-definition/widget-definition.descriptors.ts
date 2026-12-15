@@ -1,4 +1,4 @@
-import { AbstractAttrDescriptor, BaseEntityAttrDescriptor, BaseEntityDescriptor, FlexboxDescriptor, FlexDirection, FormControlType, toSelectables } from '@processpuzzle/base-entity';
+import { AbstractAttrDescriptor, BaseEntityAttrDescriptor, BaseEntityDescriptor, DEFAULT_DATE_TIME_FORMAT, FlexboxDescriptor, FlexDirection, FormControlType, toSelectables } from '@processpuzzle/base-entity';
 import { WIDGET_DEFINITION_I18N_SCOPE } from '../base-widget.i18n';
 import { WIDGET_DEFINITION_STATUSES } from './widget-definition';
 import { WIDGET_DEFINITION_ENTITY_NAME, WIDGET_INPUT_PORT_ENTITY_NAME, WIDGET_OUTPUT_PORT_ENTITY_NAME } from './widget-entity-names';
@@ -50,7 +50,8 @@ function createWidgetDefinitionAttrDescriptors(): AbstractAttrDescriptor[] {
   const publishedVersionAttr = new BaseEntityAttrDescriptor('publishedVersion', FormControlType.TEXT_BOX, 'Published Version');
   publishedVersionAttr.disabled = true;
 
-  const updatedAtAttr = new BaseEntityAttrDescriptor('updatedAt', FormControlType.TEXT_BOX, 'Updated At');
+  const updatedAtAttr = new BaseEntityAttrDescriptor('updatedAt', FormControlType.DATE, 'Updated At');
+  updatedAtAttr.dateFormat = { ...DEFAULT_DATE_TIME_FORMAT };
   updatedAtAttr.disabled = true;
 
   const inputPortsAttr = new BaseEntityAttrDescriptor('inputPorts', FormControlType.EMBEDDED_COMPONENTS, 'Input ports');

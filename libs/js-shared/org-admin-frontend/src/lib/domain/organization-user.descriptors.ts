@@ -1,4 +1,4 @@
-import { AbstractAttrDescriptor, BaseEntityAttrDescriptor, BaseEntityDescriptor, FlexboxDescriptor, FlexDirection, FormControlType } from '@processpuzzle/base-entity';
+import { AbstractAttrDescriptor, BaseEntityAttrDescriptor, BaseEntityDescriptor, DEFAULT_DATE_TIME_FORMAT, FlexboxDescriptor, FlexDirection, FormControlType } from '@processpuzzle/base-entity';
 import { ORGANIZATION_USER_I18N_SCOPE } from '../org-admin.i18n';
 
 /**
@@ -43,7 +43,8 @@ function createOrganizationUserAttrDescriptors(): AbstractAttrDescriptor[] {
   rolesAttr.disabled = true;
   rolesAttr.description = 'Assigned in the Roles tab of this user.';
 
-  const createdAtAttr = new BaseEntityAttrDescriptor('createdAt', FormControlType.TEXT_BOX, 'Created');
+  const createdAtAttr = new BaseEntityAttrDescriptor('createdAt', FormControlType.DATE, 'Created');
+  createdAtAttr.dateFormat = { ...DEFAULT_DATE_TIME_FORMAT };
   createdAtAttr.disabled = true;
   createdAtAttr.hideInTable = true;
 

@@ -1,4 +1,4 @@
-import { AbstractAttrDescriptor, BaseEntityAttrDescriptor, BaseEntityDescriptor, FlexboxDescriptor, FlexDirection, FormControlType } from '@processpuzzle/base-entity';
+import { AbstractAttrDescriptor, BaseEntityAttrDescriptor, BaseEntityDescriptor, DEFAULT_DATE_TIME_FORMAT, FlexboxDescriptor, FlexDirection, FormControlType } from '@processpuzzle/base-entity';
 import { STATE_MACHINE_DEFINITION_I18N_SCOPE } from '../../base-state.i18n';
 import { STATE_MACHINE_DEFINITION_ENTITY_NAME, STATE_MACHINE_STATE_ENTITY_NAME, STATE_MACHINE_TRANSITION_ENTITY_NAME } from './state-entity-names';
 import { STATE_MACHINE_STATE_ID_FIELD } from './state.descriptors';
@@ -38,7 +38,8 @@ function createStateMachineDefinitionAttrDescriptors(): AbstractAttrDescriptor[]
   const versionAttr = new BaseEntityAttrDescriptor('version', FormControlType.TEXT_BOX, 'Version');
   versionAttr.disabled = true;
 
-  const updatedAtAttr = new BaseEntityAttrDescriptor('updatedAt', FormControlType.TEXT_BOX, 'Updated At');
+  const updatedAtAttr = new BaseEntityAttrDescriptor('updatedAt', FormControlType.DATE, 'Updated At');
+  updatedAtAttr.dateFormat = { ...DEFAULT_DATE_TIME_FORMAT };
   updatedAtAttr.disabled = true;
 
   // Whether the running application has this machine as it stands — new, changed since, or released — as the
