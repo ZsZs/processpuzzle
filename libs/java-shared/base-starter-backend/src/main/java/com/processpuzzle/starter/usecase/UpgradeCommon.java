@@ -64,6 +64,14 @@ public class UpgradeCommon {
      * @throws IllegalStateException    if the host cannot release
      */
     public Result upgradeAndRelease(String commonKey, String version, String by) {
+        return upgradeAndRelease(commonKey, version, by, false);
+    }
+
+    /**
+     * @param force make the bundle authoritative over unexported changes, including replacing changed definitions and
+     *              removing changed definitions dropped from the new version; without it, such edits refuse the rollout
+     */
+    public Result upgradeAndRelease(String commonKey, String version, String by, boolean force) {
         if (!CommonKeys.isCommonId(commonKey) || !dataSpaces.existsById(commonKey)) {
             throw new IllegalArgumentException("'" + commonKey + "' is not a common.");
         }
@@ -74,7 +82,7 @@ public class UpgradeCommon {
         UpgradeReport[] upgraded = new UpgradeReport[1];
         try {
             return transactionTemplate.execute(status -> {
-                upgraded[0] = upgrade.provision(commonKey, commonKey, version, by);
+                upgraded[0] = upgrade.provision(commonKey, commonKey, version, by, force);
                 if (upgraded[0].status() != UpgradeReport.Status.APPLIED) {
                     status.setRollbackOnly();
                     return new Result(upgraded[0], Release.NOT_ATTEMPTED, List.of());

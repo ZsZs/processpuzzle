@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.processpuzzle.core.definition.DefinitionKinds;
+import com.processpuzzle.core.definition.ExportedFile;
 import com.processpuzzle.core.definition.OrganizationReleaseRefusedException;
 import com.processpuzzle.core.definition.OrganizationReleaser;
 import com.processpuzzle.core.definition.ReleaseProblem;
@@ -75,6 +76,7 @@ class UpgradeCommonTest {
     private StarterCatalog catalog;
     private OrganizationReleaser releaser;
     private boolean hostCanRelease;
+    private FakeParticipant entities;
     private UpgradeCommon upgradeCommon;
 
     @BeforeEach
@@ -90,8 +92,9 @@ class UpgradeCommonTest {
             released.add(orgKey);
             return OrganizationReleaser.Outcome.RELEASED;
         };
-        FakeParticipant entities = new FakeParticipant(DefinitionKinds.ENTITY, DefinitionKinds.ENTITY_ORDER, new ArrayList<>());
+        entities = new FakeParticipant(DefinitionKinds.ENTITY, DefinitionKinds.ENTITY_ORDER, new ArrayList<>());
         entities.upgradeable = true;
+        entities.exportable = true;
         ImportParticipants participants = ImportParticipants.of(List.of(entities));
         OrganizationAccessPolicy policy = mock(OrganizationAccessPolicy.class);
         StaticListableBeanFactory factory = new StaticListableBeanFactory();
@@ -102,7 +105,7 @@ class UpgradeCommonTest {
         when(registry.bundle(org.mockito.ArgumentMatchers.anyString())).thenAnswer(call -> bundles.get(call.<String>getArgument(0)));
 
         publish("1.0.0", "item\nlocation\n");
-        publish("2.0.0", "item\nbarn\n");
+        publish("2.0.0", "item|{\"key\":\"item\",\"version\":2}\nbarn\n");
         CommonRules commonRules = new CommonRules(dataSpaceRepository, installedRepository, new RegisterDataSpace(dataSpaceRepository));
         ImportBundle importBundle = new ImportBundle(guard, new BundleReader(new StarterProperties()), participants,
                 provenanceRepository, installedRepository, commonRules, new KeyPrefixRules(participants), new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(com.processpuzzle.core.definition.ModuleMountPort.class), transactionManager, provider(null));
@@ -130,6 +133,16 @@ class UpgradeCommonTest {
     }
 
     private void publish(String version, String entityFile) {
+        Map<String, String> definitionFiles = new LinkedHashMap<>();
+        for (String line : entityFile.split("\n")) {
+            String definition = line.trim();
+            if (definition.isEmpty() || definition.startsWith("!")) {
+                continue;
+            }
+            String key = definition.split("\\|", 2)[0].trim();
+            definitionFiles.put("entities/" + ExportedFile.fileName(key) + ".yaml", definition + "\n");
+        }
+        String fileList = definitionFiles.keySet().stream().map(file -> "    - " + file).collect(java.util.stream.Collectors.joining("\n"));
         String manifest = """
                 manifestVersion: 2
                 kind: common
@@ -139,9 +152,12 @@ class UpgradeCommonTest {
                 definitionSchemaVersion: 1
                 contents:
                   entities:
-                    - entities/item.yaml
-                """.formatted(version);
-        byte[] bytes = TestBundles.zip(Map.of("manifest.yaml", manifest, "entities/item.yaml", entityFile));
+                %s
+                """.formatted(version, fileList);
+        Map<String, String> files = new LinkedHashMap<>();
+        files.put("manifest.yaml", manifest);
+        files.putAll(definitionFiles);
+        byte[] bytes = TestBundles.zip(files);
         String path = "inventory-common/" + version + "/bundle.zip";
         bundles.put(path, bytes);
         List<StarterCatalog.Version> versions = new ArrayList<>(catalog == null ? List.of() : catalog.starters().getFirst().versions());
@@ -191,6 +207,108 @@ class UpgradeCommonTest {
 
         assertThat(result.release()).isEqualTo(UpgradeCommon.Release.NOTHING_PENDING);
         assertThat(result.done()).isTrue();
+        assertThat(installedVersion()).isEqualTo("2.0.0");
+    }
+
+    @Test
+    void adoptsACommonDefinitionAlreadyExportedInTheBundle() {
+        String exportedEdit = "{\"key\":\"item\",\"version\":2}";
+        entities.store.get(COMMON).put("item", exportedEdit);
+
+        UpgradeCommon.Result result = upgradeCommon.upgradeAndRelease(COMMON, "2.0.0", "staff");
+
+        assertThat(result.done()).isTrue();
+        assertThat(result.upgrade().items()).anySatisfy(item -> {
+            assertThat(item.key()).isEqualTo("item");
+            assertThat(item.action()).isEqualTo(UpgradeReport.Action.ADOPT);
+        });
+        assertThat(entities.store.get(COMMON)).containsEntry("item", exportedEdit);
+        assertThat(provenanceRepository.findByOrgKeyAndKindAndKey(COMMON, "entity", "item").orElseThrow().getStarterVersion())
+                .isEqualTo("2.0.0");
+    }
+
+    @Test
+    void aDefinitionDeletedFromTheCommonIsAnUnexportedEditUntilForced() {
+        entities.store.get(COMMON).remove("item");
+
+        UpgradeCommon.Result refused = upgradeCommon.upgradeAndRelease(COMMON, "2.0.0", "staff");
+
+        assertThat(refused.done()).isFalse();
+        assertThat(refused.upgrade().items()).anySatisfy(item -> {
+            assertThat(item.key()).isEqualTo("item");
+            assertThat(item.action()).isEqualTo(UpgradeReport.Action.UNEXPORTED_EDIT);
+        });
+        assertThat(installedVersion()).isEqualTo("1.0.0");
+
+        UpgradeCommon.Result forced = upgradeCommon.upgradeAndRelease(COMMON, "2.0.0", "staff", true);
+
+        assertThat(forced.done()).isTrue();
+        assertThat(forced.upgrade().items()).anySatisfy(item -> {
+            assertThat(item.key()).isEqualTo("item");
+            assertThat(item.action()).isEqualTo(UpgradeReport.Action.REPLACE);
+        });
+        assertThat(entities.store.get(COMMON).get("item")).isEqualTo("{\"key\":\"item\",\"version\":2}");
+    }
+
+    @Test
+    void aCustomizedDefinitionDroppedFromACommonIsBlockedUnlessForced() {
+        assertThat(upgradeCommon.upgradeAndRelease(COMMON, "2.0.0", "staff").done()).isTrue();
+        entities.store.get(COMMON).put("item", "{\"key\":\"item\",\"custom\":true}");
+        publish("3.0.0", "barn\n");
+
+        UpgradeCommon.Result refused = upgradeCommon.upgradeAndRelease(COMMON, "3.0.0", "staff");
+
+        assertThat(refused.done()).isFalse();
+        assertThat(refused.upgrade().items()).anySatisfy(item -> {
+            assertThat(item.key()).isEqualTo("item");
+            assertThat(item.action()).isEqualTo(UpgradeReport.Action.UNEXPORTED_EDIT);
+        });
+        assertThat(installedVersion()).isEqualTo("2.0.0");
+
+        UpgradeCommon.Result forced = upgradeCommon.upgradeAndRelease(COMMON, "3.0.0", "staff", true);
+
+        assertThat(forced.done()).isTrue();
+        assertThat(forced.upgrade().items()).anySatisfy(item -> {
+            assertThat(item.key()).isEqualTo("item");
+            assertThat(item.action()).isEqualTo(UpgradeReport.Action.REMOVE);
+        });
+        assertThat(entities.store.get(COMMON)).doesNotContainKey("item");
+        assertThat(provenanceRepository.findByOrgKeyAndKindAndKey(COMMON, "entity", "item")).isEmpty();
+    }
+
+    @Test
+    void aDefinitionEditedInTheCommonAndNotInTheBundleRefusesTheRolloutAndIsNamed() {
+        entities.store.get(COMMON).put("item", "{\"edited\":true}");
+
+        UpgradeCommon.Result result = upgradeCommon.upgradeAndRelease(COMMON, "2.0.0", "staff");
+
+        assertThat(result.done()).isFalse();
+        assertThat(result.release()).isEqualTo(UpgradeCommon.Release.NOT_ATTEMPTED);
+        assertThat(result.upgrade().status()).isEqualTo(UpgradeReport.Status.REJECTED);
+        assertThat(result.upgrade().items()).anySatisfy(item -> {
+            assertThat(item.key()).isEqualTo("item");
+            assertThat(item.action()).isEqualTo(UpgradeReport.Action.UNEXPORTED_EDIT);
+        });
+        assertThat(result.upgrade().errors()).singleElement().satisfies(error -> assertThat(error.message()).contains("entity item"));
+        assertThat(released).isEmpty();
+        assertThat(installedVersion()).isEqualTo("1.0.0");
+        assertThat(entities.store.get(COMMON)).containsEntry("item", "{\"edited\":true}").doesNotContainKey("barn");
+    }
+
+    @Test
+    void aForcedRolloutReplacesTheUnexportedEditWithTheBundlesDefinition() {
+        entities.store.get(COMMON).put("item", "{\"edited\":true}");
+
+        UpgradeCommon.Result result = upgradeCommon.upgradeAndRelease(COMMON, "2.0.0", "staff", true);
+
+        assertThat(result.done()).isTrue();
+        assertThat(result.upgrade().items()).anySatisfy(item -> {
+            assertThat(item.key()).isEqualTo("item");
+            assertThat(item.action()).isEqualTo(UpgradeReport.Action.REPLACE);
+            assertThat(item.note()).contains("forced");
+        });
+        assertThat(entities.store.get(COMMON).get("item")).isNotEqualTo("{\"edited\":true}");
+        assertThat(released).containsExactly(COMMON);
         assertThat(installedVersion()).isEqualTo("2.0.0");
     }
 

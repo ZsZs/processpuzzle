@@ -20,13 +20,15 @@ public record UpgradeReport(boolean dryRun, Status status, String starterId, Str
     }
 
     /**
-     * ADD — new in the bundle. REPLACE — in the bundle and untouched in the organization. REMOVE — dropped from the
+     * ADD — new in the bundle. REPLACE — in the bundle and untouched in the organization. ADOPT — a common definition
+     * already matches the bundle, so only its provenance is refreshed. REMOVE — dropped from the
      * bundle and untouched. KEEP_CUSTOMIZED — the organization changed it (or made it itself): its version wins.
      * KEEP_DELETED — the organization deleted it; it is not brought back. KEEP_IN_USE — dropped from the bundle, but
-     * something still depends on it.
+     * something still depends on it. UNEXPORTED_EDIT — a common's definition was changed in the common's organization
+     * and the bundle does not carry the change: the rollout is refused unless forced.
      */
     public enum Action {
-        ADD, REPLACE, REMOVE, KEEP_CUSTOMIZED, KEEP_DELETED, KEEP_IN_USE
+        ADD, REPLACE, ADOPT, REMOVE, KEEP_CUSTOMIZED, KEEP_DELETED, KEEP_IN_USE, UNEXPORTED_EDIT
     }
 
     /** @param note why a definition was kept, when there is something to say; otherwise null */
