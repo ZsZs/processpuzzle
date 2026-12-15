@@ -10,6 +10,7 @@ import com.processpuzzle.state.usecase.TransitionOutcome;
 import com.processpuzzle.state.usecase.exception.UnknownTriggerException;
 import com.processpuzzle.state.usecase.port.EntityObjectSnapshot;
 import com.processpuzzle.state.usecase.port.GuardResult;
+import com.processpuzzle.state.usecase.port.TransitionContext;
 import com.processpuzzle.state.usecase.port.TransitionAction;
 import com.processpuzzle.state.usecase.port.TransitionGuard;
 import java.util.List;
@@ -17,6 +18,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -29,6 +31,7 @@ import static org.mockito.Mockito.when;
 
 class StateMachineEngineTest {
 
+    private static final String REQUEST_ORG = "member-org";
     private static final UUID OBJECT_ID = UUID.randomUUID();
 
     private GuardActionResolver guardActionResolver;
@@ -49,7 +52,7 @@ class StateMachineEngineTest {
                         List.of(new GuardRef("approvalGuard", null)), List.of(new ActionRef("notifyAction", null))),
                 new Transition("rejectTransition", null, "draft", "rejected", "reject", List.of(), List.of()));
         definition = StateMachineDefinition.builder()
-                .orgKey("org-1")
+                .orgKey("common-org")
                 .entityName("invoice")
                 .name("Invoice workflow")
                 .stateAttributeKey("state")
@@ -62,7 +65,7 @@ class StateMachineEngineTest {
     @Test
     void fireThrowsWhenTriggerIsUnknownAnywhereOnTheMachine() {
         EntityObjectSnapshot snapshot = new EntityObjectSnapshot(OBJECT_ID, 1L, Map.of());
-        assertThatThrownBy(() -> engine.fire(definition, OBJECT_ID, "draft", "cancel", snapshot, null))
+        assertThatThrownBy(() -> engine.fire(definition, REQUEST_ORG, OBJECT_ID, "draft", "cancel", snapshot, null))
                 .isInstanceOf(UnknownTriggerException.class);
     }
 
@@ -70,7 +73,7 @@ class StateMachineEngineTest {
     void fireRejectsWhenNoTransitionMatchesFromTheCurrentState() {
         EntityObjectSnapshot snapshot = new EntityObjectSnapshot(OBJECT_ID, 1L, Map.of());
         // "approve" exists on the machine, but not from "rejected".
-        TransitionOutcome outcome = engine.fire(definition, OBJECT_ID, "rejected", "approve", snapshot, null);
+        TransitionOutcome outcome = engine.fire(definition, REQUEST_ORG, OBJECT_ID, "rejected", "approve", snapshot, null);
 
         assertThat(outcome.success()).isFalse();
         assertThat(outcome.transitionKey()).isNull();
@@ -84,7 +87,7 @@ class StateMachineEngineTest {
         when(guardActionResolver.resolveGuard("approvalGuard")).thenReturn(guard);
 
         EntityObjectSnapshot snapshot = new EntityObjectSnapshot(OBJECT_ID, 1L, Map.of());
-        TransitionOutcome outcome = engine.fire(definition, OBJECT_ID, "draft", "approve", snapshot, null);
+        TransitionOutcome outcome = engine.fire(definition, REQUEST_ORG, OBJECT_ID, "draft", "approve", snapshot, null);
 
         assertThat(outcome.success()).isFalse();
         assertThat(outcome.transitionKey()).isEqualTo("approveTransition");
@@ -102,12 +105,18 @@ class StateMachineEngineTest {
         when(guardActionResolver.resolveAction("notifyAction")).thenReturn(action);
 
         EntityObjectSnapshot snapshot = new EntityObjectSnapshot(OBJECT_ID, 1L, Map.of());
-        TransitionOutcome outcome = engine.fire(definition, OBJECT_ID, "draft", "approve", snapshot, null);
+        TransitionOutcome outcome = engine.fire(definition, REQUEST_ORG, OBJECT_ID, "draft", "approve", snapshot, null);
 
         assertThat(outcome.success()).isTrue();
         assertThat(outcome.newStateKey()).isEqualTo("approved");
         assertThat(outcome.executedActions()).containsExactly("notifyAction");
-        verify(action).execute(any());
+        ArgumentCaptor<TransitionContext> guardContext = ArgumentCaptor.forClass(TransitionContext.class);
+        verify(guard).evaluate(guardContext.capture());
+        assertThat(guardContext.getValue().orgKey()).isEqualTo(REQUEST_ORG);
+
+        ArgumentCaptor<TransitionContext> actionContext = ArgumentCaptor.forClass(TransitionContext.class);
+        verify(action).execute(actionContext.capture());
+        assertThat(actionContext.getValue().orgKey()).isEqualTo(REQUEST_ORG);
     }
 
     @Test
@@ -118,7 +127,7 @@ class StateMachineEngineTest {
 
         EntityObjectSnapshot snapshot = new EntityObjectSnapshot(OBJECT_ID, 1L, Map.of());
         List<AvailableTransitionProjection> available =
-                engine.availableTransitions(definition, OBJECT_ID, "draft", snapshot);
+                engine.availableTransitions(definition, REQUEST_ORG, OBJECT_ID, "draft", snapshot);
 
         assertThat(available).hasSize(2);
         assertThat(available.get(0).transitionKey()).isEqualTo("approveTransition");
@@ -126,5 +135,8 @@ class StateMachineEngineTest {
         assertThat(available.get(1).transitionKey()).isEqualTo("rejectTransition");
         assertThat(available.get(1).guardsSatisfied()).isTrue();
         verify(guardActionResolver, never()).resolveAction(anyString());
+        ArgumentCaptor<TransitionContext> context = ArgumentCaptor.forClass(TransitionContext.class);
+        verify(guard).evaluate(context.capture());
+        assertThat(context.getValue().orgKey()).isEqualTo(REQUEST_ORG);
     }
 }
