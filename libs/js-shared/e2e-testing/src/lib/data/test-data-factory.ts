@@ -1,5 +1,5 @@
 import type { BaseEntityAttrDescriptor, BaseEntityDescriptor } from '@processpuzzle/base-entity';
-import { type ControlDataContext, controlTestersFor, type FixtureOverride, identificationAttrFromTesters } from '../controls/control-tester';
+import { type ControlDataContext, controlTestersFor, type FixtureOverride, identificationAttrFromTesters, isOptionalDropdown } from '../controls/control-tester';
 
 /** Returns only attrs that represent actual form inputs. */
 export function inputAttrs(descriptor: BaseEntityDescriptor): BaseEntityAttrDescriptor[] {
@@ -39,6 +39,7 @@ export function buildCreateDataForContext(context: ControlDataContext): Record<s
     // A pinned field is not generated at all: its generator may be the very thing that cannot cope — a
     // patterned text box throws when its dashed token does not satisfy the pattern.
     if (pinned && tester.attr.attrName in pinned) continue;
+    if (isOptionalDropdown(tester.attr)) continue;
     data[tester.attr.attrName] = tester.createValue(context);
   }
   return { ...data, ...pinned };
@@ -96,6 +97,7 @@ export function buildUpdateDataForContext(context: ControlDataContext, original:
     if (tester.attr.isLinkToDetails) continue;
     if (tester.attr.attrName === IDENTITY_ATTR_NAME) continue;
     if (pinned && tester.attr.attrName in pinned) continue;
+    if (isOptionalDropdown(tester.attr) && !original[tester.attr.attrName]) continue;
     updated[tester.attr.attrName] = tester.updateValue(context, original);
   }
   return { ...updated, ...pinned };
