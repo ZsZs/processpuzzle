@@ -20,13 +20,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class EntityCreateInitializersTest {
 
     private static final String ORG = "acme";
     private static final UUID REGISTRATION_ID = UUID.randomUUID();
+    private static final UUID SAILOR_ID = UUID.randomUUID();
     private static final UUID RACE_ID = UUID.randomUUID();
 
     private final EntityDefinitionLookupPort definitions = mock(EntityDefinitionLookupPort.class);
@@ -42,9 +47,13 @@ class EntityCreateInitializersTest {
             new EntityAttributeView("index", ValueKindView.NUMBER, false, false, null, false),
             reference("participants", true, "participant", true)))));
         when(definitions.findByCode(ORG, "participant")).thenReturn(Optional.of(new EntityDefinitionView("participant", true, List.of(
-            reference("registration", false, "registration", false)))));
+            reference("registration", false, "registration", false),
+            reference("coach", false, "sailor", false),
+            new EntityAttributeView("boat", ValueKindView.TEXT, false, false, null, false)))));
         when(definitions.findByCode(ORG, "registration")).thenReturn(Optional.of(new EntityDefinitionView("registration", false, List.of(
-            reference("race", false, "race", false)))));
+            reference("race", false, "race", false),
+            reference("skipper", false, "sailor", false),
+            new EntityAttributeView("boat", ValueKindView.TEXT, false, false, null, false)))));
         when(definitions.onCreateInitializations(anyString(), anyString())).thenReturn(List.of());
         when(definitions.onCreateInitializations(ORG, "lap"))
             .thenReturn(List.of(new CreateInitializationView("registrations", "participants")));
@@ -127,6 +136,127 @@ class EntityCreateInitializersTest {
             .isInstanceOf(ConflictException.class)
             .hasMessageContaining("is embedded");
     }
+
+    @Test
+    void aMapFillsEachItemFromItsRecord() {
+        when(definitions.onCreateInitializations(ORG, "lap")).thenReturn(List.of(new CreateInitializationView("inverse:registration.race",
+            "participants", Map.of("registration", "$id", "boat", "boat"))));
+        when(scope.findAll(ORG, "registration")).thenReturn(List.of(
+            EntityObject.builder().id(REGISTRATION_ID).payload(Map.of("race", RACE_ID.toString(), "boat", "Blue Moon")).build()));
+        when(scope.find(ORG, "registration", REGISTRATION_ID)).thenReturn(Optional.of(
+            EntityObject.builder().id(REGISTRATION_ID).payload(Map.of("race", RACE_ID.toString(), "boat", "Blue Moon")).build()));
+        Map<String, Object> race = Map.of("laps", List.of(Map.of("index", 1)));
+
+        Map<String, Object> result = EntityCreateInitializers.apply(ORG, "race", RACE_ID, race, Map.of(), definitions, scope);
+
+        assertThat(firstLap(result)).containsEntry("participants", List.of(Map.of("registration", REGISTRATION_ID.toString(), "boat", "Blue Moon")));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> firstLap(Map<String, Object> result) {
+        return (Map<String, Object>) ((List<?>) result.get("laps")).get(0);
+    }
+
+    static Stream<Arguments> mapsThatDoNotFit() {
+        return Stream.of(
+            Arguments.of(Map.of("boat", "$id"), "takes the id"),
+            Arguments.of(Map.of("coach", "race"), "same kind of value"),
+            Arguments.of(Map.of("boat", "race"), "same kind of value"),
+            Arguments.of(Map.of("boat", "sail"), "maps from"),
+            Arguments.of(Map.of("sail", "boat"), "does not have"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("mapsThatDoNotFit")
+    void aMapThatDoesNotFitBothDefinitionsIsRejected(Map<String, String> map, String message) {
+        when(definitions.onCreateInitializations(ORG, "lap")).thenReturn(List.of(new CreateInitializationView("inverse:registration.race",
+            "participants", map)));
+        when(scope.findAll(ORG, "registration")).thenReturn(List.of(
+            EntityObject.builder().id(REGISTRATION_ID).payload(Map.of("race", RACE_ID.toString())).build()));
+        Map<String, Object> race = Map.of("laps", List.of(Map.of("index", 1)));
+
+        assertThatThrownBy(() -> EntityCreateInitializers.apply(ORG, "race", RACE_ID, race, Map.of(), definitions, scope))
+            .isInstanceOf(ConflictException.class)
+            .hasMessageContaining(message);
+    }
+
+    @Test
+    void aMapCopiesAReferenceOfTheSameType() {
+        when(definitions.onCreateInitializations(ORG, "lap")).thenReturn(List.of(new CreateInitializationView("inverse:registration.race",
+            "participants", Map.of("coach", "skipper"))));
+        when(scope.findAll(ORG, "registration")).thenReturn(List.of(
+            EntityObject.builder().id(REGISTRATION_ID).payload(Map.of("race", RACE_ID.toString(), "skipper", SAILOR_ID.toString())).build()));
+        when(scope.find(ORG, "registration", REGISTRATION_ID)).thenReturn(Optional.of(
+            EntityObject.builder().id(REGISTRATION_ID).payload(Map.of("race", RACE_ID.toString(), "skipper", SAILOR_ID.toString())).build()));
+        Map<String, Object> race = Map.of("laps", List.of(Map.of("index", 1)));
+
+        Map<String, Object> result = EntityCreateInitializers.apply(ORG, "race", RACE_ID, race, Map.of(), definitions, scope);
+
+        assertThat(firstLap(result)).containsEntry("participants", List.of(Map.of("coach", SAILOR_ID.toString())));
+    }
+
+    @Test
+    void theSnapshotOfAMappedRecordIsKeptOnTheItem() {
+        when(definitions.snapshotsOf(ORG, "participant")).thenReturn(Map.of("registration",
+            new EntityDefinitionLookupPort.SnapshotView("registration", List.of("boat"))));
+        when(definitions.onCreateInitializations(ORG, "lap")).thenReturn(List.of(new CreateInitializationView("inverse:registration.race",
+            "participants", Map.of("registration", "$id"))));
+        when(scope.findAll(ORG, "registration")).thenReturn(List.of(
+            EntityObject.builder().id(REGISTRATION_ID).payload(Map.of("race", RACE_ID.toString(), "boat", "Blue Moon")).build()));
+        when(scope.find(ORG, "registration", REGISTRATION_ID)).thenReturn(Optional.of(
+            EntityObject.builder().id(REGISTRATION_ID).payload(Map.of("race", RACE_ID.toString(), "boat", "Blue Moon")).build()));
+        when(scope.findSnapshotPayload(ORG, "registration", REGISTRATION_ID)).thenReturn(Optional.of(Map.of("boat", "Blue Moon")));
+        Map<String, Object> race = Map.of("laps", List.of(Map.of("index", 1)));
+
+        Map<String, Object> result = EntityCreateInitializers.apply(ORG, "race", RACE_ID, race, Map.of(), definitions, scope);
+
+        assertThat(firstLap(result)).containsEntry("participants", List.of(Map.of("registration", REGISTRATION_ID.toString(),
+            "registration$snapshot", Map.of("boat", "Blue Moon"))));
+    }
+
+    @Test
+    void aMapFromAnUnknownRecordTypeIsRejected() {
+        when(definitions.findByCode(ORG, "race")).thenReturn(Optional.of(new EntityDefinitionView("race", false, List.of(
+            reference("registrations", true, "ghost", false), reference("laps", true, "lap", true)))));
+        when(definitions.onCreateInitializations(ORG, "lap")).thenReturn(List.of(new CreateInitializationView("registrations",
+            "participants", Map.of("registration", "$id"))));
+        Map<String, Object> race = Map.of("registrations", List.of(REGISTRATION_ID.toString()), "laps", List.of(Map.of("index", 1)));
+
+        assertThatThrownBy(() -> EntityCreateInitializers.apply(ORG, "race", RACE_ID, race, Map.of(), definitions, scope))
+            .isInstanceOf(ConflictException.class)
+            .hasMessageContaining("'ghost' was not found");
+    }
+
+    @Test
+    void aRecordThatIsNotVisibleCannotBeMapped() {
+        when(definitions.onCreateInitializations(ORG, "lap")).thenReturn(List.of(new CreateInitializationView("inverse:registration.race",
+            "participants", Map.of("registration", "$id"))));
+        when(scope.findAll(ORG, "registration")).thenReturn(List.of(
+            EntityObject.builder().id(REGISTRATION_ID).payload(Map.of("race", RACE_ID.toString())).build()));
+        when(scope.find(ORG, "registration", REGISTRATION_ID)).thenReturn(Optional.empty());
+        Map<String, Object> race = Map.of("laps", List.of(Map.of("index", 1)));
+
+        assertThatThrownBy(() -> EntityCreateInitializers.apply(ORG, "race", RACE_ID, race, Map.of(), definitions, scope))
+            .isInstanceOf(ConflictException.class)
+            .hasMessageContaining("was not found");
+    }
+
+    @Test
+    void aNullRecordValueIsLeftOutOfTheItem() {
+        when(definitions.onCreateInitializations(ORG, "lap")).thenReturn(List.of(new CreateInitializationView("inverse:registration.race",
+            "participants", Map.of("registration", "$id", "boat", "boat"))));
+        when(scope.findAll(ORG, "registration")).thenReturn(List.of(
+            EntityObject.builder().id(REGISTRATION_ID).payload(Map.of("race", RACE_ID.toString())).build()));
+        when(scope.find(ORG, "registration", REGISTRATION_ID)).thenReturn(Optional.of(
+            EntityObject.builder().id(REGISTRATION_ID).payload(Map.of("race", RACE_ID.toString())).build()));
+        Map<String, Object> race = Map.of("laps", List.of(Map.of("index", 1)));
+
+        Map<String, Object> result = EntityCreateInitializers.apply(ORG, "race", RACE_ID, race, Map.of(), definitions, scope);
+
+        Map<String, Object> lap = firstLap(result);
+        assertThat(lap).containsEntry("participants", List.of(Map.of("registration", REGISTRATION_ID.toString())));
+    }
+
 
     @Test
     void anInverseSourceOfAnUnknownEntityIsRejected() {

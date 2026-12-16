@@ -1841,6 +1841,17 @@ components:
           minLength: 1
           description: Attribute code on the created record.
           example: participants
+        map:
+          type: object
+          description: >
+            For a multi-valued embedded target filled from the records of a source: one item is created per record,
+            and each key (an attribute of the item) takes the value of the named attribute of that record, or the
+            record's own id for $id. Unmapped attributes stay empty; a null source value is skipped. Without a map,
+            each item only references its record.
+          additionalProperties:
+            type: string
+          example:
+            registration: $id
 
     BaseEntityDefinition:
       allOf:

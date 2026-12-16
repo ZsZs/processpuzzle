@@ -90,6 +90,15 @@ public class EntityDefinitionValidator {
                     violations.add(new Violation(target, "'%s' lifecycle target '%s' must be a multi-valued EMBEDDED_COMPONENTS attribute to take an inverse source."
                         .formatted(definition.getCode(), target)));
                 }
+                if (!initialization.mapping().isEmpty() && !embeddedCollection) {
+                    violations.add(new Violation(target, "'%s' lifecycle target '%s' has a map, so it must be a multi-valued EMBEDDED_COMPONENTS attribute."
+                        .formatted(definition.getCode(), target)));
+                }
+                if (initialization.mapping().entrySet().stream().anyMatch(entry -> entry.getKey() == null || entry.getKey().isBlank()
+                    || entry.getValue() == null || entry.getValue().isBlank())) {
+                    violations.add(new Violation(target, "'%s' lifecycle target '%s' maps a blank attribute."
+                        .formatted(definition.getCode(), target)));
+                }
             }
             if (!targets.add(target)) {
                 violations.add(new Violation(target, "'%s' lifecycle target '%s' is initialized more than once."

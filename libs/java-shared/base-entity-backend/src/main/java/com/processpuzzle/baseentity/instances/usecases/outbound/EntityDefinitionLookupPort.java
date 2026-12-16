@@ -12,8 +12,19 @@ import java.util.Optional;
  */
 public interface EntityDefinitionLookupPort {
 
-    /** A value copied into a target attribute while a new object is being created. */
-    record CreateInitializationView(String source, String target) {
+    /**
+     * A value copied into a target attribute while a new object is being created. {@code map}, when not empty, fills the
+     * items of a multi-valued embedded target: the target attribute of each item to the source attribute, or {@code $id}.
+     */
+    record CreateInitializationView(String source, String target, java.util.Map<String, String> map) {
+
+        public CreateInitializationView {
+            map = map == null ? java.util.Map.of() : java.util.Map.copyOf(map);
+        }
+
+        public CreateInitializationView(String source, String target) {
+            this(source, target, java.util.Map.of());
+        }
     }
 
     /** The definition the running application uses: the organization's released one. */
