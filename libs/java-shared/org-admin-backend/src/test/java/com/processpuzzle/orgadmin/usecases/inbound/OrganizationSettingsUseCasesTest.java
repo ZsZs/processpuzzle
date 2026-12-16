@@ -66,6 +66,14 @@ class OrganizationSettingsUseCasesTest {
     }
 
     @Test
+    void aBlankTimeZoneIsStoredAsNone() {
+        when(repository.findById(ORG)).thenReturn(Optional.empty());
+        when(repository.saveAndFlush(any(OrganizationDefaults.class))).thenAnswer(call -> call.getArgument(0));
+
+        assertThat(replace.execute(ORG, "  ", null, null, null, null).getTimeZone()).isNull();
+    }
+
+    @Test
     void anUnknownTimeZoneIsRefusedAndNothingIsWritten() {
         assertThatThrownBy(() -> replace.execute(ORG, "Mars/Olympus", null, null, null, null))
                 .isInstanceOf(InvalidOrganizationSettingsException.class)
