@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.processpuzzle.core.definition.Channel;
+import com.processpuzzle.core.tenancy.DataSpaceDirectory;
 import com.processpuzzle.event.domain.EventDefinition;
 import com.processpuzzle.event.domain.EventDefinitionRepository;
 import com.processpuzzle.event.domain.EventKind;
@@ -20,9 +21,11 @@ import com.processpuzzle.shared.event.PlatformEventAction;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 
 class PlatformEventCatalogListenerTest {
@@ -38,7 +41,14 @@ class PlatformEventCatalogListenerTest {
     void setUp() {
         repository = mock(EventDefinitionRepository.class);
         publisher = mock(ApplicationEventPublisher.class);
-        listener = new PlatformEventCatalogListener(repository, publisher);
+        listener = new PlatformEventCatalogListener(repository, publisher, noCommons());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ObjectProvider<DataSpaceDirectory> noCommons() {
+        ObjectProvider<DataSpaceDirectory> directories = mock(ObjectProvider.class);
+        when(directories.getIfAvailable()).thenReturn(null);
+        return directories;
     }
 
     private static EventDefinition definition(String id, PlatformEventAction action, String state) {
@@ -104,6 +114,28 @@ class PlatformEventCatalogListenerTest {
         listener.on(PlatformEvent.of(ORG, "partner", "7", PlatformEventAction.DELETED, null, WHEN));
 
         verifyNoInteractions(publisher);
+    }
+
+    // A starter's events live in its common, and every organization that installed the starter is a member of it:
+    // a fact in the member matches the common's released definition, as an entity type does.
+    @Test
+    void aFactMatchesADefinitionOfTheCommonOfItsOrganization() {
+        DataSpaceDirectory directory = mock(DataSpaceDirectory.class);
+        when(directory.commonsOf(ORG)).thenReturn(Set.of("common-1"));
+        @SuppressWarnings("unchecked")
+        ObjectProvider<DataSpaceDirectory> directories = mock(ObjectProvider.class);
+        when(directories.getIfAvailable()).thenReturn(directory);
+        listener = new PlatformEventCatalogListener(repository, publisher, directories);
+
+        EventDefinition shared = definition("OrderCreatedEvent", PlatformEventAction.CREATED, null);
+        shared.setOrgKey("common-1");
+        when(repository.findByOrgKeyAndChannelAndKindAndSubjectTypeAndAction("common-1", Channel.RELEASED, EventKind.SYSTEM, "order", PlatformEventAction.CREATED))
+                .thenReturn(List.of(shared));
+
+        listener.on(PlatformEvent.of(ORG, "order", "42", PlatformEventAction.CREATED, Map.of(), WHEN));
+
+        assertThat(published()).extracting(DefinedEventOccurred::orgKey, DefinedEventOccurred::eventDefinitionId)
+                .containsExactly(tuple(ORG, "OrderCreatedEvent"));
     }
 
     @Test
