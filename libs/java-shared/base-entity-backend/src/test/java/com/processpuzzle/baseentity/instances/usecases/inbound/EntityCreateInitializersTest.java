@@ -42,9 +42,11 @@ class EntityCreateInitializersTest {
             new EntityAttributeView("index", ValueKindView.NUMBER, false, false, null, false),
             reference("participants", true, "participant", true)))));
         when(definitions.findByCode(ORG, "participant")).thenReturn(Optional.of(new EntityDefinitionView("participant", true, List.of(
-            reference("registration", false, "registration", false)))));
+            reference("registration", false, "registration", false),
+            new EntityAttributeView("boat", ValueKindView.TEXT, false, false, null, false)))));
         when(definitions.findByCode(ORG, "registration")).thenReturn(Optional.of(new EntityDefinitionView("registration", false, List.of(
-            reference("race", false, "race", false)))));
+            reference("race", false, "race", false),
+            new EntityAttributeView("boat", ValueKindView.TEXT, false, false, null, false)))));
         when(definitions.onCreateInitializations(anyString(), anyString())).thenReturn(List.of());
         when(definitions.onCreateInitializations(ORG, "lap"))
             .thenReturn(List.of(new CreateInitializationView("registrations", "participants")));
@@ -126,6 +128,48 @@ class EntityCreateInitializersTest {
         assertThatThrownBy(() -> EntityCreateInitializers.apply(ORG, "race", RACE_ID, race, Map.of(), definitions, scope))
             .isInstanceOf(ConflictException.class)
             .hasMessageContaining("is embedded");
+    }
+
+    @Test
+    void aMapFillsEachItemFromItsRecord() {
+        when(definitions.onCreateInitializations(ORG, "lap")).thenReturn(List.of(new CreateInitializationView("inverse:registration.race",
+            "participants", Map.of("registration", "$id", "boat", "boat"))));
+        when(scope.findAll(ORG, "registration")).thenReturn(List.of(
+            EntityObject.builder().id(REGISTRATION_ID).payload(Map.of("race", RACE_ID.toString(), "boat", "Blue Moon")).build()));
+        when(scope.find(ORG, "registration", REGISTRATION_ID)).thenReturn(Optional.of(
+            EntityObject.builder().id(REGISTRATION_ID).payload(Map.of("race", RACE_ID.toString(), "boat", "Blue Moon")).build()));
+        Map<String, Object> race = Map.of("laps", List.of(Map.of("index", 1)));
+
+        Map<String, Object> result = EntityCreateInitializers.apply(ORG, "race", RACE_ID, race, Map.of(), definitions, scope);
+
+        assertThat(((Map<?, ?>) ((List<?>) result.get("laps")).get(0)).get("participants"))
+            .isEqualTo(List.of(Map.of("registration", REGISTRATION_ID.toString(), "boat", "Blue Moon")));
+    }
+
+    @Test
+    void aMapToAnAttributeTheItemDoesNotHaveIsRejected() {
+        when(definitions.onCreateInitializations(ORG, "lap")).thenReturn(List.of(new CreateInitializationView("inverse:registration.race",
+            "participants", Map.of("sail", "boat"))));
+        when(scope.findAll(ORG, "registration")).thenReturn(List.of(
+            EntityObject.builder().id(REGISTRATION_ID).payload(Map.of("race", RACE_ID.toString())).build()));
+        Map<String, Object> race = Map.of("laps", List.of(Map.of("index", 1)));
+
+        assertThatThrownBy(() -> EntityCreateInitializers.apply(ORG, "race", RACE_ID, race, Map.of(), definitions, scope))
+            .isInstanceOf(ConflictException.class)
+            .hasMessageContaining("does not have");
+    }
+
+    @Test
+    void aMapBetweenDifferentKindsOfValueIsRejected() {
+        when(definitions.onCreateInitializations(ORG, "lap")).thenReturn(List.of(new CreateInitializationView("inverse:registration.race",
+            "participants", Map.of("boat", "race"))));
+        when(scope.findAll(ORG, "registration")).thenReturn(List.of(
+            EntityObject.builder().id(REGISTRATION_ID).payload(Map.of("race", RACE_ID.toString())).build()));
+        Map<String, Object> race = Map.of("laps", List.of(Map.of("index", 1)));
+
+        assertThatThrownBy(() -> EntityCreateInitializers.apply(ORG, "race", RACE_ID, race, Map.of(), definitions, scope))
+            .isInstanceOf(ConflictException.class)
+            .hasMessageContaining("same kind of value");
     }
 
     @Test

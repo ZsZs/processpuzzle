@@ -65,7 +65,8 @@ public class EntityDefinitionMapper {
         }
         List<EntityCreateInitialization> initializations = lifecycle.getOnCreate() == null ? List.of()
             : lifecycle.getOnCreate().stream()
-                .map(each -> new EntityCreateInitialization(each.getSource(), each.getTarget()))
+                .map(each -> new EntityCreateInitialization(each.getSource(), each.getTarget(),
+                    each.getMap() == null ? new java.util.LinkedHashMap<>() : new java.util.LinkedHashMap<>(each.getMap())))
                 .toList();
         return new EntityLifecycle(new ArrayList<>(initializations));
     }
@@ -185,9 +186,14 @@ public class EntityDefinitionMapper {
         if (definition.getLifecycle() != null && definition.getLifecycle().getOnCreate() != null
             && !definition.getLifecycle().getOnCreate().isEmpty()) {
             com.processpuzzle.baseentity.model.EntityLifecycle lifecycle = new com.processpuzzle.baseentity.model.EntityLifecycle();
-            lifecycle.setOnCreate(definition.getLifecycle().getOnCreate().stream().map(each ->
-                new com.processpuzzle.baseentity.model.EntityCreateInitialization()
-                    .source(each.getSource()).target(each.getTarget())).toList());
+            lifecycle.setOnCreate(definition.getLifecycle().getOnCreate().stream().map(each -> {
+                com.processpuzzle.baseentity.model.EntityCreateInitialization initialization =
+                    new com.processpuzzle.baseentity.model.EntityCreateInitialization().source(each.getSource()).target(each.getTarget());
+                if (!each.mapping().isEmpty()) {
+                    initialization.setMap(new java.util.LinkedHashMap<>(each.mapping()));
+                }
+                return initialization;
+            }).toList());
             model.setLifecycle(lifecycle);
         }
         if (definition.getAttributes() != null) {

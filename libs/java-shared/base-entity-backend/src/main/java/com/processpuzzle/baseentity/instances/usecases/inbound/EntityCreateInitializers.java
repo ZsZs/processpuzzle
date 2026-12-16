@@ -29,6 +29,8 @@ final class EntityCreateInitializers {
 
     /** Prefix of a source that names the records of an entity referencing the root, rather than a path from it. */
     static final String INVERSE = "inverse:";
+    /** The record's own id, as a value of a {@link CreateInitializationView#map()}. */
+    static final String ID = "$id";
 
     /**
      * @param rootId the id of the root record; null when it is being created, as nothing can reference it yet
@@ -91,7 +93,8 @@ final class EntityCreateInitializers {
         Map<String, Object> initialized = new LinkedHashMap<>(target);
         for (CreateInitializationView initialization : initializations) {
             Resolved resolved = resolve(source, initialization.source());
-            initialized.put(initialization.target(), valueFor(source, targetType, initialization.target(), initialization.source(), resolved));
+            initialized.put(initialization.target(),
+                valueFor(source, targetType, initialization.target(), initialization.source(), initialization.map(), resolved));
         }
         return initialized;
     }
@@ -200,12 +203,15 @@ final class EntityCreateInitializers {
      * referenced record, each holding that record's reference: a list of registrations becomes a list of participants.
      * A multi-valued source cannot fill a single-valued target.
      */
-    private static Object valueFor(Source source, String targetType, String targetCode, String path, Resolved resolved) {
+    private static Object valueFor(Source source, String targetType, String targetCode, String path, Map<String, String> map,
+                                   Resolved resolved) {
         EntityAttributeView target = source.definitions().findByCode(source.orgKey(), targetType)
             .map(definition -> definition.attribute(targetCode)).orElse(null);
         if (target != null && target.embeddedComponent() && target.multiValued() && resolved.linkedType() != null
             && resolved.value() instanceof List<?> ids) {
-            return itemsReferencing(source, target, resolved.linkedType(), ids);
+            return map.isEmpty()
+                ? itemsReferencing(source, target, resolved.linkedType(), ids)
+                : mappedItems(source, target, resolved.linkedType(), ids, map);
         }
         if (target != null && !target.multiValued() && path != null && path.startsWith(INVERSE)) {
             throw new ConflictException("'%s' is single-valued and cannot take the many records of '%s'.".formatted(targetCode, path));
@@ -213,11 +219,14 @@ final class EntityCreateInitializers {
         return copyValue(resolved.value());
     }
 
-
-    private static List<Map<String, Object>> itemsReferencing(Source source, EntityAttributeView target, String referencedType, List<?> ids) {
-        EntityDefinitionView item = source.definitions().findByCode(source.orgKey(), target.linkedEntityType())
+    private static EntityDefinitionView itemDefinition(Source source, EntityAttributeView target) {
+        return source.definitions().findByCode(source.orgKey(), target.linkedEntityType())
             .orElseThrow(() -> new ConflictException("Cannot initialize '%s': its item type '%s' was not found."
                 .formatted(target.code(), target.linkedEntityType())));
+    }
+
+    private static List<Map<String, Object>> itemsReferencing(Source source, EntityAttributeView target, String referencedType, List<?> ids) {
+        EntityDefinitionView item = itemDefinition(source, target);
         List<EntityAttributeView> references = item.attributes().stream()
             .filter(attribute -> !attribute.embeddedComponent() && !attribute.multiValued()
                 && ValueKindView.REFERENCE == attribute.valueKind() && referencedType.equals(attribute.linkedEntityType()))
@@ -231,10 +240,67 @@ final class EntityCreateInitializers {
         for (Object id : ids) {
             Map<String, Object> reference = new LinkedHashMap<>();
             reference.put(key, id.toString());
-            items.add(EntitySnapshots.withSnapshots(reference, source.definitions().snapshotsOf(source.orgKey(), item.code()), null,
-                (linkedType, linkedId) -> source.scope().findSnapshotPayload(source.orgKey(), linkedType, linkedId)));
+            items.add(withSnapshots(source, item, reference));
         }
         return items;
+    }
+
+    /**
+     * One item per record, each attribute taken from the record as the map names it. The map is checked against both
+     * definitions before any record is read: every key must be an attribute of the item, every value {@code $id} or an
+     * attribute of the record, and the two must hold the same kind of value.
+     */
+    private static List<Map<String, Object>> mappedItems(Source source, EntityAttributeView target, String recordType, List<?> ids,
+                                                         Map<String, String> map) {
+        EntityDefinitionView item = itemDefinition(source, target);
+        EntityDefinitionView record = source.definitions().findByCode(source.orgKey(), recordType)
+            .orElseThrow(() -> new ConflictException("Cannot initialize '%s': its record type '%s' was not found."
+                .formatted(target.code(), recordType)));
+        map.forEach((itemAttribute, recordAttribute) -> {
+            EntityAttributeView to = item.attribute(itemAttribute);
+            if (to == null) {
+                throw new ConflictException("'%s' maps to '%s', which '%s' does not have.".formatted(target.code(), itemAttribute, item.code()));
+            }
+            if (ID.equals(recordAttribute)) {
+                if (ValueKindView.REFERENCE != to.valueKind() || !recordType.equals(to.linkedEntityType())) {
+                    throw new ConflictException("'%s' takes the id of '%s', so it must be a reference to '%s'."
+                        .formatted(itemAttribute, recordType, recordType));
+                }
+                return;
+            }
+            EntityAttributeView from = record.attribute(recordAttribute);
+            if (from == null) {
+                throw new ConflictException("'%s' maps from '%s', which '%s' does not have.".formatted(itemAttribute, recordAttribute, recordType));
+            }
+            boolean sameKind = ValueKindView.REFERENCE == to.valueKind()
+                ? ValueKindView.REFERENCE == from.valueKind() && Objects.equals(to.linkedEntityType(), from.linkedEntityType())
+                : from.valueKind() == to.valueKind();
+            if (!sameKind) {
+                throw new ConflictException("'%s' of '%s' and '%s' of '%s' do not hold the same kind of value."
+                    .formatted(recordAttribute, recordType, itemAttribute, item.code()));
+            }
+        });
+        List<Map<String, Object>> items = new ArrayList<>(ids.size());
+        for (Object id : ids) {
+            UUID recordId = uuid(id, target.code());
+            EntityObject object = source.scope().find(source.orgKey(), recordType, recordId)
+                .orElseThrow(() -> new ConflictException("Cannot initialize '%s': record '%s' of type '%s' was not found."
+                    .formatted(target.code(), recordId, recordType)));
+            Map<String, Object> itemPayload = new LinkedHashMap<>();
+            map.forEach((itemAttribute, recordAttribute) -> {
+                Object value = ID.equals(recordAttribute) ? recordId.toString() : object.getPayload().get(recordAttribute);
+                if (value != null) {
+                    itemPayload.put(itemAttribute, copyValue(value));
+                }
+            });
+            items.add(withSnapshots(source, item, itemPayload));
+        }
+        return items;
+    }
+
+    private static Map<String, Object> withSnapshots(Source source, EntityDefinitionView item, Map<String, Object> payload) {
+        return EntitySnapshots.withSnapshots(payload, source.definitions().snapshotsOf(source.orgKey(), item.code()), null,
+            (linkedType, linkedId) -> source.scope().findSnapshotPayload(source.orgKey(), linkedType, linkedId));
     }
 
     private static UUID uuid(Object value, String path) {

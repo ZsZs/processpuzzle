@@ -125,7 +125,7 @@ public class EntityDefinitionLookupAdapter implements EntityDefinitionLookupPort
         return definition.map(BaseEntityDefinition::getLifecycle)
             .map(lifecycle -> lifecycle.getOnCreate() == null ? List.<CreateInitializationView>of()
                 : lifecycle.getOnCreate().stream()
-                    .map(each -> new CreateInitializationView(each.getSource(), each.getTarget())).toList())
+                    .map(each -> new CreateInitializationView(each.getSource(), each.getTarget(), each.mapping())).toList())
             .orElseGet(List::of);
     }
 

@@ -44,6 +44,25 @@ a multi-valued embedded collection and the source is a multi-valued reference, e
 becomes one item that holds the reference. The target item type must have exactly one reference to the
 source's type; otherwise the save is rejected. Snapshot fields of created items are filled in.
 
+## Mapping the records of a collection
+
+When the target is a multi-valued embedded collection filled from records, `map` says which attribute of each
+record fills which attribute of the new item. Its keys are attributes of the item; its values are attributes of the
+record, or `$id` for the record's own id:
+
+```yaml
+lifecycle:
+  onCreate:
+    - source: inverse:sailrc-race-registration.race
+      target: participants
+      map:
+        registration: $id
+```
+
+Each key must exist on the item, each value on the record, and both must hold the same kind of value (a reference
+takes a reference to the same type, or `$id`). A map on a single-valued or non-embedded target is rejected. Unmapped
+attributes stay empty, and a null source value is skipped. Without a map, each item only references its record.
+
 ## Scope and safety
 
 The operation is metadata-driven and does not mention SailRC concepts. The definition validator
