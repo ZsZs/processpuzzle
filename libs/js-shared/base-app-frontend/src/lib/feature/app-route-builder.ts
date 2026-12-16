@@ -5,7 +5,7 @@ import { ModuleMount, RouteDefinition } from '../domain/app-definition';
 import { MODULE_ASSET_CONTEXT, ModuleAssetContext } from '@processpuzzle/widgets';
 import { ModuleDefinition, moduleRouteTranslocoId, moduleTranslocoScope } from '../domain/module-definition';
 import { BASE_APP_TRANSLOCO_SCOPE, BASE_ENTITY_TRANSLOCO_SCOPE } from '../base-app.i18n';
-import { type EmbeddedChildRoute, workingContextRoutes, type WorkingContextAggregate } from '@processpuzzle/base-entity';
+import { type EmbeddedChildRoute, routingRequestGuard, workingContextRoutes, type WorkingContextAggregate } from '@processpuzzle/base-entity';
 
 /** What the builder needs to know of a context: its name, and the one it is nested in. */
 export interface ContextRef {
@@ -287,7 +287,8 @@ async function emitNode(node: TrieNode, prefix: string[], renderRoute: RouteRend
 
   const authoredChildren = await emitLevel(node.children, [], renderRoute, contexts);
   const rendered = await renderRoute(node.definition);
-  const route: Route = { ...rendered, path: path.join('/') };
+  // First of the guards: a URL that still names a context object is sent to the list that offers it, before anything else runs.
+  const route: Route = { ...rendered, path: path.join('/'), canActivate: [routingRequestGuard, ...(rendered.canActivate ?? [])] };
   if (node.definition.requiresContext) route.data = { ...rendered.data, [REQUIRES_CONTEXT_DATA_KEY]: node.definition.requiresContext };
   // The renderer's own children come first and the authored ones after, rather than the authored ones
   // replacing them. An `ENTITY` route contributes the List and Details routes of its entity *and* may be

@@ -1,3 +1,4 @@
+import { routingRequestGuard } from '@processpuzzle/base-entity';
 import { Route, Routes } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
 import { MODULE_ASSET_CONTEXT } from '@processpuzzle/widgets';
@@ -26,7 +27,7 @@ describe('buildAppRoutes', () => {
   it('emits a single-segment route as it was authored', async () => {
     const routes = await buildAppRoutes({ routes: routeDefinitions('orders') }, renderRoute);
 
-    expect(routes).toEqual([{ path: 'orders', title: 'orders', data: { path: 'orders' } }]);
+    expect(routes).toEqual([{ path: 'orders', title: 'orders', data: { path: 'orders' }, canActivate: [routingRequestGuard] }]);
   });
 
   it('leaves the renderer everything but the path and the children', async () => {

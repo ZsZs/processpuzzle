@@ -6,6 +6,7 @@ import { NavigatorCommand, type NavigationPayload } from './navigation-payload';
 import { EntityRouteRegistry } from './entity-route.registry';
 import { withDevtools } from '@angular-architects/ngrx-toolkit';
 import { type EmbeddedBreadcrumbLevel, readEmbeddedBreadcrumb } from '../base-entity-embedded/embedded-route-context';
+import { choose, isComplete, openListUrl, requestFor, staysInChain, targetUrl, type RoutingRequest } from './routing-request';
 
 export enum RouteSegments {
   LIST_ROUTE = 'LIST_ROUTE',
@@ -48,6 +49,11 @@ export interface NavigationState {
   formSnapshots: Record<string, Record<string, unknown>>;
   /** Set when a picker sends the user to a list to choose from, until the router navigates on its own. */
   roundTripOpen: boolean;
+  /**
+   * The navigation waiting on context objects to be chosen (see {@link RoutingRequest}): it is carried from list to
+   * list until every object is chosen, and ends when the user navigates outside its chain.
+   */
+  routingRequest: RoutingRequest | undefined;
 }
 
 const INITIAL_NAVIGATION_STATE: NavigationState = {
@@ -64,6 +70,7 @@ const INITIAL_NAVIGATION_STATE: NavigationState = {
   returnToStack: [],
   formSnapshots: {},
   roundTripOpen: false,
+  routingRequest: undefined,
 };
 
 export function snakeCaseName(entityName: string) {
@@ -323,12 +330,64 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       return pathOf(canonicalUrl(url)) === pathOf(canonicalUrl(listUrl));
     }
 
+    /**
+     * Starts a routing request when `url` names a context object to choose, and opens the list that offers the first
+     * one. Returns `false`, doing nothing, for a URL that needs no context.
+     */
+    async function startRoutingRequest(url: string): Promise<boolean> {
+      const listUrl = beginRoutingRequest(url);
+      if (listUrl === undefined) return false;
+      await navigate(listUrl);
+      return true;
+    }
+
+    /**
+     * Records the routing request for `url` and returns the list that offers its first object, without navigating: a
+     * guard redirects there. `undefined`, with nothing recorded, for a URL that needs no context object.
+     */
+    function beginRoutingRequest(url: string): string | undefined {
+      const request = requestFor(canonicalUrl(url));
+      if (!request) return undefined;
+      patchState(store, { routingRequest: request });
+      return openListUrl(request) ?? targetUrl(request);
+    }
+
+    /**
+     * Records the object chosen for the open context object. Opens the list for the next one, or the target once every
+     * object is chosen, which ends the request.
+     */
+    async function chooseRoutingContext(id: string): Promise<void> {
+      const request = store.routingRequest();
+      if (!request) return;
+      const next = choose(request, id);
+      if (isComplete(next)) {
+        patchState(store, { routingRequest: undefined });
+        await navigate(targetUrl(next));
+        return;
+      }
+      patchState(store, { routingRequest: next });
+      await navigate(openListUrl(next) ?? targetUrl(next));
+    }
+
+    function clearRoutingRequest(): void {
+      patchState(store, { routingRequest: undefined });
+    }
+
+    /** Any navigation outside the chain of the request — a sidenav item, the browser back button — ends it. */
+    function leaveRoutingChainIfOutside(navigationEnd: NavigationEnd): void {
+      const request = store.routingRequest();
+      if (request && !staysInChain(request, canonicalUrl(navigationEnd.urlAfterRedirects))) {
+        patchState(store, { routingRequest: undefined });
+      }
+    }
+
     function initializeNavigationTracking(): void {
       routerEventsSubscription ??= router.events.subscribe((event) => {
         if (!(event instanceof NavigationEnd)) {
           return;
         }
 
+        leaveRoutingChainIfOutside(event);
         if (isPendingNavigatorUrl(event)) {
           pendingNavigatorUrl = undefined;
         } else {
@@ -553,6 +612,10 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       popResponsePayload,
       pushResponsePayload,
       setEntityName,
+      beginRoutingRequest,
+      startRoutingRequest,
+      chooseRoutingContext,
+      clearRoutingRequest,
     };
   }),
   withHooks((store) => ({
@@ -597,6 +660,11 @@ export function BaseFormNavigatorStore(entityName: string) {
         popRequestPayload: navigatorStore.popRequestPayload,
         popResponsePayload: navigatorStore.popResponsePayload,
         pushResponsePayload: navigatorStore.pushResponsePayload,
+        routingRequest: navigatorStore.routingRequest,
+        startRoutingRequest: navigatorStore.startRoutingRequest,
+        beginRoutingRequest: navigatorStore.beginRoutingRequest,
+        chooseRoutingContext: navigatorStore.chooseRoutingContext,
+        clearRoutingRequest: navigatorStore.clearRoutingRequest,
       };
     }),
   );

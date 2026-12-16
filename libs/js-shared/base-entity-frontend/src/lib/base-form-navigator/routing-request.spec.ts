@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { choose, isComplete, openEntitySegment, openListUrl, requestFor, staysInChain, targetUrl } from './routing-request';
+
+describe('routing request — the context objects a URL needs', () => {
+  it('needs no request for a URL without an unknown segment', () => {
+    expect(requestFor('/sailrc-local-2/race-control/registration/list')).toBeUndefined();
+  });
+
+  it('asks for the race first, offered by the race list', () => {
+    const request = requestFor('/race/unknown/registration/list')!;
+
+    expect(openListUrl(request)).toBe('/race/list');
+    expect(targetUrl(request)).toBe('/race/unknown/registration/list');
+    expect(isComplete(request)).toBe(false);
+  });
+
+  it('names the entity whose list is open', () => {
+    let request = requestFor('/race/unknown/lap/unknown/participant/list')!;
+    expect(openEntitySegment(request)).toBe('race');
+
+    request = choose(request, 'R-1');
+    expect(openEntitySegment(request)).toBe('lap');
+    expect(openEntitySegment(choose(request, 'L-2'))).toBeUndefined();
+  });
+
+  it('chains race then lap for participants, the lap list following the chosen race', () => {
+    let request = requestFor('/race/unknown/lap/unknown/participant/list')!;
+    expect(openListUrl(request)).toBe('/race/list');
+
+    request = choose(request, 'R-1');
+    expect(openListUrl(request)).toBe('/race/R-1/lap/list');
+    expect(targetUrl(request)).toBe('/race/R-1/lap/unknown/participant/list');
+    expect(isComplete(request)).toBe(false);
+  });
+
+  it('reaches the final URL once every object is chosen, with ids in place', () => {
+    let request = requestFor('/race/unknown/lap/unknown/participant/list')!;
+    request = choose(request, 'R-1');
+    request = choose(request, 'L 2');
+
+    expect(isComplete(request)).toBe(true);
+    expect(openListUrl(request)).toBeUndefined();
+    expect(targetUrl(request)).toBe('/race/R-1/lap/L%202/participant/list');
+  });
+
+  it('encodes a chosen id and ignores choices once complete', () => {
+    let request = choose(requestFor('/race/unknown/registration/list')!, 'a/b');
+    request = choose(request, 'ignored');
+
+    expect(isComplete(request)).toBe(true);
+    expect(targetUrl(request)).toBe('/race/a%2Fb/registration/list');
+  });
+});
+
+describe('routing request — staying in the chain', () => {
+  const request = requestFor('/race/unknown/registration/list')!;
+
+  it('stays while the user is on the race list, the create-new page, or a race below it', () => {
+    expect(staysInChain(request, '/race/list')).toBe(true);
+    expect(staysInChain(request, '/race/new')).toBe(true);
+    expect(staysInChain(request, '/race/R-1/details')).toBe(true);
+  });
+
+  it('leaves the chain for any other page, such as the registrations list or other sidenav items', () => {
+    expect(staysInChain(request, '/registration/list')).toBe(false);
+    expect(staysInChain(request, '/race-calendar/list')).toBe(false);
+    expect(staysInChain(request, '/racetrack/list')).toBe(false);
+  });
+});
