@@ -62,6 +62,11 @@
       "title": "AI subscription",
       "text": "Choose the AI model service for the design assistant and enter the organization's own API key. Without it the assistant is off.",
       "open": "Open AI subscription"
+    },
+    "settings": {
+      "title": "Organization settings",
+      "text": "Defaults for everyone in this organization. A setting left on the application default follows the platform.",
+      "open": "Organization settings"
     }
   },
   "ai_subscription": {
@@ -82,5 +87,40 @@
     "loadModels": "Load models",
     "modelsLoaded": "{{count}} models loaded",
     "modelHint": "Pick one from the list, or type a model name"
+  },
+  "settings": {
+    "title": "Organization settings",
+    "intro": "Defaults for everyone in this organization. A setting left on the application default follows the platform.",
+    "applicationDefault": "Application default",
+    "timeZone": "Time zone",
+    "timeZoneHint": "Used by the calendar for all-day entries and as the default zone of new entries.",
+    "dateFormat": "Date format",
+    "timeFormat": "Time format",
+    "measurementSystem": "Measurement system",
+    "firstDayOfWeek": "First day of the week",
+    "save": "Save",
+    "saved": "Settings saved.",
+    "dateFormats": {
+      "DAY_MONTH_YEAR": "Day, month, year (31.12.2026)",
+      "MONTH_DAY_YEAR": "Month, day, year (12/31/2026)",
+      "YEAR_MONTH_DAY": "Year, month, day (2026-12-31)"
+    },
+    "timeFormats": {
+      "H24": "24-hour (14:30)",
+      "H12": "12-hour (2:30 PM)"
+    },
+    "measurementSystems": {
+      "METRIC": "Metric",
+      "IMPERIAL": "Imperial"
+    },
+    "days": {
+      "MONDAY": "Monday",
+      "TUESDAY": "Tuesday",
+      "WEDNESDAY": "Wednesday",
+      "THURSDAY": "Thursday",
+      "FRIDAY": "Friday",
+      "SATURDAY": "Saturday",
+      "SUNDAY": "Sunday"
+    }
   }
 }

@@ -62,6 +62,11 @@
       "title": "KI-Abonnement",
       "text": "KI-Modelldienst für den Design-Assistenten wählen und den eigenen API-Schlüssel der Organisation eintragen. Ohne ihn ist der Assistent aus.",
       "open": "KI-Abonnement öffnen"
+    },
+    "settings": {
+      "title": "Organisationseinstellungen",
+      "text": "Standardwerte für alle in dieser Organisation. Eine Einstellung auf Anwendungsstandard folgt der Plattform.",
+      "open": "Organisationseinstellungen"
     }
   },
   "ai_subscription": {
@@ -82,5 +87,40 @@
     "loadModels": "Modelle laden",
     "modelsLoaded": "{{count}} Modelle geladen",
     "modelHint": "Aus der Liste wählen oder einen Modellnamen eingeben"
+  },
+  "settings": {
+    "title": "Organisationseinstellungen",
+    "intro": "Standardwerte für alle in dieser Organisation. Eine Einstellung auf Anwendungsstandard folgt der Plattform.",
+    "applicationDefault": "Anwendungsstandard",
+    "timeZone": "Zeitzone",
+    "timeZoneHint": "Wird vom Kalender für ganztägige Einträge und als Standardzone neuer Einträge verwendet.",
+    "dateFormat": "Datumsformat",
+    "timeFormat": "Zeitformat",
+    "measurementSystem": "Maßsystem",
+    "firstDayOfWeek": "Erster Wochentag",
+    "save": "Speichern",
+    "saved": "Einstellungen gespeichert.",
+    "dateFormats": {
+      "DAY_MONTH_YEAR": "Tag, Monat, Jahr (31.12.2026)",
+      "MONTH_DAY_YEAR": "Monat, Tag, Jahr (12/31/2026)",
+      "YEAR_MONTH_DAY": "Jahr, Monat, Tag (2026-12-31)"
+    },
+    "timeFormats": {
+      "H24": "24-Stunden (14:30)",
+      "H12": "12-Stunden (2:30 PM)"
+    },
+    "measurementSystems": {
+      "METRIC": "Metrisch",
+      "IMPERIAL": "Imperial"
+    },
+    "days": {
+      "MONDAY": "Montag",
+      "TUESDAY": "Dienstag",
+      "WEDNESDAY": "Mittwoch",
+      "THURSDAY": "Donnerstag",
+      "FRIDAY": "Freitag",
+      "SATURDAY": "Samstag",
+      "SUNDAY": "Sonntag"
+    }
   }
 }

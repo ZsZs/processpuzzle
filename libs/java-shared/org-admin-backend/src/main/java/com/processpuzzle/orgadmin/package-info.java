@@ -5,7 +5,10 @@
  *
  * <h2>There is no user table</h2>
  *
- * <p>Keycloak is the system of record for users, and this module persists nothing — it proxies the
+ * <p>Keycloak is the system of record for users. The one thing this module persists is the
+ * organization's own defaults — time zone, date and time formats, measurement system — in
+ * {@link com.processpuzzle.orgadmin.domain.OrganizationDefaults}, which is no part of the directory.
+ * For users and roles it persists nothing — it proxies the
  * Keycloak Admin API for the realm named by {@code orgKey}, behind one outbound port
  * ({@link com.processpuzzle.orgadmin.usecases.outbound.UserDirectoryPort}). Three consequences are
  * worth stating because they surprise people:
@@ -13,7 +16,8 @@
  * <ul>
  *   <li>A role granted here lands in the user's token on <em>next login</em>, not immediately. The
  *       API answers with the new role list at once, but an already-issued token keeps the old one.
- *   <li>Deleting an organization orphans no rows here, because there are none.
+ *   <li>Deleting an organization orphans no user rows here, because there are none; the defaults row
+ *       goes with it, through a cleaner.
  *   <li>A failure from the directory means the operation did not happen. There is no local copy that
  *       could have drifted out of step, which is why every such failure is a retryable 503 rather
  *       than a 500 with unknown state behind it.
