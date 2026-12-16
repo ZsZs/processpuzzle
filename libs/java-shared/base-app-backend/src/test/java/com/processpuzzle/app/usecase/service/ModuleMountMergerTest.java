@@ -7,6 +7,7 @@ import com.processpuzzle.app.domain.AppRoute;
 import com.processpuzzle.app.domain.ModuleMount;
 import com.processpuzzle.app.domain.NavNode;
 import com.processpuzzle.app.domain.Region;
+import com.processpuzzle.app.domain.WorkingContext;
 import com.processpuzzle.app.domain.RouteTarget;
 import com.processpuzzle.app.usecase.service.ModuleMountMerger.ModuleInfo;
 import com.processpuzzle.core.definition.ModuleMountPort.Launcher;
@@ -309,5 +310,27 @@ class ModuleMountMergerTest {
 
         assertThat(result.graph().modules().getFirst().launcher().image()).isEqualTo("module:card.svg");
         assertThat(sidenav(result.graph()).get(1).routePath()).isEqualTo("stock/overview");
+    }
+
+    @Test
+    void mountingAModuleAddsTheContextsItsRoutesRequireWhenTheApplicationLacksThem() {
+        WorkingContext race = new WorkingContext("race", "Race", null, null, null, null, null, null);
+        Function<String, ModuleInfo> modules = key -> new ModuleInfo("Stock", "inventory", "stock/overview", List.of(race));
+
+        ModuleMountMerger.Result result = ModuleMountMerger.mount(shell(), List.of(stock()), modules);
+
+        assertThat(result.graph().contexts()).extracting(WorkingContext::name).containsExactly("race");
+    }
+
+    @Test
+    void mountingAModuleKeepsTheApplicationsOwnContextOfTheSameName() {
+        WorkingContext own = new WorkingContext("race", "Regatta", null, null, null, null, null, null);
+        WorkingContext fromModule = new WorkingContext("race", "Race", null, null, null, null, null, null);
+        AppGraph withOwn = new AppGraph(null, null, shell().regions(), shell().routes(), shell().modules(), List.of(own));
+        Function<String, ModuleInfo> modules = key -> new ModuleInfo("Stock", "inventory", "stock/overview", List.of(fromModule));
+
+        ModuleMountMerger.Result result = ModuleMountMerger.mount(withOwn, List.of(stock()), modules);
+
+        assertThat(result.graph().contexts()).singleElement().extracting(WorkingContext::entityName).isEqualTo("Regatta");
     }
 }

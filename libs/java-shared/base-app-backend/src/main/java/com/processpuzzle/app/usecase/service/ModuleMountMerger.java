@@ -5,6 +5,7 @@ import com.processpuzzle.app.domain.AppRoute;
 import com.processpuzzle.app.domain.ModuleMount;
 import com.processpuzzle.app.domain.NavNode;
 import com.processpuzzle.app.domain.Region;
+import com.processpuzzle.app.domain.WorkingContext;
 import com.processpuzzle.core.definition.ModuleMountPort.Launcher;
 import com.processpuzzle.core.definition.ModuleMountPort.MountHint;
 import com.processpuzzle.core.definition.ModuleMountPort.NavItem;
@@ -30,10 +31,19 @@ import java.util.function.Function;
 public final class ModuleMountMerger {
 
     /** What the merger needs to know of a module: its name, translation scope, and first route path. */
-    public record ModuleInfo(String name, String translocoScope, String landingPath) {
+    /** @param contexts the working contexts the module's routes may require; mounting adds the ones the application lacks */
+    public record ModuleInfo(String name, String translocoScope, String landingPath, List<WorkingContext> contexts) {
+
+        public ModuleInfo {
+            contexts = contexts == null ? List.of() : List.copyOf(contexts);
+        }
+
+        public ModuleInfo(String name, String translocoScope, String landingPath) {
+            this(name, translocoScope, landingPath, List.of());
+        }
 
         public ModuleInfo(String name, String landingPath) {
-            this(name, null, landingPath);
+            this(name, null, landingPath, List.of());
         }
     }
 
@@ -55,7 +65,28 @@ public final class ModuleMountMerger {
 
     /** The same module information, including its scope for the mounted navigation's labels. */
     public static ModuleInfo infoOf(String name, String translocoScope, List<AppRoute> routes) {
-        return new ModuleInfo(name, translocoScope, routes == null || routes.isEmpty() ? null : routes.getFirst().path());
+        return infoOf(name, translocoScope, routes, List.of());
+    }
+
+    /** The module information with the working contexts its routes may require. */
+    public static ModuleInfo infoOf(String name, String translocoScope, List<AppRoute> routes, List<WorkingContext> contexts) {
+        return new ModuleInfo(name, translocoScope, routes == null || routes.isEmpty() ? null : routes.getFirst().path(), contexts);
+    }
+
+    /**
+     * The application's contexts with the module's added by name: a context the application already declares keeps its
+     * own declaration, so a starter never overwrites what the organization authored.
+     */
+    static List<WorkingContext> withMissingContexts(List<WorkingContext> current, List<WorkingContext> incoming) {
+        List<WorkingContext> merged = new ArrayList<>(current);
+        Set<String> names = new LinkedHashSet<>();
+        merged.forEach(context -> names.add(context.name()));
+        for (WorkingContext context : incoming) {
+            if (names.add(context.name())) {
+                merged.add(context);
+            }
+        }
+        return merged;
     }
 
     /** @param modules the module of a key as the draft holds it, or null when there is none */
@@ -70,6 +101,7 @@ public final class ModuleMountMerger {
         graph.routes().forEach(route -> takenPaths.add(route.path()));
 
         List<NavNode> navNodes = new ArrayList<>();
+        List<WorkingContext> addedContexts = new ArrayList<>();
         List<String> done = new ArrayList<>();
         Map<String, String> skipped = new LinkedHashMap<>();
         for (MountHint hint : hints) {
@@ -89,11 +121,13 @@ public final class ModuleMountMerger {
                             hint.nav().icon(), routePathOf(hint, module), List.of(), navChildren(hint.moduleKey(), module.translocoScope(), hint.basePath(), hint.nav().children())));
                 }
                 done.add(hint.moduleKey());
+                addedContexts.addAll(module.contexts());
                 skipped.remove(hint.moduleKey());
             }
         }
         List<Region> regions = withNavNodes(graph.regions(), navNodes);
-        return new Result(new AppGraph(graph.theme(), graph.layout(), regions, graph.routes(), mounts, graph.contexts()), done, skipped);
+        List<WorkingContext> contexts = withMissingContexts(graph.contexts(), addedContexts);
+        return new Result(new AppGraph(graph.theme(), graph.layout(), regions, graph.routes(), mounts, contexts), done, skipped);
     }
 
     /** Adds missing entries from newer starter hints to mounts and sidenav entries that still exist. */
@@ -106,6 +140,11 @@ public final class ModuleMountMerger {
             if (mount == null) {
                 skipped.put(hint.moduleKey(), "the module is not mounted");
                 continue;
+            }
+            ModuleInfo owner = modules.apply(hint.moduleKey());
+            if (owner != null && !owner.contexts().isEmpty()) {
+                refreshed = new AppGraph(refreshed.theme(), refreshed.layout(), refreshed.regions(), refreshed.routes(), refreshed.modules(),
+                        withMissingContexts(refreshed.contexts(), owner.contexts()));
             }
             if (hint.nav() == null || hint.nav().children().isEmpty()) {
                 continue;

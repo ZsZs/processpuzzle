@@ -80,6 +80,12 @@ public class ModuleDefinition {
     @Convert(converter = RouteListConverter.class)
     private List<AppRoute> routes;
 
+    /** Working contexts the routes may require; mounting the module adds them to the application. */
+    @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
+    @Column(name = "contexts")
+    @Convert(converter = WorkingContextListConverter.class)
+    private List<WorkingContext> contexts;
+
     @Column(nullable = false)
     private long version;
 
@@ -119,6 +125,7 @@ public class ModuleDefinition {
         this.description = draft.description;
         this.translocoScope = draft.translocoScope;
         this.routes = draft.routes == null ? null : List.copyOf(draft.routes);
+        this.contexts = draft.contexts == null ? null : List.copyOf(draft.contexts);
         this.version = draft.version;
     }
 
@@ -194,6 +201,14 @@ public class ModuleDefinition {
 
     public void setRoutes(List<AppRoute> routes) {
         this.routes = routes;
+    }
+
+    public List<WorkingContext> getContexts() {
+        return contexts == null ? List.of() : contexts;
+    }
+
+    public void setContexts(List<WorkingContext> contexts) {
+        this.contexts = contexts;
     }
 
     public long getVersion() {

@@ -1592,6 +1592,14 @@ components:
             module does not mount modules: this is where composition stops.
           items:
             $ref: "#/components/schemas/RouteDefinition"
+        contexts:
+          type: array
+          description: >-
+            Working contexts the module's routes may require. Mounting the module adds each one to the
+            application it is mounted into, unless the application already has a context of that name — the
+            application's own declaration wins.
+          items:
+            $ref: "#/components/schemas/WorkingContextDefinition"
 
     ModuleTranslationUploadReport:
       type: object
