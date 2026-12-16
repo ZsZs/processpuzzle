@@ -109,11 +109,20 @@ defineEntityCrudSuite({
       // The generator takes the first Kind, SYSTEM, which is the one kind that keeps the subject fields — but
       // also the first Action, CREATED, while filling State. EventDefinition.validate allows a state only with
       // STATE_CHANGED, so the POST came back 400 and the read-back found State empty. Pinned on both steps,
-      // since the update would otherwise move on to the next option.
+      // since the update would otherwise move on to the next option. A SYSTEM definition also needs its optional
+      // subjectType, which the generic fixture factory deliberately leaves unset.
       entityName: 'Event Definition',
-      create: { kind: 'SYSTEM', action: 'STATE_CHANGED' },
-      update: { kind: 'SYSTEM', action: 'STATE_CHANGED' },
-      reason: "'state' is only meaningful with action STATE_CHANGED",
+      create: { kind: 'SYSTEM', subjectType: 'order', action: 'STATE_CHANGED' },
+      update: { kind: 'SYSTEM', subjectType: 'order', action: 'STATE_CHANGED' },
+      reason: "a SYSTEM definition needs a subjectType, and 'state' is only meaningful with action STATE_CHANGED",
+    },
+    {
+      // ToolDefinitionMapper always emits an auth block, so its optional type must be supplied even though the
+      // generic fixture factory leaves optional dropdowns untouched.
+      entityName: 'Tool Definition',
+      create: { type: 'NONE' },
+      update: { type: 'NONE' },
+      reason: 'the auth object requires a type when the mapper emits it',
     },
     {
       // The generator picks the first entity type for Subject Definition and the first Lifecycle, AUTO_CREATE, then

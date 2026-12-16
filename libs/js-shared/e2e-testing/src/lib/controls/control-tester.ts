@@ -77,6 +77,10 @@ function selectableValue(attr: BaseEntityAttrDescriptor, index: number): string 
   return undefined;
 }
 
+export function isOptionalDropdown(attr: BaseEntityAttrDescriptor): boolean {
+  return attr.formControlType === 'DROPDOWN' && attr.required !== true;
+}
+
 export abstract class ControlTester {
   readonly isInput: boolean = true;
   readonly isLinked: boolean = false;
@@ -379,6 +383,8 @@ class DropdownControlTester extends ControlTester {
    * keyboard user does, and it does not depend on which element owns a coordinate.
    */
   override async fill(context: ControlInteractionContext, value: string): Promise<void> {
+    if (!value) return;
+
     const select = this.inner(context.page, context.descriptor);
     await select.focus();
     await select.press('Enter');

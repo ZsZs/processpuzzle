@@ -7,6 +7,7 @@ import {
   type FillControlOptions,
   type LinkedEntityFixture,
   controlTestersFor,
+  isOptionalDropdown,
 } from '../controls/control-tester';
 import { RouteResolver } from '../routing/route.resolver';
 
@@ -83,6 +84,7 @@ export class EntityFormPO {
     const testers = [...controlTestersFor(this.descriptor)].sort((a, b) => a.fillOrder - b.fillOrder);
 
     for (const tester of testers) {
+      if (isOptionalDropdown(tester.attr) && !(tester.attr.attrName in data)) continue;
       const value = data[tester.attr.attrName] ?? '';
       await tester.fill(context, value, options);
     }
