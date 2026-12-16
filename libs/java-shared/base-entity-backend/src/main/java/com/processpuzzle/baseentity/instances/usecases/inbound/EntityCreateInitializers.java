@@ -253,33 +253,7 @@ final class EntityCreateInitializers {
     private static List<Map<String, Object>> mappedItems(Source source, EntityAttributeView target, String recordType, List<?> ids,
                                                          Map<String, String> map) {
         EntityDefinitionView item = itemDefinition(source, target);
-        EntityDefinitionView record = source.definitions().findByCode(source.orgKey(), recordType)
-            .orElseThrow(() -> new ConflictException("Cannot initialize '%s': its record type '%s' was not found."
-                .formatted(target.code(), recordType)));
-        map.forEach((itemAttribute, recordAttribute) -> {
-            EntityAttributeView to = item.attribute(itemAttribute);
-            if (to == null) {
-                throw new ConflictException("'%s' maps to '%s', which '%s' does not have.".formatted(target.code(), itemAttribute, item.code()));
-            }
-            if (ID.equals(recordAttribute)) {
-                if (ValueKindView.REFERENCE != to.valueKind() || !recordType.equals(to.linkedEntityType())) {
-                    throw new ConflictException("'%s' takes the id of '%s', so it must be a reference to '%s'."
-                        .formatted(itemAttribute, recordType, recordType));
-                }
-                return;
-            }
-            EntityAttributeView from = record.attribute(recordAttribute);
-            if (from == null) {
-                throw new ConflictException("'%s' maps from '%s', which '%s' does not have.".formatted(itemAttribute, recordAttribute, recordType));
-            }
-            boolean sameKind = ValueKindView.REFERENCE == to.valueKind()
-                ? ValueKindView.REFERENCE == from.valueKind() && Objects.equals(to.linkedEntityType(), from.linkedEntityType())
-                : from.valueKind() == to.valueKind();
-            if (!sameKind) {
-                throw new ConflictException("'%s' of '%s' and '%s' of '%s' do not hold the same kind of value."
-                    .formatted(recordAttribute, recordType, itemAttribute, item.code()));
-            }
-        });
+        checkMap(source, target, item, recordType, map);
         List<Map<String, Object>> items = new ArrayList<>(ids.size());
         for (Object id : ids) {
             UUID recordId = uuid(id, target.code());
@@ -296,6 +270,42 @@ final class EntityCreateInitializers {
             items.add(withSnapshots(source, item, itemPayload));
         }
         return items;
+    }
+
+    /** Every key an attribute of the item, every value {@code $id} or an attribute of the record, of the same kind. */
+    private static void checkMap(Source source, EntityAttributeView target, EntityDefinitionView item, String recordType,
+                                 Map<String, String> map) {
+        EntityDefinitionView recordDefinition = source.definitions().findByCode(source.orgKey(), recordType)
+            .orElseThrow(() -> new ConflictException("Cannot initialize '%s': its record type '%s' was not found."
+                .formatted(target.code(), recordType)));
+        map.forEach((itemAttribute, recordAttribute) -> {
+            EntityAttributeView to = item.attribute(itemAttribute);
+            if (to == null) {
+                throw new ConflictException("'%s' maps to '%s', which '%s' does not have.".formatted(target.code(), itemAttribute, item.code()));
+            }
+            if (ID.equals(recordAttribute)) {
+                if (ValueKindView.REFERENCE != to.valueKind() || !recordType.equals(to.linkedEntityType())) {
+                    throw new ConflictException("'%s' takes the id of '%s', so it must be a reference to '%s'."
+                        .formatted(itemAttribute, recordType, recordType));
+                }
+                return;
+            }
+            EntityAttributeView from = recordDefinition.attribute(recordAttribute);
+            if (from == null) {
+                throw new ConflictException("'%s' maps from '%s', which '%s' does not have.".formatted(itemAttribute, recordAttribute, recordType));
+            }
+            if (!sameKind(from, to)) {
+                throw new ConflictException("'%s' of '%s' and '%s' of '%s' do not hold the same kind of value."
+                    .formatted(recordAttribute, recordType, itemAttribute, item.code()));
+            }
+        });
+    }
+
+    private static boolean sameKind(EntityAttributeView from, EntityAttributeView to) {
+        if (ValueKindView.REFERENCE == to.valueKind()) {
+            return ValueKindView.REFERENCE == from.valueKind() && Objects.equals(to.linkedEntityType(), from.linkedEntityType());
+        }
+        return from.valueKind() == to.valueKind();
     }
 
     private static Map<String, Object> withSnapshots(Source source, EntityDefinitionView item, Map<String, Object> payload) {
