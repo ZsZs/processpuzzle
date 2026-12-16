@@ -1,5 +1,5 @@
 import { BaseEntity } from '@processpuzzle/base-entity';
-import { RouteDefinition } from './app-definition';
+import { RouteDefinition, WorkingContextRow } from './app-definition';
 
 /**
  * Frontend model of the `ModuleDefinition` schema of `base-app-api.yaml`: a lazily-loadable slice of an
@@ -41,6 +41,11 @@ export class ModuleDefinition implements BaseEntity {
    * mount modules: this is where composition stops.
    */
   routes: RouteDefinition[] | undefined;
+  /**
+   * Working contexts the module's routes may require, with `picker` / `display` flattened for the form. Mounting the
+   * module adds each one to the application it is mounted into, unless the application already declares that name.
+   */
+  contexts: WorkingContextRow[] | undefined;
   // region server-assigned
   orgKey: string | undefined;
   version: number | undefined;
@@ -55,6 +60,7 @@ export class ModuleDefinition implements BaseEntity {
     this.description = init.description;
     this.translocoScope = init.translocoScope;
     this.routes = init.routes;
+    this.contexts = init.contexts;
     this.orgKey = init.orgKey;
     this.version = init.version;
     this.createdAt = init.createdAt;

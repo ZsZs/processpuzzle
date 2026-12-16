@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { BaseEntityMapper } from '@processpuzzle/base-entity';
 import { ModuleDefinition } from './module-definition';
 import { flattenRouteTarget, nestRouteTarget, RouteDefinitionDto } from './route-definition.mapper';
+import { flattenWorkingContext, nestWorkingContext } from './working-context-row.mapper';
 
 interface ModuleDefinitionDto {
   key?: string;
@@ -10,6 +11,7 @@ interface ModuleDefinitionDto {
   description?: string;
   translocoScope?: string;
   routes?: RouteDefinitionDto[];
+  contexts?: Parameters<typeof flattenWorkingContext>[0][];
   orgKey?: string;
   version?: number;
   createdAt?: string;
@@ -36,6 +38,7 @@ export class ModuleDefinitionMapper implements BaseEntityMapper<ModuleDefinition
       description: source.description,
       translocoScope: source.translocoScope,
       routes: source.routes?.map(flattenRouteTarget),
+      contexts: source.contexts?.map(flattenWorkingContext),
       orgKey: source.orgKey,
       version: source.version,
       createdAt: source.createdAt,
@@ -52,6 +55,7 @@ export class ModuleDefinitionMapper implements BaseEntityMapper<ModuleDefinition
       description: entity.description,
       translocoScope: entity.translocoScope,
       routes: entity.routes?.map(nestRouteTarget),
+      contexts: entity.contexts?.map(nestWorkingContext),
       orgKey: entity.orgKey,
       version: entity.version,
       createdAt: entity.createdAt,

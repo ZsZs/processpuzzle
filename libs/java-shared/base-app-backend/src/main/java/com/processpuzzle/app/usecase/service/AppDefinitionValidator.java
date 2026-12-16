@@ -137,6 +137,8 @@ public class AppDefinitionValidator {
         }
         // A module's routes may require a context of the app that mounts it, which this aggregate cannot see.
         validateRoutes(orgKey, input.getRoutes(), null, problems);
+        // The module's own contexts are checked as an app's are, except that a parent names one of the module's own.
+        validateContexts(orgKey, input.getContexts(), problems);
         return problems;
     }
 

@@ -82,6 +82,15 @@ describe('ModuleDefinitionMapper', () => {
     expect(dto.routes).toEqual([{ path: 'lines', title: 'All order lines', translocoId: undefined, icon: undefined, roles: undefined, target: { kind: 'ENTITY', widgets: undefined, documentSlug: undefined, entityName: 'Order Line', entityMode: 'LIST', rsqlFilter: undefined } }]);
   });
 
+  it('carries the working contexts the module declares, both ways', () => {
+    const dto = { ...MODULE_DTO, contexts: [{ name: 'race', entityName: 'Race', picker: { recent: 3 } }] };
+
+    const entity = new ModuleDefinitionMapper().fromDto(dto);
+
+    expect(entity.contexts?.[0]).toMatchObject({ name: 'race', entityName: 'Race', pickerRecent: 3 });
+    expect(new ModuleDefinitionMapper().toDto(entity).contexts).toEqual(dto.contexts);
+  });
+
   it('round-trips a module without losing a field', () => {
     expect(mapper.toDto(mapper.fromDto(MODULE_DTO))).toEqual(MODULE_DTO);
   });
