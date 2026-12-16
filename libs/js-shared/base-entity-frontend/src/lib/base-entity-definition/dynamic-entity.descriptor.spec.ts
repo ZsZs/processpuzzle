@@ -242,6 +242,33 @@ describe('descriptorOf', () => {
   });
 });
 
+describe('descriptorOf embedded components', () => {
+  const PARENT = { ...ORDER_DEFINITION, code: 'race-parent', name: 'Race parent' };
+  const CHILD = { ...ORDER_LINE_DEFINITION, code: 'race-child', name: 'Race child', isEmbedded: true, componentParents: ['race-parent'], sharedFrom: 'starter-common', sharing: undefined };
+
+  it('takes the write policy of its parent, since a component has no sharing of its own', () => {
+    const ownedLookup = definitionLookup([new EntityDefinition({ ...PARENT, sharedFrom: 'starter-common', sharing: { write: 'OWNER_ORG', visibility: 'PUBLIC' } }), new EntityDefinition(CHILD)]);
+    const descriptor = descriptorOf(new EntityDefinition(CHILD), ownedLookup);
+
+    expect(descriptor.isReadOnly).toBe(false);
+    expect(descriptor.isEditable?.({ id: 'owned', canWrite: true } as never)).toBe(true);
+  });
+
+  it('stays read-only when its parent is not written by the owner organization', () => {
+    const commonLookup = definitionLookup([new EntityDefinition({ ...PARENT, sharedFrom: 'starter-common', sharing: { write: 'COMMON_ADMIN', visibility: 'PUBLIC' } }), new EntityDefinition(CHILD)]);
+
+    expect(descriptorOf(new EntityDefinition(CHILD), commonLookup).isReadOnly).toBe(true);
+  });
+
+  it('stops walking parents that refer to each other instead of looping', () => {
+    const cycleA = { ...CHILD, code: 'cycle-a', componentParents: ['cycle-b'] };
+    const cycleB = { ...CHILD, code: 'cycle-b', componentParents: ['cycle-a'] };
+    const cycleLookup = definitionLookup([new EntityDefinition(cycleA), new EntityDefinition(cycleB)]);
+
+    expect(descriptorOf(new EntityDefinition(cycleA), cycleLookup).isReadOnly).toBe(true);
+  });
+});
+
 describe('controlTypeOf', () => {
   // The contract's enum is a superset of the frontend's: it names value kinds where the frontend names the
   // widget it renders them with. Every value on the right has to be a key of FORM_CONTROL_COMPONENTS.
