@@ -120,7 +120,7 @@ export class BaseEntityListComponent<Entity extends BaseEntity> implements After
   /** The URL a user was sent away from for lack of a context object, which choosing one continues to; `undefined` otherwise. */
   protected readonly pendingTarget = computed(() => {
     const definition = this.workingContexts()[0];
-    return definition?.aggregate ? this.workingContext.pendingTarget(definition.name) : undefined;
+    return definition ? this.workingContext.pendingTarget(definition.name) : undefined;
   });
 
   constructor() {
