@@ -1,14 +1,20 @@
 package com.processpuzzle.event.adapter.inbound;
 
 import com.processpuzzle.core.definition.Channel;
+import com.processpuzzle.core.tenancy.DataSpaceDirectory;
 import com.processpuzzle.event.domain.EventDefinition;
 import com.processpuzzle.event.domain.EventDefinitionRepository;
 import com.processpuzzle.event.domain.EventKind;
 import com.processpuzzle.shared.event.DefinedEventOccurred;
 import com.processpuzzle.shared.event.PlatformEvent;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -37,25 +43,51 @@ class PlatformEventCatalogListener {
 
     private final EventDefinitionRepository repository;
     private final ApplicationEventPublisher eventPublisher;
+    private final ObjectProvider<DataSpaceDirectory> dataSpaces;
 
-    PlatformEventCatalogListener(EventDefinitionRepository repository, ApplicationEventPublisher eventPublisher) {
+    @Autowired
+    PlatformEventCatalogListener(EventDefinitionRepository repository, ApplicationEventPublisher eventPublisher,
+                                 ObjectProvider<DataSpaceDirectory> dataSpaces) {
         this.repository = repository;
         this.eventPublisher = eventPublisher;
+        this.dataSpaces = dataSpaces;
     }
 
     @TransactionalEventListener
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void on(PlatformEvent fact) {
-        // The running application's facts, so matched against the released catalog only.
-        List<EventDefinition> candidates = repository.findByOrgKeyAndChannelAndKindAndSubjectTypeAndAction(
-                fact.orgKey(), Channel.RELEASED, EventKind.SYSTEM, fact.subjectType(), fact.action());
+        // The running application's facts, so matched against the released catalog only: the organization's own
+        // definitions first, then those of each common it is a member of. A starter's events live in its common.
+        List<EventDefinition> candidates = new ArrayList<>(releasedCandidates(fact.orgKey(), fact));
+        Set<String> ids = new HashSet<>();
+        candidates.forEach(definition -> ids.add(definition.getId()));
+        for (String common : commonsOf(fact.orgKey())) {
+            for (EventDefinition definition : releasedCandidates(common, fact)) {
+                if (ids.add(definition.getId())) {
+                    candidates.add(definition);
+                }
+            }
+        }
         for (EventDefinition definition : candidates) {
-            if (definition.matches(fact)) {
+            if (definition.appliesTo(fact)) {
                 LOG.debug("{} {} {}/{} is '{}'.", fact.orgKey(), fact.action(), fact.subjectType(), fact.subjectId(),
                         definition.getId());
                 eventPublisher.publishEvent(new DefinedEventOccurred(fact.orgKey(), definition.getId(),
                         fact.subjectType(), fact.subjectId(), fact.payload(), fact.occurredAt(), definition.parametersOf(fact)));
             }
         }
+    }
+
+    /** The released definitions of {@code orgKey} that the fact's type and action name, each one owned by that org. */
+    private List<EventDefinition> releasedCandidates(String orgKey, PlatformEvent fact) {
+        return repository.findByOrgKeyAndChannelAndKindAndSubjectTypeAndAction(
+                        orgKey, Channel.RELEASED, EventKind.SYSTEM, fact.subjectType(), fact.action()).stream()
+                .filter(definition -> orgKey.equals(definition.getOrgKey()))
+                .toList();
+    }
+
+    private Set<String> commonsOf(String orgKey) {
+        DataSpaceDirectory directory = dataSpaces.getIfAvailable();
+        return directory == null ? Set.of() : directory.commonsOf(orgKey);
     }
 }
