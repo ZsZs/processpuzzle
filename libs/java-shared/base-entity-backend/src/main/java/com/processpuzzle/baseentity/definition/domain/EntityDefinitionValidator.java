@@ -47,9 +47,47 @@ public class EntityDefinitionValidator {
         validateAsOf(definition, violations);
         validateLayout(definition, violations);
         validateEmbeddedComponentsUniqueness(definition, violations);
+        validateLifecycle(definition, violations);
 
         if (!violations.isEmpty()) {
             throw new ValidationException(violations);
+        }
+    }
+
+    private void validateLifecycle(BaseEntityDefinition definition, List<Violation> violations) {
+        if (definition.getLifecycle() == null || definition.getLifecycle().getOnCreate() == null) {
+            return;
+        }
+        java.util.Set<String> attributes = definition.getAttributes().stream()
+            .map(BaseEntityAttribute::getCode).collect(Collectors.toSet());
+        java.util.Set<String> targets = new java.util.HashSet<>();
+        for (EntityCreateInitialization initialization : definition.getLifecycle().getOnCreate()) {
+            String source = initialization == null ? null : initialization.getSource();
+            String target = initialization == null ? null : initialization.getTarget();
+            if (source == null || source.isBlank() || target == null || target.isBlank()) {
+                violations.add(new Violation(null, "'%s' lifecycle onCreate entries require source and target."
+                    .formatted(definition.getCode())));
+                continue;
+            }
+            if (!source.matches("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,4}")) {
+                violations.add(new Violation(target, "'%s' lifecycle source '%s' is not a valid attribute path."
+                    .formatted(definition.getCode(), source)));
+            }
+            if (!attributes.contains(target)) {
+                violations.add(new Violation(target, "'%s' lifecycle target '%s' is not an attribute of the type."
+                    .formatted(definition.getCode(), target)));
+            } else {
+                BaseEntityAttribute targetAttribute = definition.getAttributes().stream()
+                    .filter(attribute -> target.equals(attribute.getCode())).findFirst().orElseThrow();
+                if (targetAttribute.getValueKind() != ValueKind.REFERENCE) {
+                    violations.add(new Violation(target, "'%s' lifecycle target '%s' must be a REFERENCE attribute."
+                        .formatted(definition.getCode(), target)));
+                }
+            }
+            if (!targets.add(target)) {
+                violations.add(new Violation(target, "'%s' lifecycle target '%s' is initialized more than once."
+                    .formatted(definition.getCode(), target)));
+            }
         }
     }
 

@@ -1802,6 +1802,8 @@ components:
             type: array
             items:
               type: string
+        lifecycle:
+          $ref: '#/components/schemas/EntityLifecycle'
         organizationId:
           type: string
           format: uuid
@@ -1809,6 +1811,36 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BaseEntityAttributeInput'
+
+    EntityLifecycle:
+      type: object
+      description: >
+        Generic lifecycle behavior for records of this type. onCreate initializes attributes from
+        values reachable through reference paths. The operation is performed atomically with creation.
+      properties:
+        onCreate:
+          type: array
+          default: [ ]
+          items:
+            $ref: '#/components/schemas/EntityCreateInitialization'
+
+    EntityCreateInitialization:
+      type: object
+      required: [ source, target ]
+      description: >
+        Copies the value resolved by source into the target attribute when a record is created. The source
+        uses a dot-separated attribute path; intermediate path segments must be single-valued references.
+        The final value is copied as a snapshot, so later changes to the source do not change the created record.
+      properties:
+        source:
+          type: string
+          minLength: 1
+          example: race.registrations
+        target:
+          type: string
+          minLength: 1
+          description: Attribute code on the created record.
+          example: participants
 
     BaseEntityDefinition:
       allOf:
