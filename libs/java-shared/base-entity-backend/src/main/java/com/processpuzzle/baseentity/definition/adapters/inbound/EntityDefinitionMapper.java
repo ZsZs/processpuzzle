@@ -65,9 +65,26 @@ public class EntityDefinitionMapper {
         }
         List<EntityCreateInitialization> initializations = lifecycle.getOnCreate() == null ? List.of()
             : lifecycle.getOnCreate().stream()
-                .map(each -> new EntityCreateInitialization(each.getSource(), each.getTarget()))
+                .map(each -> new EntityCreateInitialization(each.getSource(), each.getTarget(), copyOf(each.getMap())))
                 .toList();
         return new EntityLifecycle(new ArrayList<>(initializations));
+    }
+
+    private static java.util.Map<String, String> copyOf(java.util.Map<String, String> map) {
+        return map == null ? new java.util.LinkedHashMap<>() : new java.util.LinkedHashMap<>(map);
+    }
+
+    private static com.processpuzzle.baseentity.model.EntityLifecycle toModelLifecycle(EntityLifecycle lifecycle) {
+        com.processpuzzle.baseentity.model.EntityLifecycle model = new com.processpuzzle.baseentity.model.EntityLifecycle();
+        model.setOnCreate(lifecycle.getOnCreate().stream().map(each -> {
+            com.processpuzzle.baseentity.model.EntityCreateInitialization initialization =
+                new com.processpuzzle.baseentity.model.EntityCreateInitialization().source(each.getSource()).target(each.getTarget());
+            if (!each.mapping().isEmpty()) {
+                initialization.setMap(new java.util.LinkedHashMap<>(each.mapping()));
+            }
+            return initialization;
+        }).toList());
+        return model;
     }
 
     /** A type that follows another record is stored as owner-written and public; the policy proper is the referenced record's. */
@@ -184,11 +201,7 @@ public class EntityDefinitionMapper {
         model.setLayout(definition.getLayout() == null || definition.getLayout().isEmpty() ? null : definition.getLayout());
         if (definition.getLifecycle() != null && definition.getLifecycle().getOnCreate() != null
             && !definition.getLifecycle().getOnCreate().isEmpty()) {
-            com.processpuzzle.baseentity.model.EntityLifecycle lifecycle = new com.processpuzzle.baseentity.model.EntityLifecycle();
-            lifecycle.setOnCreate(definition.getLifecycle().getOnCreate().stream().map(each ->
-                new com.processpuzzle.baseentity.model.EntityCreateInitialization()
-                    .source(each.getSource()).target(each.getTarget())).toList());
-            model.setLifecycle(lifecycle);
+            model.setLifecycle(toModelLifecycle(definition.getLifecycle()));
         }
         if (definition.getAttributes() != null) {
             model.setAttributes(definition.getAttributes().stream().map(this::toModel).toList());

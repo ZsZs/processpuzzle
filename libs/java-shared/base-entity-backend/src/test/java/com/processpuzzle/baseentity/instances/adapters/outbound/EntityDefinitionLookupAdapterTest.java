@@ -84,6 +84,21 @@ class EntityDefinitionLookupAdapterTest {
     }
 
     @Test
+    void onCreateInitializations_carryTheirMap() {
+        when(repository.findByOrgKeyAndCodeAndChannel("club", "lap", Channel.RELEASED)).thenReturn(java.util.Optional.of(
+            BaseEntityDefinition.builder().orgKey("club").code("lap").name("Lap")
+                .lifecycle(new com.processpuzzle.baseentity.definition.domain.EntityLifecycle(java.util.List.of(
+                    new com.processpuzzle.baseentity.definition.domain.EntityCreateInitialization("inverse:registration.race", "participants",
+                        java.util.Map.of("registration", "$id")))))
+                .build()));
+
+        var initializations = adapter.onCreateInitializations("club", "lap");
+
+        assertThat(initializations).containsExactly(new com.processpuzzle.baseentity.instances.usecases.outbound.EntityDefinitionLookupPort
+            .CreateInitializationView("inverse:registration.race", "participants", java.util.Map.of("registration", "$id")));
+    }
+
+    @Test
     void snapshotsOf_namesTheAttributesThatCopyALinkedRecord() {
         BaseEntityAttribute boat = BaseEntityAttribute.builder().code("boat").name("Boat").valueKind(ValueKind.REFERENCE)
             .formControlType(FormControlType.FOREIGN_KEY).linkedEntityType("boat").snapshotFields(java.util.List.of("sailNumber", "name")).build();

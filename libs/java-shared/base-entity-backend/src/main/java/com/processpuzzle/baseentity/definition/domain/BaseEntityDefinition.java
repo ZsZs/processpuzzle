@@ -250,7 +250,8 @@ public class BaseEntityDefinition extends Auditable {
         this.layout = copyOf(draft.layout);
         this.lifecycle = draft.lifecycle == null ? new EntityLifecycle() : new EntityLifecycle(
             draft.lifecycle.getOnCreate() == null ? new ArrayList<>() : draft.lifecycle.getOnCreate().stream()
-                .map(initialization -> new EntityCreateInitialization(initialization.getSource(), initialization.getTarget()))
+                .map(initialization -> new EntityCreateInitialization(initialization.getSource(), initialization.getTarget(),
+                    new java.util.LinkedHashMap<>(initialization.mapping())))
                 .collect(java.util.stream.Collectors.toCollection(ArrayList::new)));
         java.util.Map<String, BaseEntityAttribute> current = new java.util.HashMap<>();
         this.attributes.forEach(attribute -> current.put(attribute.getCode(), attribute));

@@ -629,6 +629,21 @@ class EntityDefinitionMapperTest {
 
     /** The validity of a type is read from the contract's from and to, and written back to them. */
     @Test
+    void lifecycle_onCreate_roundTripsItsMapFromInputToModel() {
+        BaseEntityDefinitionInput input = new BaseEntityDefinitionInput().code("lap").name("Lap")
+                .lifecycle(new com.processpuzzle.baseentity.model.EntityLifecycle().onCreate(List.of(
+                        new com.processpuzzle.baseentity.model.EntityCreateInitialization()
+                                .source("inverse:registration.race").target("participants")
+                                .map(Map.of("registration", "$id")))));
+
+        BaseEntityDefinition domain = mapper.toDomain(input);
+        assertThat(domain.getLifecycle().getOnCreate().get(0).mapping()).containsEntry("registration", "$id");
+
+        com.processpuzzle.baseentity.model.BaseEntityDefinition model = mapper.toModel(domain);
+        assertThat(model.getLifecycle().getOnCreate().get(0).getMap()).containsEntry("registration", "$id");
+    }
+
+    @Test
     void validity_isReadFromTheContractAndWrittenBackToIt() {
         BaseEntityDefinitionInput input = new BaseEntityDefinitionInput();
         input.setCode("tax-rate");
