@@ -106,7 +106,7 @@
          flag) on release; flatten-maven-plugin resolves the reference at publish time. -->
     <base-ai-backend.version>0.14.0</base-ai-backend.version>
     <api-contracts.version>1.35.0</api-contracts.version>
-    <base-app-backend.version>1.18.0</base-app-backend.version>
+    <base-app-backend.version>1.19.0</base-app-backend.version>
     <base-document-backend.version>1.8.1</base-document-backend.version>
     <base-entity-backend.version>1.23.1</base-entity-backend.version>
     <base-rule-backend.version>1.8.2</base-rule-backend.version>
