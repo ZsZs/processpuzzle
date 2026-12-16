@@ -9,6 +9,7 @@ import com.processpuzzle.baseentity.instances.usecases.outbound.EntityDefinition
 import com.processpuzzle.baseentity.instances.usecases.outbound.EntityDefinitionLookupPort.CreateInitializationView;
 import com.processpuzzle.baseentity.instances.usecases.outbound.EntityDefinitionView;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,17 +36,22 @@ final class EntityCreateInitializers {
      */
     static Map<String, Object> apply(String orgKey, String rootCode, UUID rootId, Map<String, Object> payload, Map<String, Object> stored,
                                      EntityDefinitionLookupPort definitions, EntityObjectScope scope) {
+        Map<String, List<Object>> referencing = new HashMap<>();
         Map<String, Object> root = payload == null ? new LinkedHashMap<>() : new LinkedHashMap<>(payload);
         if (stored == null) {
-            root = initialize(new Source(orgKey, rootCode, rootId, root, definitions, scope), rootCode, root,
+            root = initialize(new Source(orgKey, rootCode, rootId, root, definitions, scope, referencing), rootCode, root,
                 definitions.onCreateInitializations(orgKey, rootCode));
         }
-        return walk(new Source(orgKey, rootCode, rootId, root, definitions, scope), rootCode, root, stored == null ? Map.of() : stored);
+        return walk(new Source(orgKey, rootCode, rootId, root, definitions, scope, referencing), rootCode, root,
+            stored == null ? Map.of() : stored);
     }
 
-    /** What every initializer of one save reads: the organization, the root record and the lookups. */
+    /**
+     * What every initializer of one save reads: the organization, the root record and the lookups. {@code referencing}
+     * memoizes the inverse sources of the save, which every new item of a collection would otherwise scan again.
+     */
     private record Source(String orgKey, String rootCode, UUID rootId, Map<String, Object> rootPayload,
-                          EntityDefinitionLookupPort definitions, EntityObjectScope scope) {
+                          EntityDefinitionLookupPort definitions, EntityObjectScope scope, Map<String, List<Object>> referencing) {
     }
 
     /** Descends into the multi-valued embedded collections, initializing every item that is new to the stored payload. */
@@ -165,9 +171,13 @@ final class EntityCreateInitializers {
         }
         String entity = spec.substring(0, dot);
         String reference = spec.substring(dot + 1);
-        EntityAttributeView attribute = source.definitions().findByCode(source.orgKey(), entity)
-            .map(definition -> definition.attribute(reference)).orElseThrow(() -> new ConflictException(
-                "Cannot resolve lifecycle source '%s': entity type '%s' or its attribute '%s' was not found.".formatted(path, entity, reference)));
+        EntityDefinitionView definition = source.definitions().findByCode(source.orgKey(), entity).orElseThrow(
+            () -> new ConflictException("Cannot resolve lifecycle source '%s': entity type '%s' was not found.".formatted(path, entity)));
+        if (definition.embedded()) {
+            throw new ConflictException("Cannot resolve lifecycle source '%s': '%s' is embedded and has no records of its own."
+                .formatted(path, entity));
+        }
+        EntityAttributeView attribute = definition.attribute(reference);
         if (attribute == null || attribute.multiValued() || !source.rootCode().equals(attribute.linkedEntityType())) {
             throw new ConflictException("Cannot resolve lifecycle source '%s': '%s' must be a single-valued reference to '%s'."
                 .formatted(path, reference, source.rootCode()));
@@ -175,17 +185,20 @@ final class EntityCreateInitializers {
         if (source.rootId() == null) {
             return new Resolved(List.of(), entity, true);
         }
-        String rootId = source.rootId().toString();
-        List<Object> referencing = source.scope().findAll(source.orgKey(), entity).stream()
-            .filter(object -> rootId.equals(String.valueOf(object.getPayload().get(reference))))
-            .map(object -> (Object) object.getId().toString())
-            .toList();
+        List<Object> referencing = source.referencing().computeIfAbsent(entity + '.' + reference, key -> {
+            String rootId = source.rootId().toString();
+            return source.scope().findAll(source.orgKey(), entity).stream()
+                .filter(object -> rootId.equals(String.valueOf(object.getPayload().get(reference))))
+                .map(object -> (Object) object.getId().toString())
+                .toList();
+        });
         return new Resolved(referencing, entity, true);
     }
 
     /**
      * The value a target receives. A multi-valued embedded target filled from a multi-valued reference gets one item per
      * referenced record, each holding that record's reference: a list of registrations becomes a list of participants.
+     * A multi-valued source cannot fill a single-valued target.
      */
     private static Object valueFor(Source source, String targetType, String targetCode, Resolved resolved) {
         EntityAttributeView target = source.definitions().findByCode(source.orgKey(), targetType)
@@ -194,8 +207,12 @@ final class EntityCreateInitializers {
             && resolved.value() instanceof List<?> ids) {
             return itemsReferencing(source, target, resolved.linkedType(), ids);
         }
+        if (target != null && !target.multiValued() && resolved.multiValued()) {
+            throw new ConflictException("'%s' is single-valued and cannot take the many records of its source.".formatted(targetCode));
+        }
         return copyValue(resolved.value());
     }
+
 
     private static List<Map<String, Object>> itemsReferencing(Source source, EntityAttributeView target, String referencedType, List<?> ids) {
         EntityDefinitionView item = source.definitions().findByCode(source.orgKey(), target.linkedEntityType())

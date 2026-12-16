@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.processpuzzle.baseentity.common.ConflictException;
@@ -111,6 +113,45 @@ class EntityCreateInitializersTest {
         Map<String, Object> result = EntityCreateInitializers.apply(ORG, "race", null, race, null, definitions, scope);
 
         assertThat(((Map<?, ?>) ((List<?>) result.get("laps")).get(0)).get("participants")).isEqualTo(List.of());
+    }
+
+    @Test
+    void anInverseSourceOfAnEmbeddedTypeIsRejected() {
+        when(definitions.findByCode(ORG, "participant")).thenReturn(Optional.of(new EntityDefinitionView("participant", true, List.of(
+            reference("race", false, "race", false)))));
+        when(definitions.onCreateInitializations(ORG, "lap"))
+            .thenReturn(List.of(new CreateInitializationView("inverse:participant.race", "participants")));
+        Map<String, Object> race = Map.of("laps", List.of(Map.of("index", 1)));
+
+        assertThatThrownBy(() -> EntityCreateInitializers.apply(ORG, "race", RACE_ID, race, Map.of(), definitions, scope))
+            .isInstanceOf(ConflictException.class)
+            .hasMessageContaining("is embedded");
+    }
+
+    @Test
+    void anInverseSourceCannotFillASingleValuedTarget() {
+        when(definitions.findByCode(ORG, "lap")).thenReturn(Optional.of(new EntityDefinitionView("lap", true, List.of(
+            reference("registration", false, "registration", false)))));
+        when(definitions.onCreateInitializations(ORG, "lap"))
+            .thenReturn(List.of(new CreateInitializationView("inverse:registration.race", "registration")));
+        Map<String, Object> race = Map.of("laps", List.of(Map.of("index", 1)));
+
+        assertThatThrownBy(() -> EntityCreateInitializers.apply(ORG, "race", RACE_ID, race, Map.of(), definitions, scope))
+            .isInstanceOf(ConflictException.class)
+            .hasMessageContaining("single-valued");
+    }
+
+    @Test
+    void theReferencingRecordsAreScannedOncePerSave() {
+        when(definitions.onCreateInitializations(ORG, "lap"))
+            .thenReturn(List.of(new CreateInitializationView("inverse:registration.race", "participants")));
+        when(scope.findAll(ORG, "registration")).thenReturn(List.of(
+            EntityObject.builder().id(REGISTRATION_ID).payload(Map.of("race", RACE_ID.toString())).build()));
+        Map<String, Object> race = Map.of("laps", List.of(Map.of("index", 1), Map.of("index", 2)));
+
+        EntityCreateInitializers.apply(ORG, "race", RACE_ID, race, Map.of(), definitions, scope);
+
+        verify(scope, times(1)).findAll(ORG, "registration");
     }
 
     private static EntityAttributeView reference(String code, boolean multi, String linkedType, boolean embedded) {
