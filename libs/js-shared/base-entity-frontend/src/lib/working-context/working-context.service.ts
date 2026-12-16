@@ -208,7 +208,7 @@ export class WorkingContextService {
     if (current?.id === id) return this.router.navigateByUrl(current.url);
     if (current && !(await this.confirmLeaving(current))) return false;
 
-    const url = definition.aggregate ? this.aggregateUrlFor(definition, id) : this.urlFor(definition, id);
+    const url = definition.aggregate ? this.aggregateUrlFor(definition, id) : this.plainUrlFor(definition, id);
     if (url === undefined) return false;
     this.remember(name, id, this.scopeOf(definition));
     // A context object chosen from its own list with no page waiting is only remembered: the user stays on the list.
@@ -351,6 +351,20 @@ export class WorkingContextService {
 
   private storeOf(definition: WorkingContextDefinition): BaseEntityStoreApi<BaseEntity> | undefined {
     return this.descriptorRegistry.getStore<BaseEntityStoreApi<BaseEntity>>(definition.entityName);
+  }
+
+  /**
+   * Where choosing `id` leads for a plain context: back to the view the user was sent from for lack of a context object,
+   * with the chosen id put into the context segment; otherwise the view they are on, for another object.
+   */
+  private plainUrlFor(definition: WorkingContextDefinition, id: string): string | undefined {
+    const target = this.takeTarget(definition.name);
+    if (target) {
+      const marker = `/${WORKING_CONTEXT_SEGMENT}/${definition.name}`;
+      const at = target.indexOf(marker);
+      if (at >= 0) return target.slice(0, at + marker.length) + `/${encodeURIComponent(id)}` + target.slice(at + marker.length);
+    }
+    return this.urlFor(definition, id);
   }
 
   private urlFor(definition: WorkingContextDefinition, id: string): string | undefined {
