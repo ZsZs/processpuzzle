@@ -4,6 +4,7 @@ import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.baseentity.definition.domain.SharedTypes;
 import com.processpuzzle.baseentity.definition.domain.BaseEntityAttribute;
 import com.processpuzzle.baseentity.definition.domain.BaseEntityDefinition;
+import com.processpuzzle.baseentity.definition.domain.EntityCreateInitialization;
 import com.processpuzzle.baseentity.definition.domain.EntityDefinitionRepository;
 import com.processpuzzle.baseentity.definition.domain.FormControlType;
 import com.processpuzzle.baseentity.instances.usecases.outbound.EntityAttributeView;
@@ -115,6 +116,17 @@ public class EntityDefinitionLookupAdapter implements EntityDefinitionLookupPort
             .forEach(attribute -> snapshots.put(attribute.getCode(),
                 new SnapshotView(attribute.getLinkedEntityType(), attribute.getSnapshotFields()))));
         return snapshots;
+    }
+
+    @Override
+    public List<CreateInitializationView> onCreateInitializations(String orgKey, String code) {
+        Optional<BaseEntityDefinition> own = entityDefinitionRepository.findByOrgKeyAndCodeAndChannel(orgKey, code, Channel.RELEASED);
+        Optional<BaseEntityDefinition> definition = own.isPresent() ? own : sharedDefinition(orgKey, code);
+        return definition.map(BaseEntityDefinition::getLifecycle)
+            .map(lifecycle -> lifecycle.getOnCreate() == null ? List.<CreateInitializationView>of()
+                : lifecycle.getOnCreate().stream()
+                    .map(each -> new CreateInitializationView(each.getSource(), each.getTarget())).toList())
+            .orElseGet(List::of);
     }
 
     private Optional<BaseEntityDefinition> sharedDefinition(String orgKey, String code) {

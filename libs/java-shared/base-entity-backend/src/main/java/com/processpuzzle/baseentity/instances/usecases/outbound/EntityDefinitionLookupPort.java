@@ -12,6 +12,10 @@ import java.util.Optional;
  */
 public interface EntityDefinitionLookupPort {
 
+    /** A value copied into a target attribute while a new object is being created. */
+    record CreateInitializationView(String source, String target) {
+    }
+
     /** The definition the running application uses: the organization's released one. */
     default Optional<EntityDefinitionView> findByCode(String orgKey, String code) {
         return findByCode(orgKey, code, Channel.RELEASED);
@@ -43,6 +47,11 @@ public interface EntityDefinitionLookupPort {
     /** The snapshots of a type, by attribute code; empty when none of its attributes carries one. */
     default Map<String, SnapshotView> snapshotsOf(String orgKey, String code) {
         return Map.of();
+    }
+
+    /** The atomic, declarative initializations configured for newly created objects of a type. */
+    default List<CreateInitializationView> onCreateInitializations(String orgKey, String code) {
+        return List.of();
     }
 
     /** The sharing policy of a shared type, as plain names so the instances module need not know the definition's enums. */
