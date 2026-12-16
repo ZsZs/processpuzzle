@@ -72,7 +72,7 @@ public class UpdateEntityInstanceUseCase {
         Map<String, Object> effectivePayload = keepManagedAttributes(orgKey, entityObject, payload);
         // Before setPayload: the stored payload is still the old one here, which is what the history is checked against.
         effectivePayload = CommentHistoryGuard.guard(definition, entityObject.getPayload(), effectivePayload);
-        effectivePayload = EntityCreateInitializers.apply(orgKey, entityDefinitionCode, effectivePayload,
+        effectivePayload = EntityCreateInitializers.apply(orgKey, entityDefinitionCode, entityObject.getId(), effectivePayload,
             entityObject.getPayload() == null ? Map.of() : entityObject.getPayload(), definitionLookupPort, scope);
         effectivePayload = EmbeddedItemIdentity.withIdentities(definition, effectivePayload, code -> definitionLookupPort.findByCode(orgKey, code));
         effectivePayload = CreationTimes.keepStored(definition, entityObject.getPayload(), effectivePayload);
