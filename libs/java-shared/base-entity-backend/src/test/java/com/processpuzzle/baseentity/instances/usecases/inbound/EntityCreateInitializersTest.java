@@ -2,11 +2,11 @@ package com.processpuzzle.baseentity.instances.usecases.inbound;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.processpuzzle.baseentity.common.ConflictException;
-import com.processpuzzle.baseentity.instances.domain.EntityObject;
 import com.processpuzzle.baseentity.instances.domain.EntityObjectScope;
 import com.processpuzzle.baseentity.instances.usecases.outbound.EntityAttributeView;
 import com.processpuzzle.baseentity.instances.usecases.outbound.EntityAttributeView.ValueKindView;
@@ -15,51 +15,76 @@ import com.processpuzzle.baseentity.instances.usecases.outbound.EntityDefinition
 import com.processpuzzle.baseentity.instances.usecases.outbound.EntityDefinitionView;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class EntityCreateInitializersTest {
 
     private static final String ORG = "acme";
-    private static final UUID RACE_ID = UUID.randomUUID();
-    private static final UUID BOAT_ID = UUID.randomUUID();
+    private static final UUID REGISTRATION_ID = UUID.randomUUID();
 
     private final EntityDefinitionLookupPort definitions = mock(EntityDefinitionLookupPort.class);
     private final EntityObjectScope scope = mock(EntityObjectScope.class);
 
-    @Test
-    void copiesAValueThroughAReferencePath() {
-        EntityDefinitionView lap = new EntityDefinitionView("lap", false, List.of(
-            reference("race", false, "race"),
-            reference("participants", true, "boat")));
-        EntityDefinitionView race = new EntityDefinitionView("race", false, List.of(
-            reference("registrations", true, "boat")));
-        EntityObject raceObject = EntityObject.builder().id(RACE_ID).entityDefinitionCode("race")
-            .payload(Map.of("registrations", List.of(BOAT_ID.toString()))).build();
-        when(definitions.findByCode(ORG, "lap")).thenReturn(java.util.Optional.of(lap));
-        when(definitions.findByCode(ORG, "race")).thenReturn(java.util.Optional.of(race));
-        when(scope.find(ORG, "race", RACE_ID)).thenReturn(java.util.Optional.of(raceObject));
-
-        Map<String, Object> result = EntityCreateInitializers.apply(ORG, "lap",
-            Map.of("race", RACE_ID.toString()), List.of(new CreateInitializationView("race.registrations", "participants")),
-            definitions, scope);
-
-        assertThat(result).containsEntry("race", RACE_ID.toString())
-            .containsEntry("participants", List.of(BOAT_ID.toString()));
+    /** race → laps (embedded) → participants (embedded) → registration (reference); only a lap is initialized. */
+    @BeforeEach
+    void setUp() {
+        when(definitions.findByCode(ORG, "race")).thenReturn(Optional.of(new EntityDefinitionView("race", false, List.of(
+            reference("registrations", true, "registration", false),
+            reference("laps", true, "lap", true)))));
+        when(definitions.findByCode(ORG, "lap")).thenReturn(Optional.of(new EntityDefinitionView("lap", true, List.of(
+            new EntityAttributeView("index", ValueKindView.NUMBER, false, false, null, false),
+            reference("participants", true, "participant", true)))));
+        when(definitions.findByCode(ORG, "participant")).thenReturn(Optional.of(new EntityDefinitionView("participant", true, List.of(
+            reference("registration", false, "registration", false)))));
+        when(definitions.findByCode(ORG, "registration")).thenReturn(Optional.of(new EntityDefinitionView("registration", false, List.of())));
+        when(definitions.onCreateInitializations(anyString(), anyString())).thenReturn(List.of());
+        when(definitions.onCreateInitializations(ORG, "lap"))
+            .thenReturn(List.of(new CreateInitializationView("registrations", "participants")));
     }
 
     @Test
-    void rejectsAReferenceThatCannotBeResolved() {
-        EntityDefinitionView lap = new EntityDefinitionView("lap", false, List.of(reference("race", false, "race")));
-        when(definitions.findByCode(ORG, "lap")).thenReturn(java.util.Optional.of(lap));
+    void aNewEmbeddedItemIsInitializedFromTheRecordThatHoldsIt() {
+        Map<String, Object> race = Map.of("registrations", List.of(REGISTRATION_ID.toString()),
+            "laps", List.of(Map.of("index", 1)));
 
-        assertThatThrownBy(() -> EntityCreateInitializers.apply(ORG, "lap", Map.of("race", "missing"),
-            List.of(new CreateInitializationView("race.registrations", "participants")), definitions, scope))
+        Map<String, Object> result = EntityCreateInitializers.apply(ORG, "race", race, null, definitions, scope);
+
+        assertThat(((Map<?, ?>) ((List<?>) result.get("laps")).get(0)).get("participants"))
+            .isEqualTo(List.of(Map.of("registration", REGISTRATION_ID.toString())));
+    }
+
+    @Test
+    void anExistingEmbeddedItemKeepsWhatItHas() {
+        UUID lapId = UUID.randomUUID();
+        Map<String, Object> storedLap = Map.of("id", lapId.toString(), "itemVersion", 1,
+            "participants", List.of(Map.of("id", "p1", "registration", REGISTRATION_ID.toString())));
+        Map<String, Object> submittedLap = Map.of("id", lapId.toString(), "itemVersion", 1, "index", 1,
+            "participants", List.of(Map.of("id", "p1", "registration", REGISTRATION_ID.toString())));
+        Map<String, Object> race = Map.of("registrations", List.of(), "laps", List.of(submittedLap));
+
+        Map<String, Object> result = EntityCreateInitializers.apply(ORG, "race", race,
+            Map.of("laps", List.of(storedLap)), definitions, scope);
+
+        assertThat(((Map<?, ?>) ((List<?>) result.get("laps")).get(0)).get("participants"))
+            .isEqualTo(List.of(Map.of("id", "p1", "registration", REGISTRATION_ID.toString())));
+    }
+
+    @Test
+    void aSourceThatIsNotAnObjectIdIsRejected() {
+        when(definitions.findByCode(ORG, "order")).thenReturn(Optional.of(new EntityDefinitionView("order", false, List.of(
+            reference("race", false, "race", false)))));
+        when(definitions.onCreateInitializations(ORG, "order"))
+            .thenReturn(List.of(new CreateInitializationView("race.registrations", "race")));
+
+        assertThatThrownBy(() -> EntityCreateInitializers.apply(ORG, "order", Map.of("race", "missing"), null, definitions, scope))
             .isInstanceOf(ConflictException.class)
             .hasMessageContaining("not an object id");
     }
 
-    private static EntityAttributeView reference(String code, boolean multi, String linkedType) {
-        return new EntityAttributeView(code, ValueKindView.REFERENCE, multi, false, linkedType, false);
+    private static EntityAttributeView reference(String code, boolean multi, String linkedType, boolean embedded) {
+        return new EntityAttributeView(code, ValueKindView.REFERENCE, multi, embedded, linkedType, false);
     }
 }

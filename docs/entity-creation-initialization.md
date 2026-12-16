@@ -25,6 +25,18 @@ This means that a newly created `lap` follows its `race` reference, reads the ra
 `registrations` value, and stores that value in `participants`. The value is a snapshot; later
 changes to race registrations do not update existing laps.
 
+## Embedded items
+
+`lifecycle.onCreate` is also honored by embedded components, such as a lap embedded in a race. The
+initializers of an embedded type run for each item that is new to the stored payload, whether the
+owning record is created or updated. An existing item, identified by its `id`, is left as it is.
+
+A source path is always resolved from the top-level record being saved. So a lap configured with
+`source: registrations` and `target: participants` copies the race's registrations. When the target is
+a multi-valued embedded collection and the source is a multi-valued reference, each referenced record
+becomes one item that holds the reference. The target item type must have exactly one reference to the
+source's type; otherwise the save is rejected. Snapshot fields of created items are filled in.
+
 ## Scope and safety
 
 The operation is metadata-driven and does not mention SailRC concepts. The definition validator
