@@ -62,6 +62,11 @@
       "title": "Abonnement IA",
       "text": "Choisir le service de modèle d'IA de l'assistant de conception et saisir la clé d'API propre à l'organisation. Sans elle, l'assistant est désactivé.",
       "open": "Ouvrir l'abonnement IA"
+    },
+    "settings": {
+      "title": "Paramètres de l'organisation",
+      "text": "Valeurs par défaut pour toute l'organisation. Un paramètre laissé sur la valeur de l'application suit la plateforme.",
+      "open": "Paramètres de l'organisation"
     }
   },
   "ai_subscription": {
@@ -82,5 +87,40 @@
     "loadModels": "Charger les modèles",
     "modelsLoaded": "{{count}} modèles chargés",
     "modelHint": "Choisir dans la liste ou saisir un nom de modèle"
+  },
+  "settings": {
+    "title": "Paramètres de l'organisation",
+    "intro": "Valeurs par défaut pour toute l'organisation. Un paramètre laissé sur la valeur de l'application suit la plateforme.",
+    "applicationDefault": "Valeur de l'application",
+    "timeZone": "Fuseau horaire",
+    "timeZoneHint": "Utilisé par le calendrier pour les entrées sur toute la journée et comme fuseau des nouvelles entrées.",
+    "dateFormat": "Format de date",
+    "timeFormat": "Format de l'heure",
+    "measurementSystem": "Système de mesure",
+    "firstDayOfWeek": "Premier jour de la semaine",
+    "save": "Enregistrer",
+    "saved": "Paramètres enregistrés.",
+    "dateFormats": {
+      "DAY_MONTH_YEAR": "Jour, mois, année (31.12.2026)",
+      "MONTH_DAY_YEAR": "Mois, jour, année (12/31/2026)",
+      "YEAR_MONTH_DAY": "Année, mois, jour (2026-12-31)"
+    },
+    "timeFormats": {
+      "H24": "24 heures (14:30)",
+      "H12": "12 heures (2:30 PM)"
+    },
+    "measurementSystems": {
+      "METRIC": "Métrique",
+      "IMPERIAL": "Impérial"
+    },
+    "days": {
+      "MONDAY": "Lundi",
+      "TUESDAY": "Mardi",
+      "WEDNESDAY": "Mercredi",
+      "THURSDAY": "Jeudi",
+      "FRIDAY": "Vendredi",
+      "SATURDAY": "Samedi",
+      "SUNDAY": "Dimanche"
+    }
   }
 }

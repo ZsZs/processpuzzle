@@ -11,6 +11,7 @@ import { ORGANIZATION_ROLE_ENTITY_NAME } from './domain/organization-role.descri
 import { OrganizationRoleContainerComponent } from './feature/organization-role-container.component';
 import { OrganizationRoleFacade } from './feature/organization-role.facade';
 import { AiSubscriptionComponent } from './feature/ai-subscription.component';
+import { OrganizationSettingsComponent } from './feature/organization-settings.component';
 
 /**
  * A tenant's own administration branch, mounted by `processpuzzle-biz-frontend` under `/{orgKey}/admin`.
@@ -48,6 +49,14 @@ export const ORG_ADMIN_ROUTES: Routes = [
     component: OrganizationRoleContainerComponent,
     providers: [{ provide: ACTIVE_ENTITY_FACADE, useExisting: OrganizationRoleFacade }, adminScopes()],
     children: baseEntityRoutes([]),
+  },
+  // The defaults the organization's application works in; every member reads them, only administrators write.
+  {
+    path: 'settings',
+    title: 'ProcessPuzzle - Settings',
+    data: { icon: 'tune', menuTitle: 'admin.settings' },
+    component: OrganizationSettingsComponent,
+    providers: [adminScopes()],
   },
   // The organization's own AI model subscription for the design assistant; the backend allows administrators only.
   {

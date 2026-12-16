@@ -12,6 +12,19 @@ export { OrganizationUserStore } from './lib/domain/organization-user.store';
 export { ORGANIZATION_USER_ENTITY_NAME, createOrganizationUserDescriptor } from './lib/domain/organization-user.descriptors';
 
 export { AiSubscriptionService, type AiProvider, type AiSubscription, type AiSubscriptionChange } from './lib/domain/ai-subscription.service';
+export {
+  DATE_FORMATS,
+  DAYS_OF_WEEK,
+  MEASUREMENT_SYSTEMS,
+  OrganizationSettingsService,
+  TIME_FORMATS,
+  type DateFormatSetting,
+  type DayOfWeekSetting,
+  type MeasurementSystemSetting,
+  type OrganizationSettings,
+  type TimeFormatSetting,
+} from './lib/domain/organization-settings.service';
+export { OrganizationSettingsComponent } from './lib/feature/organization-settings.component';
 export { AiSubscriptionComponent } from './lib/feature/ai-subscription.component';
 export { OrganizationUserFacade } from './lib/feature/organization-user.facade';
 export { OrganizationRoleFacade } from './lib/feature/organization-role.facade';

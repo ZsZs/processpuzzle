@@ -2,6 +2,7 @@ package com.processpuzzle.orgadmin.adapters.inbound;
 
 import com.processpuzzle.core.exception.ApiAdviceOrder;
 import com.processpuzzle.orgadmin.usecases.inbound.exception.DirectoryUnavailableException;
+import com.processpuzzle.orgadmin.usecases.inbound.exception.InvalidOrganizationSettingsException;
 import com.processpuzzle.orgadmin.usecases.inbound.exception.InvalidRoleNameException;
 import com.processpuzzle.orgadmin.usecases.inbound.exception.InvitationRecoveryRequiredException;
 import com.processpuzzle.core.tenancy.RoleReference;
@@ -68,6 +69,11 @@ public class OrgAdminApiExceptionHandler {
     @ExceptionHandler(OrganizationAccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDenied(OrganizationAccessDeniedException ex) {
         return error(HttpStatus.FORBIDDEN, "organization.access-denied", ex.getMessage());
+    }
+
+    @ExceptionHandler(InvalidOrganizationSettingsException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidSettings(InvalidOrganizationSettingsException ex) {
+        return error(HttpStatus.BAD_REQUEST, "organization-settings.invalid", ex.getMessage());
     }
 
     @ExceptionHandler(UserNotFoundException.class)
