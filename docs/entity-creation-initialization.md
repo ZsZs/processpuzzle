@@ -32,7 +32,13 @@ initializers of an embedded type run for each item that is new to the stored pay
 owning record is created or updated. An existing item, identified by its `id`, is left as it is.
 
 A source path is always resolved from the top-level record being saved. So a lap configured with
-`source: registrations` and `target: participants` copies the race's registrations. When the target is
+`source: registrations` copies a list of references that a path reaches from the race. When the
+referencing records are standalone, the source is the inverse form `inverse:<entity>.<reference>`: the
+records of that entity whose single-valued reference names the root record. For example,
+`source: inverse:sailrc-race-registration.race` on a lap collects the registrations of its race. A race
+being created has none. Only visible, non-retired records are collected.
+
+When the target is
 a multi-valued embedded collection and the source is a multi-valued reference, each referenced record
 becomes one item that holds the reference. The target item type must have exactly one reference to the
 source's type; otherwise the save is rejected. Snapshot fields of created items are filled in.

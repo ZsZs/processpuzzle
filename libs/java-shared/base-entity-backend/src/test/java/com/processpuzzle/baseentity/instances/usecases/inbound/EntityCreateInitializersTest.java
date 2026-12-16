@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.processpuzzle.baseentity.common.ConflictException;
+import com.processpuzzle.baseentity.instances.domain.EntityObject;
 import com.processpuzzle.baseentity.instances.domain.EntityObjectScope;
 import com.processpuzzle.baseentity.instances.usecases.outbound.EntityAttributeView;
 import com.processpuzzle.baseentity.instances.usecases.outbound.EntityAttributeView.ValueKindView;
@@ -24,6 +25,7 @@ class EntityCreateInitializersTest {
 
     private static final String ORG = "acme";
     private static final UUID REGISTRATION_ID = UUID.randomUUID();
+    private static final UUID RACE_ID = UUID.randomUUID();
 
     private final EntityDefinitionLookupPort definitions = mock(EntityDefinitionLookupPort.class);
     private final EntityObjectScope scope = mock(EntityObjectScope.class);
@@ -39,7 +41,8 @@ class EntityCreateInitializersTest {
             reference("participants", true, "participant", true)))));
         when(definitions.findByCode(ORG, "participant")).thenReturn(Optional.of(new EntityDefinitionView("participant", true, List.of(
             reference("registration", false, "registration", false)))));
-        when(definitions.findByCode(ORG, "registration")).thenReturn(Optional.of(new EntityDefinitionView("registration", false, List.of())));
+        when(definitions.findByCode(ORG, "registration")).thenReturn(Optional.of(new EntityDefinitionView("registration", false, List.of(
+            reference("race", false, "race", false)))));
         when(definitions.onCreateInitializations(anyString(), anyString())).thenReturn(List.of());
         when(definitions.onCreateInitializations(ORG, "lap"))
             .thenReturn(List.of(new CreateInitializationView("registrations", "participants")));
@@ -50,7 +53,7 @@ class EntityCreateInitializersTest {
         Map<String, Object> race = Map.of("registrations", List.of(REGISTRATION_ID.toString()),
             "laps", List.of(Map.of("index", 1)));
 
-        Map<String, Object> result = EntityCreateInitializers.apply(ORG, "race", race, null, definitions, scope);
+        Map<String, Object> result = EntityCreateInitializers.apply(ORG, "race", null, race, null, definitions, scope);
 
         assertThat(((Map<?, ?>) ((List<?>) result.get("laps")).get(0)).get("participants"))
             .isEqualTo(List.of(Map.of("registration", REGISTRATION_ID.toString())));
@@ -65,7 +68,7 @@ class EntityCreateInitializersTest {
             "participants", List.of(Map.of("id", "p1", "registration", REGISTRATION_ID.toString())));
         Map<String, Object> race = Map.of("registrations", List.of(), "laps", List.of(submittedLap));
 
-        Map<String, Object> result = EntityCreateInitializers.apply(ORG, "race", race,
+        Map<String, Object> result = EntityCreateInitializers.apply(ORG, "race", null, race,
             Map.of("laps", List.of(storedLap)), definitions, scope);
 
         assertThat(((Map<?, ?>) ((List<?>) result.get("laps")).get(0)).get("participants"))
@@ -79,9 +82,35 @@ class EntityCreateInitializersTest {
         when(definitions.onCreateInitializations(ORG, "order"))
             .thenReturn(List.of(new CreateInitializationView("race.registrations", "race")));
 
-        assertThatThrownBy(() -> EntityCreateInitializers.apply(ORG, "order", Map.of("race", "missing"), null, definitions, scope))
+        assertThatThrownBy(() -> EntityCreateInitializers.apply(ORG, "order", null, Map.of("race", "missing"), null, definitions, scope))
             .isInstanceOf(ConflictException.class)
             .hasMessageContaining("not an object id");
+    }
+
+    @Test
+    void anInverseSourceCollectsTheRecordsThatReferenceTheRoot() {
+        when(definitions.onCreateInitializations(ORG, "lap"))
+            .thenReturn(List.of(new CreateInitializationView("inverse:registration.race", "participants")));
+        when(scope.findAll(ORG, "registration")).thenReturn(List.of(
+            EntityObject.builder().id(REGISTRATION_ID).payload(Map.of("race", RACE_ID.toString())).build(),
+            EntityObject.builder().id(UUID.randomUUID()).payload(Map.of("race", UUID.randomUUID().toString())).build()));
+        Map<String, Object> race = Map.of("laps", List.of(Map.of("index", 1)));
+
+        Map<String, Object> result = EntityCreateInitializers.apply(ORG, "race", RACE_ID, race, Map.of(), definitions, scope);
+
+        assertThat(((Map<?, ?>) ((List<?>) result.get("laps")).get(0)).get("participants"))
+            .isEqualTo(List.of(Map.of("registration", REGISTRATION_ID.toString())));
+    }
+
+    @Test
+    void anInverseSourceOfARecordBeingCreatedIsEmpty() {
+        when(definitions.onCreateInitializations(ORG, "lap"))
+            .thenReturn(List.of(new CreateInitializationView("inverse:registration.race", "participants")));
+        Map<String, Object> race = Map.of("laps", List.of(Map.of("index", 1)));
+
+        Map<String, Object> result = EntityCreateInitializers.apply(ORG, "race", null, race, null, definitions, scope);
+
+        assertThat(((Map<?, ?>) ((List<?>) result.get("laps")).get(0)).get("participants")).isEqualTo(List.of());
     }
 
     private static EntityAttributeView reference(String code, boolean multi, String linkedType, boolean embedded) {

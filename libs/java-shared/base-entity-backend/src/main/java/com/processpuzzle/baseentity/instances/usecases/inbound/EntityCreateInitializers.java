@@ -26,21 +26,25 @@ final class EntityCreateInitializers {
     private EntityCreateInitializers() {
     }
 
+    /** Prefix of a source that names the records of an entity referencing the root, rather than a path from it. */
+    static final String INVERSE = "inverse:";
+
     /**
+     * @param rootId the id of the root record; null when it is being created, as nothing can reference it yet
      * @param stored the stored payload of the root when it is being updated; null when it is being created
      */
-    static Map<String, Object> apply(String orgKey, String rootCode, Map<String, Object> payload, Map<String, Object> stored,
+    static Map<String, Object> apply(String orgKey, String rootCode, UUID rootId, Map<String, Object> payload, Map<String, Object> stored,
                                      EntityDefinitionLookupPort definitions, EntityObjectScope scope) {
         Map<String, Object> root = payload == null ? new LinkedHashMap<>() : new LinkedHashMap<>(payload);
         if (stored == null) {
-            root = initialize(new Source(orgKey, rootCode, root, definitions, scope), rootCode, root,
+            root = initialize(new Source(orgKey, rootCode, rootId, root, definitions, scope), rootCode, root,
                 definitions.onCreateInitializations(orgKey, rootCode));
         }
-        return walk(new Source(orgKey, rootCode, root, definitions, scope), rootCode, root, stored == null ? Map.of() : stored);
+        return walk(new Source(orgKey, rootCode, rootId, root, definitions, scope), rootCode, root, stored == null ? Map.of() : stored);
     }
 
     /** What every initializer of one save reads: the organization, the root record and the lookups. */
-    private record Source(String orgKey, String rootCode, Map<String, Object> rootPayload,
+    private record Source(String orgKey, String rootCode, UUID rootId, Map<String, Object> rootPayload,
                           EntityDefinitionLookupPort definitions, EntityObjectScope scope) {
     }
 
@@ -104,6 +108,9 @@ final class EntityCreateInitializers {
 
     /** Walks the source path from the root record through single-valued references; the last segment is the value. */
     private static Resolved resolve(Source source, String path) {
+        if (path != null && path.startsWith(INVERSE)) {
+            return inverse(source, path);
+        }
         String[] segments = path == null ? new String[0] : path.split("\\.");
         if (segments.length == 0) {
             throw new ConflictException("Cannot initialize an attribute from an empty source path.");
@@ -144,6 +151,36 @@ final class EntityCreateInitializers {
             currentType = linkedType;
         }
         throw new ConflictException("Cannot resolve lifecycle source '%s'.".formatted(path));
+    }
+
+    /**
+     * The records of {@code entity} whose {@code reference} names the root record, as the caller sees them. A root being
+     * created has none. Only a single-valued reference to the root's own type is accepted.
+     */
+    private static Resolved inverse(Source source, String path) {
+        String spec = path.substring(INVERSE.length());
+        int dot = spec.lastIndexOf('.');
+        if (dot <= 0 || dot == spec.length() - 1) {
+            throw new ConflictException("Cannot resolve lifecycle source '%s': expected inverse:<entity>.<reference>.".formatted(path));
+        }
+        String entity = spec.substring(0, dot);
+        String reference = spec.substring(dot + 1);
+        EntityAttributeView attribute = source.definitions().findByCode(source.orgKey(), entity)
+            .map(definition -> definition.attribute(reference)).orElseThrow(() -> new ConflictException(
+                "Cannot resolve lifecycle source '%s': entity type '%s' or its attribute '%s' was not found.".formatted(path, entity, reference)));
+        if (attribute == null || attribute.multiValued() || !source.rootCode().equals(attribute.linkedEntityType())) {
+            throw new ConflictException("Cannot resolve lifecycle source '%s': '%s' must be a single-valued reference to '%s'."
+                .formatted(path, reference, source.rootCode()));
+        }
+        if (source.rootId() == null) {
+            return new Resolved(List.of(), entity, true);
+        }
+        String rootId = source.rootId().toString();
+        List<Object> referencing = source.scope().findAll(source.orgKey(), entity).stream()
+            .filter(object -> rootId.equals(String.valueOf(object.getPayload().get(reference))))
+            .map(object -> (Object) object.getId().toString())
+            .toList();
+        return new Resolved(referencing, entity, true);
     }
 
     /**
