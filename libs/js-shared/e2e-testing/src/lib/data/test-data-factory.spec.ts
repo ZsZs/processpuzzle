@@ -4,10 +4,11 @@ import type { FixtureOverride } from '../controls/control-tester';
 import { buildCreateDataForContext, buildUpdateDataForContext } from './test-data-factory';
 
 /** Plain objects, as the suites receive descriptors off the registry JSON — see control-tester.spec.ts. */
-function descriptor(entityName: string): BaseEntityDescriptor {
+function descriptor(entityName: string, extraAttrs: Array<Record<string, unknown>> = []): BaseEntityDescriptor {
   const attrs = [
     { attrName: 'name', formControlType: 'TEXT_BOX', label: 'Name' },
-    { attrName: 'valueKind', formControlType: 'DROPDOWN', selectables: [{ value: 'TEXT' }, { value: 'NUMBER' }, { value: 'DATE_TIME' }] },
+    { attrName: 'valueKind', formControlType: 'DROPDOWN', required: true, selectables: [{ value: 'TEXT' }, { value: 'NUMBER' }, { value: 'DATE_TIME' }] },
+    ...extraAttrs,
   ] as unknown as BaseEntityAttrDescriptor[];
   return { entityName, attrDescriptors: attrs } as unknown as BaseEntityDescriptor;
 }
@@ -46,5 +47,20 @@ describe('fixtureOverrides', () => {
     const data = buildCreateDataForContext({ descriptor: descriptor('Other'), descriptorMap: new Map(), fixtureOverrides: overrides });
 
     expect(data['valueKind']).toBe('TEXT');
+  });
+});
+
+describe('optional dropdown fixture values', () => {
+  it('leaves optional dropdowns out of create and update fixtures', () => {
+    const document = descriptor('Document', [
+      { attrName: 'sharing', formControlType: 'DROPDOWN', selectables: [{ value: 'OWNER_ONLY' }, { value: 'COMMON' }] },
+    ]);
+    const context = { descriptor: document, descriptorMap: new Map() };
+    const created = buildCreateDataForContext(context);
+    const updated = buildUpdateDataForContext(context, created);
+
+    expect(created).not.toHaveProperty('sharing');
+    expect(updated).not.toHaveProperty('sharing');
+    expect(created['valueKind']).toBe('TEXT');
   });
 });

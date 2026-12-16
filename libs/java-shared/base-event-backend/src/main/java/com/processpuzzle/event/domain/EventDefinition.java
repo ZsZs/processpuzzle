@@ -209,10 +209,18 @@ public class EventDefinition {
 
     /** Whether {@code fact} is an occurrence of this definition. Only SYSTEM definitions match anything. */
     public boolean matches(PlatformEvent fact) {
+        return fact != null && orgKey.equals(fact.orgKey()) && appliesTo(fact);
+    }
+
+    /**
+     * Whether the fact is one this definition names, whichever organization the definition was found in: a common's
+     * definition applies to a fact of its member. {@link #matches} also requires the same organization.
+     */
+    public boolean appliesTo(PlatformEvent fact) {
         if (kind != EventKind.SYSTEM || fact == null) {
             return false;
         }
-        if (!orgKey.equals(fact.orgKey()) || !subjectType.equals(fact.subjectType()) || action != fact.action()) {
+        if (!subjectType.equals(fact.subjectType()) || action != fact.action()) {
             return false;
         }
         return isBlank(state) || state.equals(fact.state());
