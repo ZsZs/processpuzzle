@@ -221,6 +221,10 @@ public class ModuleReleaseParticipant implements ReleaseParticipant {
         content.put("description", module.getDescription());
         content.put("translocoScope", module.getTranslocoScope());
         content.put("routes", module.getRoutes());
+        // Only when there are any, so a module without contexts keeps the fingerprint it had before they existed.
+        if (!module.getContexts().isEmpty()) {
+            content.put("contexts", module.getContexts());
+        }
         // Only when there are any, so a module that never had translations keeps the fingerprint it had before they existed.
         if (translations != null && !translations.isEmpty()) {
             content.put("translations", translations);

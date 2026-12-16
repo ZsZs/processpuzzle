@@ -477,6 +477,7 @@ public class AppMapper {
         model.setDescription(module.getDescription());
         model.setTranslocoScope(module.getTranslocoScope());
         model.setRoutes(toModelRoutes(module.getRoutes()));
+        model.setContexts(toModelContexts(module.getContexts()));
         model.setCreatedAt(toOffsetDateTime(module.getCreatedAt()));
         model.setUpdatedAt(toOffsetDateTime(module.getUpdatedAt()));
         return model;
@@ -494,6 +495,7 @@ public class AppMapper {
         module.setDescription(input.getDescription());
         module.setTranslocoScope(input.getTranslocoScope());
         module.setRoutes(toDomainRoutes(input.getRoutes()));
+        module.setContexts(toDomainContexts(input.getContexts()));
     }
 
     // --- organizations -------------------------------------------------------------------

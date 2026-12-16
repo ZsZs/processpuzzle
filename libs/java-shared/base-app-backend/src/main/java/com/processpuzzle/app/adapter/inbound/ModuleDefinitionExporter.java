@@ -76,6 +76,7 @@ public class ModuleDefinitionExporter {
         entry.setDescription(model.getDescription());
         entry.setTranslocoScope(model.getTranslocoScope());
         entry.setRoutes(model.getRoutes());
+        entry.setContexts(model.getContexts());
         return entry;
     }
 }
