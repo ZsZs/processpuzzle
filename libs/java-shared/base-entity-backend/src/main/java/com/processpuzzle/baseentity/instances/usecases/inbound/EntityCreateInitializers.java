@@ -91,7 +91,7 @@ final class EntityCreateInitializers {
         Map<String, Object> initialized = new LinkedHashMap<>(target);
         for (CreateInitializationView initialization : initializations) {
             Resolved resolved = resolve(source, initialization.source());
-            initialized.put(initialization.target(), valueFor(source, targetType, initialization.target(), resolved));
+            initialized.put(initialization.target(), valueFor(source, targetType, initialization.target(), initialization.source(), resolved));
         }
         return initialized;
     }
@@ -200,15 +200,15 @@ final class EntityCreateInitializers {
      * referenced record, each holding that record's reference: a list of registrations becomes a list of participants.
      * A multi-valued source cannot fill a single-valued target.
      */
-    private static Object valueFor(Source source, String targetType, String targetCode, Resolved resolved) {
+    private static Object valueFor(Source source, String targetType, String targetCode, String path, Resolved resolved) {
         EntityAttributeView target = source.definitions().findByCode(source.orgKey(), targetType)
             .map(definition -> definition.attribute(targetCode)).orElse(null);
         if (target != null && target.embeddedComponent() && target.multiValued() && resolved.linkedType() != null
             && resolved.value() instanceof List<?> ids) {
             return itemsReferencing(source, target, resolved.linkedType(), ids);
         }
-        if (target != null && !target.multiValued() && resolved.multiValued()) {
-            throw new ConflictException("'%s' is single-valued and cannot take the many records of its source.".formatted(targetCode));
+        if (target != null && !target.multiValued() && path != null && path.startsWith(INVERSE)) {
+            throw new ConflictException("'%s' is single-valued and cannot take the many records of '%s'.".formatted(targetCode, path));
         }
         return copyValue(resolved.value());
     }
