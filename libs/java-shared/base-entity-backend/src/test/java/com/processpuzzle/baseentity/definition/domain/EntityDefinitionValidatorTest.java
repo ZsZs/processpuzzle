@@ -41,6 +41,57 @@ class EntityDefinitionValidatorTest {
     }
 
     @Test
+    void validate_creationInitializationWithReferenceTarget_passes() {
+        BaseEntityDefinition definition = BaseEntityDefinition.builder()
+                .code("lap")
+                .name("Lap")
+                .attributes(List.of(
+                        BaseEntityAttribute.builder().code("race").name("Race").valueKind(ValueKind.REFERENCE)
+                                .formControlType(FormControlType.FOREIGN_KEY).linkedEntityType("race").build(),
+                        BaseEntityAttribute.builder().code("participants").name("Participants").valueKind(ValueKind.REFERENCE)
+                                .formControlType(FormControlType.FOREIGN_KEY).linkedEntityType("boat")
+                                .multiplicity(Multiplicity.ZERO_TO_N).build()
+                ))
+                .lifecycle(new EntityLifecycle(List.of(new EntityCreateInitialization("race.registrations", "participants"))))
+                .build();
+
+        validator.validate(definition);
+    }
+
+    @Test
+    void validate_creationInitializationWithNonReferenceTarget_throwsValidationException() {
+        BaseEntityDefinition definition = BaseEntityDefinition.builder()
+                .code("lap")
+                .name("Lap")
+                .attributes(List.of(BaseEntityAttribute.builder().code("participants").name("Participants")
+                        .valueKind(ValueKind.TEXT).formControlType(FormControlType.TEXT).build()))
+                .lifecycle(new EntityLifecycle(List.of(new EntityCreateInitialization("race.registrations", "participants"))))
+                .build();
+
+        assertThatThrownBy(() -> validator.validate(definition))
+                .isInstanceOf(ValidationException.class)
+                .satisfies(exception -> assertThat(((ValidationException) exception).getViolations().get(0).message())
+                        .contains("must be a REFERENCE attribute"));
+    }
+
+    @Test
+    void validate_creationInitializationWithMalformedSource_throwsValidationException() {
+        BaseEntityDefinition definition = BaseEntityDefinition.builder()
+                .code("lap")
+                .name("Lap")
+                .attributes(List.of(BaseEntityAttribute.builder().code("participants").name("Participants")
+                        .valueKind(ValueKind.REFERENCE).formControlType(FormControlType.FOREIGN_KEY)
+                        .linkedEntityType("boat").build()))
+                .lifecycle(new EntityLifecycle(List.of(new EntityCreateInitialization("race..registrations", "participants"))))
+                .build();
+
+        assertThatThrownBy(() -> validator.validate(definition))
+                .isInstanceOf(ValidationException.class)
+                .satisfies(exception -> assertThat(((ValidationException) exception).getViolations().get(0).message())
+                        .contains("is not a valid attribute path"));
+    }
+
+    @Test
     void validate_standaloneContextObject_passes() {
         validator.validate(BaseEntityDefinition.builder().code("race").name("Race").canContextObject(true).build());
     }

@@ -77,6 +77,24 @@ class EntityDefinitionMapperTest {
     }
 
     @Test
+    void lifecycle_onCreate_roundTripsFromInputToModel() {
+        BaseEntityDefinitionInput input = new BaseEntityDefinitionInput().code("lap").name("Lap")
+                .lifecycle(new com.processpuzzle.baseentity.model.EntityLifecycle().onCreate(List.of(
+                        new com.processpuzzle.baseentity.model.EntityCreateInitialization()
+                                .source("race.registrations").target("participants"))));
+
+        BaseEntityDefinition domain = mapper.toDomain(input);
+        assertThat(domain.getLifecycle().getOnCreate()).hasSize(1);
+        assertThat(domain.getLifecycle().getOnCreate().get(0).getSource()).isEqualTo("race.registrations");
+        assertThat(domain.getLifecycle().getOnCreate().get(0).getTarget()).isEqualTo("participants");
+
+        com.processpuzzle.baseentity.model.BaseEntityDefinition model = mapper.toModel(domain);
+        assertThat(model.getLifecycle().getOnCreate()).hasSize(1);
+        assertThat(model.getLifecycle().getOnCreate().get(0).getSource()).isEqualTo("race.registrations");
+        assertThat(model.getLifecycle().getOnCreate().get(0).getTarget()).isEqualTo("participants");
+    }
+
+    @Test
     void toModel_leavesSnapshotFieldsNullWhenAttributeHasNone() {
         // A definition saved before the field existed has null, and must map without failing or changing its fingerprint.
         BaseEntityAttribute legacy = BaseEntityAttribute.builder().code("title").name("Title").valueKind(com.processpuzzle.baseentity.definition.domain.ValueKind.TEXT).build();

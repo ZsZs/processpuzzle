@@ -167,6 +167,12 @@ public class BaseEntityDefinition extends Auditable {
     @Builder.Default
     private List<List<String>> layout = new ArrayList<>();
 
+    /** Generic, declarative behavior applied while records of this type are created. */
+    @org.hibernate.annotations.JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    @Builder.Default
+    private EntityLifecycle lifecycle = new EntityLifecycle();
+
     private UUID organizationId;
 
     @jakarta.persistence.OneToMany(mappedBy = "entityDefinition", cascade = jakarta.persistence.CascadeType.ALL, orphanRemoval = true, fetch = jakarta.persistence.FetchType.EAGER)
@@ -242,6 +248,10 @@ public class BaseEntityDefinition extends Auditable {
         this.validityTo = draft.validityTo;
         this.identifiers = copyOf(draft.identifiers);
         this.layout = copyOf(draft.layout);
+        this.lifecycle = draft.lifecycle == null ? new EntityLifecycle() : new EntityLifecycle(
+            draft.lifecycle.getOnCreate() == null ? new ArrayList<>() : draft.lifecycle.getOnCreate().stream()
+                .map(initialization -> new EntityCreateInitialization(initialization.getSource(), initialization.getTarget()))
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new)));
         java.util.Map<String, BaseEntityAttribute> current = new java.util.HashMap<>();
         this.attributes.forEach(attribute -> current.put(attribute.getCode(), attribute));
         java.util.Set<String> kept = new java.util.HashSet<>();
