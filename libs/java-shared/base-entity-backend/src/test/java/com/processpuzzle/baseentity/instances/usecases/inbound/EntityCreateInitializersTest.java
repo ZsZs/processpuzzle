@@ -129,6 +129,17 @@ class EntityCreateInitializersTest {
     }
 
     @Test
+    void anInverseSourceOfAnUnknownEntityIsRejected() {
+        when(definitions.onCreateInitializations(ORG, "lap"))
+            .thenReturn(List.of(new CreateInitializationView("inverse:unknown.race", "participants")));
+        Map<String, Object> race = Map.of("laps", List.of(Map.of("index", 1)));
+
+        assertThatThrownBy(() -> EntityCreateInitializers.apply(ORG, "race", RACE_ID, race, Map.of(), definitions, scope))
+            .isInstanceOf(ConflictException.class)
+            .hasMessageContaining("was not found");
+    }
+
+    @Test
     void anInverseSourceCannotFillASingleValuedTarget() {
         when(definitions.findByCode(ORG, "lap")).thenReturn(Optional.of(new EntityDefinitionView("lap", true, List.of(
             reference("registration", false, "registration", false)))));

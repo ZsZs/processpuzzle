@@ -92,6 +92,20 @@ class EntityDefinitionValidatorTest {
     }
 
     @Test
+    void validate_inverseSourceIntoAnEmbeddedCollection_passes() {
+        BaseEntityDefinition definition = BaseEntityDefinition.builder()
+                .code("lap")
+                .name("Lap")
+                .attributes(List.of(BaseEntityAttribute.builder().code("participants").name("Participants")
+                        .valueKind(ValueKind.REFERENCE).formControlType(FormControlType.EMBEDDED_COMPONENTS)
+                        .linkedEntityType("participant").multiplicity(Multiplicity.ZERO_TO_N).build()))
+                .lifecycle(new EntityLifecycle(List.of(new EntityCreateInitialization("inverse:registration.race", "participants"))))
+                .build();
+
+        validator.validate(definition);
+    }
+
+    @Test
     void validate_inverseSourceIntoASingleValuedTarget_throwsValidationException() {
         BaseEntityDefinition definition = BaseEntityDefinition.builder()
                 .code("lap")
