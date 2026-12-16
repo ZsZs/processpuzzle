@@ -133,6 +133,14 @@ defineEntityRelationshipSuite({
       reason: 'dateStyle / timeStyle are kept only on a DATE / DATE_TIME attribute, maxOccurs only on a 0..x / 1..x one, the map options only on an ADDRESS one, the measure options only on a QUANTITY / MONEY / DIMENSIONS one',
     },
     {
+      // ToolDefinitionMapper always emits an auth block, so its optional type must be supplied even though the
+      // generic fixture factory leaves optional dropdowns untouched.
+      entityName: 'Tool Definition',
+      create: { type: 'NONE' },
+      update: { type: 'NONE' },
+      reason: 'the auth object requires a type when the mapper emits it',
+    },
+    {
       // The owner of [Event Definition] parameters, pinned as in entity-crud.spec.ts: the generator takes the
       // first Action, CREATED, while filling State, which EventDefinition.validate allows only with
       // STATE_CHANGED — the read-back found State empty. Subject Type is a dropdown of the organization's
@@ -147,11 +155,11 @@ defineEntityRelationshipSuite({
     {
       // A parameter's name is an identifier — `<event>.<name>` in a context — and generated prose is not one,
       // so it is pinned, the same on both steps since it is what the row is addressed by. It is an attribute of
-      // the 'order' subject pinned above. Type is pinned to
-      // ENTITY_REF because the mapper sends Entity Type for that type only.
+      // the 'order' subject pinned above. Type is pinned to ENTITY_REF, which requires an Entity Type value
+      // and is the only type for which the mapper sends that field.
       entityName: 'Event Parameter',
-      create: { name: 'orderNumber', type: 'ENTITY_REF' },
-      update: { name: 'orderNumber', type: 'ENTITY_REF' },
+      create: { name: 'orderNumber', type: 'ENTITY_REF', entityType: 'order' },
+      update: { name: 'orderNumber', type: 'ENTITY_REF', entityType: 'order' },
       reason: 'name must be an identifier, and entityType is kept only on an ENTITY_REF parameter',
     },
   ],

@@ -224,6 +224,10 @@ describe('DROPDOWN option values', () => {
     expect(tester.updateValue(noContext, { status: 'OPEN' })).toBe('CLOSED');
   });
 
+  it('leaves the dropdown untouched when its fixture value is empty', async () => {
+    await expect(dropdown({ selectables: [{ value: 'OWNER_ONLY' }, { value: 'COMMON' }] }).fill(noContext, '')).resolves.toBeUndefined();
+  });
+
   it.each([
     [1, '1'],
     [true, 'true'],
