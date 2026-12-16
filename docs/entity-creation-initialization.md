@@ -36,7 +36,8 @@ A source path is always resolved from the top-level record being saved. So a lap
 referencing records are standalone, the source is the inverse form `inverse:<entity>.<reference>`: the
 records of that entity whose single-valued reference names the root record. For example,
 `source: inverse:sailrc-race-registration.race` on a lap collects the registrations of its race. A race
-being created has none. Only visible, non-retired records are collected.
+being created has none. Only visible, non-retired records are collected. The referencing records are collected once per save, and a source naming an embedded entity is rejected, since such
+an entity has no records of its own. An inverse source can only fill a multi-valued embedded collection.
 
 When the target is
 a multi-valued embedded collection and the source is a multi-valued reference, each referenced record

@@ -84,6 +84,12 @@ public class EntityDefinitionValidator {
                     violations.add(new Violation(target, "'%s' lifecycle target '%s' must be a REFERENCE attribute."
                         .formatted(definition.getCode(), target)));
                 }
+                boolean embeddedCollection = targetAttribute.getFormControlType() == FormControlType.EMBEDDED_COMPONENTS
+                    && targetAttribute.isMultiValued();
+                if (source.startsWith("inverse:") && !embeddedCollection) {
+                    violations.add(new Violation(target, "'%s' lifecycle target '%s' must be a multi-valued EMBEDDED_COMPONENTS attribute to take an inverse source."
+                        .formatted(definition.getCode(), target)));
+                }
             }
             if (!targets.add(target)) {
                 violations.add(new Violation(target, "'%s' lifecycle target '%s' is initialized more than once."

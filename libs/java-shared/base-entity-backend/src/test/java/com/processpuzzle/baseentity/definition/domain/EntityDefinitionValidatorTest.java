@@ -92,6 +92,37 @@ class EntityDefinitionValidatorTest {
     }
 
     @Test
+    void validate_inverseSourceIntoAnEmbeddedCollection_passes() {
+        BaseEntityDefinition definition = BaseEntityDefinition.builder()
+                .code("lap")
+                .name("Lap")
+                .attributes(List.of(BaseEntityAttribute.builder().code("participants").name("Participants")
+                        .valueKind(ValueKind.REFERENCE).formControlType(FormControlType.EMBEDDED_COMPONENTS)
+                        .linkedEntityType("participant").multiplicity(Multiplicity.ZERO_TO_N).build()))
+                .lifecycle(new EntityLifecycle(List.of(new EntityCreateInitialization("inverse:registration.race", "participants"))))
+                .build();
+
+        validator.validate(definition);
+    }
+
+    @Test
+    void validate_inverseSourceIntoASingleValuedTarget_throwsValidationException() {
+        BaseEntityDefinition definition = BaseEntityDefinition.builder()
+                .code("lap")
+                .name("Lap")
+                .attributes(List.of(BaseEntityAttribute.builder().code("registration").name("Registration")
+                        .valueKind(ValueKind.REFERENCE).formControlType(FormControlType.FOREIGN_KEY)
+                        .linkedEntityType("registration").build()))
+                .lifecycle(new EntityLifecycle(List.of(new EntityCreateInitialization("inverse:registration.race", "registration"))))
+                .build();
+
+        assertThatThrownBy(() -> validator.validate(definition))
+                .isInstanceOf(ValidationException.class)
+                .satisfies(exception -> assertThat(((ValidationException) exception).getViolations().get(0).message())
+                        .contains("to take an inverse source"));
+    }
+
+    @Test
     void validate_standaloneContextObject_passes() {
         validator.validate(BaseEntityDefinition.builder().code("race").name("Race").canContextObject(true).build());
     }
