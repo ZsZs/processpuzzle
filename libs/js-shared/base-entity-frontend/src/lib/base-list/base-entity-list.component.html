@@ -49,7 +49,7 @@
                   }}</a
                   >@if (!last) {, }
                 }
-              } @else if (colDescriptor.formControlType === 'TAGS' && element[colDescriptor.attrName] !== undefined) {
+              } @else if (colDescriptor.formControlType === 'TAGS' && element[colDescriptor.attrName] != null) {
                 {{ (element[colDescriptor.attrName].join(', ') | slice: 0 : 20) + (element[colDescriptor.attrName].join(', ').length > 20 ? '...' : '') }}
               } @else if (colDescriptor.formControlType === 'ADDRESS') {
                 {{ element[colDescriptor.attrName] | ppAddress }}
