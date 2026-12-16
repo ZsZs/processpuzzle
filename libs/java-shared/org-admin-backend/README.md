@@ -24,6 +24,20 @@ Consequences worth stating: a user granted a role here sees it in their token on
 immediately; and because Keycloak owns the data, deleting an organization does not orphan user rows
 here — there are none.
 
+## Organization settings
+
+The one thing persisted here is the organization's own defaults, in `organization_settings` (entity
+`OrganizationDefaults`, one row per `orgKey`): time zone, date format, time format, measurement system and
+first day of the week. Every field is optional; absent means the application default applies.
+
+- `GET|PUT /organizations/{orgKey}/settings` — any member reads, only an `org-admin` writes (400 for an unknown
+  time zone). The org admin UI shows it as the **Settings** page.
+- `FindOrganizationTimeZone` — what a host hands to a feature working in the tenant's local time, e.g. as its
+  `OrganizationTimeZonePort` adapter for base-calendar. org-admin does not depend on base-calendar.
+- The row is deleted with its organization.
+
+The host must scan `com.processpuzzle` for entities and repositories, as every host of a persisting feature does.
+
 ## Tenant resolution
 
 Resolving a request means answering "which realm is this?", and refusing unknown or suspended

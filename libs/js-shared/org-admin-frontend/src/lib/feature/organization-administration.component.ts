@@ -39,6 +39,14 @@ export class OrganizationAdministrationComponent {
       translocoPrefix: ADMINISTRATION_TRANSLOCO_PREFIX,
     },
     {
+      icon: 'tune',
+      title: 'settings.title',
+      subtitle: '',
+      content: ['settings.text'],
+      actions: [{ caption: 'settings.open', link: `/${this.orgKey}/admin/settings`, buttonType: 'outlined' }],
+      translocoPrefix: ADMINISTRATION_TRANSLOCO_PREFIX,
+    },
+    {
       icon: 'smart_toy',
       title: 'ai_subscription.title',
       subtitle: '',

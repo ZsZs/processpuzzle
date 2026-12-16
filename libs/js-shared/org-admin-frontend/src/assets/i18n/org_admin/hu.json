@@ -62,6 +62,11 @@
       "title": "MI-előfizetés",
       "text": "Válassza ki a tervezőasszisztens MI-modell szolgáltatását, és adja meg a szervezet saját API-kulcsát. Nélküle az asszisztens ki van kapcsolva.",
       "open": "MI-előfizetés megnyitása"
+    },
+    "settings": {
+      "title": "Szervezeti beállítások",
+      "text": "Alapértelmezések a szervezet minden tagjának. Az alkalmazás alapértelmezésén hagyott beállítás a platformot követi.",
+      "open": "Szervezeti beállítások"
     }
   },
   "ai_subscription": {
@@ -82,5 +87,40 @@
     "loadModels": "Modellek betöltése",
     "modelsLoaded": "{{count}} modell betöltve",
     "modelHint": "Válasszon a listából, vagy írjon be egy modellnevet"
+  },
+  "settings": {
+    "title": "Szervezeti beállítások",
+    "intro": "Alapértelmezések a szervezet minden tagjának. Az alkalmazás alapértelmezésén hagyott beállítás a platformot követi.",
+    "applicationDefault": "Alkalmazás alapértelmezése",
+    "timeZone": "Időzóna",
+    "timeZoneHint": "A naptár használja az egész napos bejegyzésekhez és az új bejegyzések alapértelmezett zónájaként.",
+    "dateFormat": "Dátumformátum",
+    "timeFormat": "Időformátum",
+    "measurementSystem": "Mértékrendszer",
+    "firstDayOfWeek": "A hét első napja",
+    "save": "Mentés",
+    "saved": "A beállítások mentve.",
+    "dateFormats": {
+      "DAY_MONTH_YEAR": "Nap, hónap, év (31.12.2026)",
+      "MONTH_DAY_YEAR": "Hónap, nap, év (12/31/2026)",
+      "YEAR_MONTH_DAY": "Év, hónap, nap (2026-12-31)"
+    },
+    "timeFormats": {
+      "H24": "24 órás (14:30)",
+      "H12": "12 órás (2:30 PM)"
+    },
+    "measurementSystems": {
+      "METRIC": "Metrikus",
+      "IMPERIAL": "Angolszász"
+    },
+    "days": {
+      "MONDAY": "Hétfő",
+      "TUESDAY": "Kedd",
+      "WEDNESDAY": "Szerda",
+      "THURSDAY": "Csütörtök",
+      "FRIDAY": "Péntek",
+      "SATURDAY": "Szombat",
+      "SUNDAY": "Vasárnap"
+    }
   }
 }

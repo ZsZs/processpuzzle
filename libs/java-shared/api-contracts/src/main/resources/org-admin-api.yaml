@@ -66,6 +66,8 @@ tags:
     description: The realm roles a tenant declares, and their assignment.
   - name: Role Catalog
     description: The roles an organization member may refer to when authoring.
+  - name: Organization Settings
+    description: The defaults an organization works in — time zone, date and time formats, measurement system.
   - name: Registration
     description: Self-registration into the stack's own realm.
   - name: SelfService
@@ -535,6 +537,55 @@ paths:
         "503":
           $ref: "#/components/responses/IdentityProviderUnavailable"
 
+  /organizations/{orgKey}/settings:
+    parameters:
+      - $ref: "#/components/parameters/OrgKeyParam"
+    get:
+      operationId: getOrganizationSettings
+      tags: [ Organization Settings ]
+      summary: Read the organization's defaults
+      description: >-
+        Open to every member of the organization, because every client needs the defaults to render
+        dates and quantities. An organization that never saved any answers `200` with every field
+        absent, never `404`.
+      responses:
+        "200":
+          description: The settings; a field that was never set is absent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationSettings"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: replaceOrganizationSettings
+      tags: [ Organization Settings ]
+      summary: Replace the organization's defaults
+      description: >-
+        Replaces every field: one that is absent from the body is cleared, which returns it to the
+        application default. Only an organization administrator may write.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrganizationSettings"
+      responses:
+        "200":
+          description: Stored. The body is the settings as stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
 components:
   parameters:
     OrgKeyParam:
@@ -867,6 +918,30 @@ components:
       minLength: 2
       maxLength: 63
       example: my-org
+
+    OrganizationSettings:
+      type: object
+      description: >-
+        What an organization's application defaults to. Every field is optional; one that is absent
+        means the application default applies.
+      properties:
+        timeZone:
+          type: string
+          maxLength: 64
+          description: IANA zone id.
+          example: Europe/Berlin
+        dateFormat:
+          type: string
+          enum: [ DAY_MONTH_YEAR, MONTH_DAY_YEAR, YEAR_MONTH_DAY ]
+        timeFormat:
+          type: string
+          enum: [ H24, H12 ]
+        measurementSystem:
+          type: string
+          enum: [ METRIC, IMPERIAL ]
+        firstDayOfWeek:
+          type: string
+          enum: [ MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY ]
 
     ErrorResponse:
       type: object

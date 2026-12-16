@@ -1,6 +1,7 @@
 package com.processpuzzle.orgadmin.adapters.inbound;
 
 import com.processpuzzle.core.tenancy.RoleReference;
+import com.processpuzzle.orgadmin.usecases.inbound.exception.InvalidOrganizationSettingsException;
 import com.processpuzzle.orgadmin.usecases.inbound.exception.InvalidRoleNameException;
 import com.processpuzzle.orgadmin.usecases.inbound.exception.RoleAlreadyExistsException;
 import com.processpuzzle.orgadmin.usecases.inbound.exception.RoleInUseException;
@@ -53,6 +54,15 @@ class OrgAdminApiExceptionHandlerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().getErrorId()).isEqualTo("organization.suspended");
+    }
+
+    @Test
+    void anUnusableSettingIs400() {
+        var response = handler.handleInvalidSettings(new InvalidOrganizationSettingsException("bad zone"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getErrorId()).isEqualTo("organization-settings.invalid");
     }
 
     @Test
