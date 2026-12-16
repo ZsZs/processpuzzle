@@ -105,7 +105,7 @@ export function controlTypeOf(attribute: EntityAttributeDefinition): FormControl
 export function descriptorOf(definition: EntityDefinition, lookup: DefinitionLookup): BaseEntityDescriptor {
   const attributes = [...(definition.attributes ?? [])].sort(byDisplayOrder);
   const componentParents = namesOf(definition.componentParents, lookup);
-  const ownerWrites = !!definition.sharedFrom && definition.sharing?.write === 'OWNER_ORG';
+  const ownerWrites = !!definition.sharedFrom && sharingWriteOf(definition, lookup) === 'OWNER_ORG';
 
   return new BaseEntityDescriptor({
     entityName: definition.name,
@@ -279,6 +279,23 @@ export function referenceIdFieldOf(attribute: EntityAttributeDefinition, lookup:
  */
 function optionsOf(attribute: EntityAttributeDefinition): { inputType: 'text' | 'number' } | undefined {
   return attribute.formControlType === 'NUMBER' || attribute.valueKind === 'NUMBER' ? { inputType: 'number' } : undefined;
+}
+
+/**
+ * The sharing write policy that governs a definition. An embedded component carries none of its own — it lives in its
+ * parent's record — so it takes the policy of the first parent that declares one, walking up the parents. The walk
+ * stops at a code it has seen, so a malformed cycle of parents cannot loop.
+ */
+function sharingWriteOf(definition: EntityDefinition, lookup: DefinitionLookup, seen: Set<string> = new Set()): string | undefined {
+  if (definition.sharing?.write) return definition.sharing.write;
+  if (!definition.isEmbedded || seen.has(definition.code)) return undefined;
+  seen.add(definition.code);
+  for (const parentCode of definition.componentParents ?? []) {
+    const parent = lookup(parentCode);
+    const write = parent ? sharingWriteOf(parent, lookup, seen) : undefined;
+    if (write) return write;
+  }
+  return undefined;
 }
 
 /** Definition codes as entity names, dropping any code no definition answers to. */
