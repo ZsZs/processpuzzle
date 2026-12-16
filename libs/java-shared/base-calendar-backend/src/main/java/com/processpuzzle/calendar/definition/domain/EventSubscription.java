@@ -1,5 +1,6 @@
 package com.processpuzzle.calendar.definition.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -45,12 +46,17 @@ public record EventSubscription(String id, String event, Action action, EntryTem
      */
     public record Mapping(String param, String literal) {
 
-        /** Whether the mapping names a parameter (rather than a literal). */
+        /**
+         * Whether the mapping names a parameter (rather than a literal). Derived, so not serialized: a stored
+         * {@code parameter} property would not read back.
+         */
+        @JsonIgnore
         public boolean isParameter() {
             return param != null && !param.isBlank();
         }
 
-        /** Exactly one of {@code param} and {@code literal} is set. */
+        /** Exactly one of {@code param} and {@code literal} is set. Derived, so not serialized. */
+        @JsonIgnore
         public boolean isWellFormed() {
             return isParameter() != (literal != null);
         }
