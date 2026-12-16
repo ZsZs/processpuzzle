@@ -6,6 +6,8 @@ import com.processpuzzle.baseentity.definition.domain.BaseEntityAttribute;
 import com.processpuzzle.baseentity.definition.domain.BaseEntityDefinition;
 import com.processpuzzle.baseentity.definition.domain.DateFormat;
 import com.processpuzzle.baseentity.definition.domain.DateStyle;
+import com.processpuzzle.baseentity.definition.domain.EntityCreateInitialization;
+import com.processpuzzle.baseentity.definition.domain.EntityLifecycle;
 import com.processpuzzle.baseentity.definition.domain.MapProvider;
 import com.processpuzzle.baseentity.definition.domain.SharingVisibility;
 import com.processpuzzle.baseentity.definition.domain.SharingWrite;
@@ -42,6 +44,7 @@ public class EntityDefinitionMapper {
                 : input.getIdentifiers().stream().<List<String>>map(java.util.ArrayList::new).toList())
             .layout(input.getLayout() == null ? new java.util.ArrayList<>()
                 : input.getLayout().stream().<List<String>>map(java.util.ArrayList::new).toList())
+            .lifecycle(toDomain(input.getLifecycle()))
             .sharingWrite(sharingWrite(input.getSharing()))
             .sharingVisibility(sharingVisibility(input.getSharing()))
             .sharingFrom(input.getSharing() == null ? null : input.getSharing().getFrom())
@@ -54,6 +57,17 @@ public class EntityDefinitionMapper {
             input.getAttributes().forEach(attrInput -> definition.addAttribute(toDomain(attrInput)));
         }
         return definition;
+    }
+
+    private static EntityLifecycle toDomain(com.processpuzzle.baseentity.model.EntityLifecycle lifecycle) {
+        if (lifecycle == null) {
+            return new EntityLifecycle();
+        }
+        List<EntityCreateInitialization> initializations = lifecycle.getOnCreate() == null ? List.of()
+            : lifecycle.getOnCreate().stream()
+                .map(each -> new EntityCreateInitialization(each.getSource(), each.getTarget()))
+                .toList();
+        return new EntityLifecycle(new ArrayList<>(initializations));
     }
 
     /** A type that follows another record is stored as owner-written and public; the policy proper is the referenced record's. */
@@ -168,6 +182,14 @@ public class EntityDefinitionMapper {
         model.setOrganizationId(definition.getOrganizationId());
         model.setIdentifiers(definition.getIdentifiers() == null || definition.getIdentifiers().isEmpty() ? null : definition.getIdentifiers());
         model.setLayout(definition.getLayout() == null || definition.getLayout().isEmpty() ? null : definition.getLayout());
+        if (definition.getLifecycle() != null && definition.getLifecycle().getOnCreate() != null
+            && !definition.getLifecycle().getOnCreate().isEmpty()) {
+            com.processpuzzle.baseentity.model.EntityLifecycle lifecycle = new com.processpuzzle.baseentity.model.EntityLifecycle();
+            lifecycle.setOnCreate(definition.getLifecycle().getOnCreate().stream().map(each ->
+                new com.processpuzzle.baseentity.model.EntityCreateInitialization()
+                    .source(each.getSource()).target(each.getTarget())).toList());
+            model.setLifecycle(lifecycle);
+        }
         if (definition.getAttributes() != null) {
             model.setAttributes(definition.getAttributes().stream().map(this::toModel).toList());
         }

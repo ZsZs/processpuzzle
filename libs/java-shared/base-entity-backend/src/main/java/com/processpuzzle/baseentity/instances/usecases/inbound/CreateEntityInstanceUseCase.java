@@ -45,6 +45,7 @@ public class CreateEntityInstanceUseCase {
                     .formatted(entityDefinitionCode));
         }
 
+        payload = EntityCreateInitializers.apply(orgKey, entityDefinitionCode, payload, null, definitionLookupPort, scope);
         payload = EmbeddedItemIdentity.withIdentities(definition, payload, code -> definitionLookupPort.findByCode(orgKey, code));
         payload = CreationTimes.stamp(definition, payload, Instant.now());
         payload = EntitySnapshots.withSnapshots(payload, definitionLookupPort.snapshotsOf(orgKey, entityDefinitionCode), null,
