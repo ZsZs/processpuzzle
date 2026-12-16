@@ -226,7 +226,6 @@
     "@ngrx/component-store": "^22.0.1",
     "@ngrx/operators": "^22.0.1",
     "@ngrx/signals": "^22.0.1",
-    "@ngx-env/builder": "^22.1.0",
     "@nx/vite": "24.1.1",
     "@types/big.js": "^7.0.0",
     "@types/node-fetch": "^2.6.13",
@@ -269,7 +268,7 @@
     "@angular-eslint/eslint-plugin": "^22.8.0",
     "@angular-eslint/eslint-plugin-template": "^22.8.0",
     "@angular-eslint/template-parser": "^22.8.0",
-    "@angular/build": "~22.2.7",
+    "@angular/build": "~22.3.1",
     "@angular/cdk": "~22.2.7",
     "@angular/cli": "~22.3.0",
     "@angular/common": "~22.3.3",
@@ -283,7 +282,7 @@
     "@eslint/compat": "^2.1.1",
     "@eslint/eslintrc": "^3.3.7",
     "@eslint/js": "^10.0.1",
-    "@jsverse/transloco-keys-manager": "^8.1.1",
+    "@jsverse/transloco-keys-manager": "^9.0.0-alpha.7",
     "@ngrx/component-store": "^22.0.1",
     "@ngrx/operators": "^22.0.1",
     "@ngrx/signals": "^22.0.1",
@@ -346,14 +345,58 @@
     "tslib": "^2.9.1",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0",
-    "verdaccio": "^7.1.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2",
     "vitest-mock-extended": "^6.0.1"
   },
   "overrides": {
+    "@nx/angular": {
+      "semver": "7.8.6"
+    },
+    "@nx/devkit": {
+      "minimatch": "11.0.13",
+      "semver": "7.8.6"
+    },
+    "@nx/esbuild": {
+      "semver": "7.8.6"
+    },
+    "@nx/eslint": {
+      "semver": "7.8.6"
+    },
+    "@nx/eslint-plugin": {
+      "semver": "7.8.6"
+    },
+    "@nx/js": {
+      "semver": "7.8.6"
+    },
+    "@nx/playwright": {
+      "minimatch": "11.0.13",
+      "semver": "7.8.6"
+    },
+    "@nx/vite": {
+      "semver": "7.8.6"
+    },
+    "@nx/vitest": {
+      "semver": "7.8.6"
+    },
+    "@nx/web": {
+      "semver": "7.8.6"
+    },
+    "@nx/workspace": {
+      "semver": "7.8.6"
+    },
+    "cheerio-select": {
+      "css-select": "7.0.0",
+      "css-what": "8.1.0"
+    },
     "find-cache-directory": "npm:find-cache-dir@3.3.2",
-    "ora": "5.4.1"
+    "katex": "$katex",
+    "nx": {
+      "minimatch": "11.0.13",
+      "semver": "7.8.6"
+    },
+    "ora": "5.4.1",
+    "qs": "6.16.3"
   },
   "nx": {
     "includedScripts": []
