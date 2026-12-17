@@ -207,12 +207,10 @@ describe('BaseStatusbarComponent', () => {
       expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="race-context-crumb"]')).toBeNull();
     });
 
-    it('shows the state machine\'s name of the state as the badge, and offers its transitions in the menu', async () => {
-      const fire = vi.fn(async () => true);
+    it('shows the state machine\'s name of the state as the badge, and offers no state transitions in the menu', async () => {
       const stateful = {
         ...workingContextStub,
-        stateOf: () => ({ currentKey: 'RUNNING', currentLabel: 'Running now', transitions: [{ key: 'finish', label: 'Finish race', enabled: true }, { key: 'pause', label: 'Pause', enabled: false, blockedReason: 'Not yet' }] }),
-        fire,
+        stateOf: () => ({ currentKey: 'RUNNING', currentLabel: 'Running now', transitions: [{ key: 'finish', label: 'Finish race', enabled: true }] }),
       };
       const { fixture } = await setupContainerComponentTest(BaseEntityStatusbarComponent, {}, [{ provide: WorkingContextService, useValue: stateful }]);
       fixture.detectChanges();
@@ -221,12 +219,8 @@ describe('BaseStatusbarComponent', () => {
 
       (host.querySelector('[data-testid="race-context-crumb-menu"]') as HTMLButtonElement).click();
       fixture.detectChanges();
-      const finish = document.querySelector('[data-testid="race-context-crumb-menu-transition-finish"]') as HTMLButtonElement;
-      const pause = document.querySelector('[data-testid="race-context-crumb-menu-transition-pause"]') as HTMLButtonElement;
-      expect(pause.disabled).toBe(true);
-      finish.click();
-
-      expect(fire).toHaveBeenCalledWith('race', 'finish');
+      expect(document.querySelector('[data-testid^="race-context-crumb-menu-transition-"]')).toBeNull();
+      expect(document.querySelector('[data-testid="race-context-crumb-menu-clear"]')).not.toBeNull();
     });
 
     it('clears the context from its menu', async () => {
