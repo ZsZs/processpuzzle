@@ -117,3 +117,15 @@ export function restoredRequest(templateSegments: string[], contextName: string,
   const segments = templateSegments.map((segment, position) => (position === index ? UNKNOWN_CONTEXT_OBJECT_ID : segment));
   return { segments, chosen: [{ index, id }] };
 }
+
+/**
+ * Whether `url` is the create form of the entity the finished request's list shows (`registration/new/details` for a
+ * request ending `registration/list`). The form is where the user adds an object to the context, so it keeps the request.
+ */
+export function createsEntityOf(request: RoutingRequest, url: string): boolean {
+  const target = segmentsOf(targetUrl(request));
+  const entity = target[target.length - 2];
+  const path = segmentsOf(url);
+  const index = path.indexOf(entity);
+  return entity !== undefined && index >= 0 && path[index + 1] === 'new';
+}

@@ -6,7 +6,7 @@ import { NavigatorCommand, type NavigationPayload } from './navigation-payload';
 import { EntityRouteRegistry } from './entity-route.registry';
 import { withDevtools } from '@angular-architects/ngrx-toolkit';
 import { type EmbeddedBreadcrumbLevel, readEmbeddedBreadcrumb } from '../base-entity-embedded/embedded-route-context';
-import { choose, isComplete, openListUrl, requestFor, restoredRequest, segmentsOf, staysInChain, staysUnderChosen, targetUrl, type RoutingRequest } from './routing-request';
+import { choose, createsEntityOf, isComplete, openListUrl, requestFor, restoredRequest, segmentsOf, staysInChain, staysUnderChosen, targetUrl, type RoutingRequest } from './routing-request';
 import { FILTER_BY_CONTEXT_ROUTE_DATA_KEY } from '../base-entity-screens/entity-screen-route-data';
 
 export enum RouteSegments {
@@ -387,8 +387,9 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       const request = store.routingRequest();
       if (!request) return;
       const target = canonicalUrl(url);
-      // A request still choosing is kept only by its own steps; a finished one by any page of its chosen objects.
-      const kept = isComplete(request) ? staysUnderChosen(request, target) : storeStep && staysInChain(request, target);
+      // A request still choosing is kept only by its own steps. A finished one is kept by the pages of its chosen objects,
+      // and by the store's own step into the create form of the list it ends on, which returns to that list on save.
+      const kept = isComplete(request) ? staysUnderChosen(request, target) || (storeStep && createsEntityOf(request, target)) : storeStep && staysInChain(request, target);
       if (!kept) patchState(store, { routingRequest: undefined });
     }
 

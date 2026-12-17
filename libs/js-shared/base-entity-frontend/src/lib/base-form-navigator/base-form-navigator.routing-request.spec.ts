@@ -27,6 +27,7 @@ describe('BaseFormNavigatorSingletonStore — routing request', () => {
           { path: 'race/new', component: DummyComponent },
           { path: 'race/:id/registration/list', component: DummyComponent },
           { path: 'race/:id/registration/details', component: DummyComponent },
+          { path: 'registration/new/details', component: DummyComponent },
           { path: 'race/:id/lap/list', component: DummyComponent },
           { path: 'race/:id/lap/:lapId/participant/list', component: DummyComponent },
           { path: 'registration/list', component: DummyComponent },
@@ -68,6 +69,18 @@ describe('BaseFormNavigatorSingletonStore — routing request', () => {
 
     await router.navigateByUrl('/race/list');
     expect(store.routingRequest()).toBeUndefined();
+  });
+
+  it('keeps a finished request through the create form of its list, and returns to the list with it', async () => {
+    await store.startRoutingRequest('/race/unknown/registration/list');
+    await store.chooseRoutingContext('R-1');
+
+    await store.navigateToUrl('/registration/new/details');
+    expect(store.routingRequest()?.chosen).toEqual([{ index: 1, id: 'R-1' }]);
+
+    await store.navigateBack();
+    expect(router.url).toBe('/race/R-1/registration/list');
+    expect(store.routingRequest()?.chosen).toEqual([{ index: 1, id: 'R-1' }]);
   });
 
   it('ends a finished request when another object is asked for outside it', async () => {
