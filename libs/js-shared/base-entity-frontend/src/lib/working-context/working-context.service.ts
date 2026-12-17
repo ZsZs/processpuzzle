@@ -1,5 +1,5 @@
 import { computed, DestroyRef, effect, inject, Injectable, Signal, signal, untracked } from '@angular/core';
-import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
+import { ActivatedRouteSnapshot, NavigationEnd, NavigationSkipped, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { firstValueFrom } from 'rxjs';
@@ -56,6 +56,8 @@ export class WorkingContextService {
   private readonly entityRoutes = inject(EntityRouteRegistry);
   /** Where the user was heading when no context object was known, by context name — see {@link rememberTarget}. */
   private readonly pendingTargets = signal<Record<string, string>>({});
+  /** The page each remembered target was sent to (the list offering the choice), by context name; leaving it forgets the target. */
+  private readonly pendingAnchors = new Map<string, string>();
 
   /** Bumped whenever the remembered ids change, so {@link lastId} can be read reactively. */
   private readonly rememberedVersion = signal(0);
@@ -105,7 +107,12 @@ export class WorkingContextService {
 
   constructor() {
     const subscription = this.router.events.subscribe((event) => {
-      if (event instanceof NavigationEnd) this.readUrl();
+      if (event instanceof NavigationEnd) {
+        this.expirePendingTargets(event.urlAfterRedirects);
+        this.readUrl();
+      }
+      // The list that offers the choice is also the normal list: asking for it again while on it is a normal route request.
+      if (event instanceof NavigationSkipped) this.expirePendingTargets(event.url, this.router.url);
     });
     inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
     this.readUrl();
@@ -168,6 +175,7 @@ export class WorkingContextService {
 
   /** Remembers the URL a user asked for while no context object was known; {@link takeTarget} hands it back once one is chosen. */
   rememberTarget(name: string, url: string): void {
+    this.pendingAnchors.delete(name);
     this.pendingTargets.update((current) => ({ ...current, [name]: url }));
   }
 
@@ -178,8 +186,27 @@ export class WorkingContextService {
 
   private takeTarget(name: string): string | undefined {
     const url = this.pendingTargets()[name];
-    if (url !== undefined) this.pendingTargets.update(({ [name]: _taken, ...rest }) => rest);
+    if (url !== undefined) this.dropTarget(name);
     return url;
+  }
+
+  private dropTarget(name: string): void {
+    this.pendingAnchors.delete(name);
+    this.pendingTargets.update(({ [name]: _dropped, ...rest }) => rest);
+  }
+
+  /**
+   * A remembered target only matters while the user stays on the page that asked for the context object. The first navigation
+   * that ends after it was remembered is that page; arriving anywhere else, such as a normal list route, forgets the target.
+   */
+  private expirePendingTargets(url: string, currentUrl?: string): void {
+    const path = url.split(/[?#]/)[0];
+    for (const name of Object.keys(this.pendingTargets())) {
+      const anchor = this.pendingAnchors.get(name);
+      // A skipped navigation with no anchor yet is the guard's redirect to the list the user is already on.
+      if (anchor === undefined) this.pendingAnchors.set(name, (currentUrl ?? url).split(/[?#]/)[0]);
+      else if (anchor !== path || currentUrl !== undefined) this.dropTarget(name);
+    }
   }
 
   definitionOf(name: string): WorkingContextDefinition | undefined {

@@ -78,10 +78,15 @@ describe('routing request restored from a route', () => {
 describe('routing request route predicates', () => {
   const request = requestOf('/race/unknown/registration/list');
 
-  it('recognizes routes in the chain beginning with the context-object placeholder', () => {
+  it('recognizes paths under the context-object route root', () => {
     expect(staysInChain(request, '/race/list')).toBe(true);
     expect(staysInChain(request, '/race/new')).toBe(true);
     expect(staysInChain(request, '/race/R-1/details')).toBe(true);
+  });
+
+  it('rejects paths outside the context-object route root', () => {
     expect(staysInChain(request, '/registration/list')).toBe(false);
+    expect(staysInChain(request, '/race-calendar/list')).toBe(false);
+    expect(staysInChain(request, '/racetrack/list')).toBe(false);
   });
 });

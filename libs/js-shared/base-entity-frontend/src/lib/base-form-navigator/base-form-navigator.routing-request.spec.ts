@@ -78,8 +78,59 @@ describe('BaseFormNavigatorSingletonStore — routing request', () => {
     await router.navigateByUrl('/race/R-1/workflow');
     expect(store.routingRequest()).toBeDefined();
 
-    await router.navigateByUrl('/registration/list');
+    await router.navigateByUrl('/race/R-1/registration/list');
     expect(store.routingRequest()).toBeDefined();
+  });
+
+  it('ends a finished request when a normal route is requested', async () => {
+    await store.startRoutingRequest('/race/unknown/lap/unknown/participant/list');
+    await store.chooseRoutingContext('R-1');
+    await store.chooseRoutingContext('L-2');
+    expect(store.routingRequest()).toBeDefined();
+
+    await router.navigateByUrl('/race/list');
+
+    expect(store.routingRequest()).toBeUndefined();
+    expect(sessionStorage.getItem(ROUTING_REQUEST_STORAGE_KEY)).toBeNull();
+  });
+
+  it('ends a finished request for a normal route of another entity', async () => {
+    await store.startRoutingRequest('/race/unknown/registration/list');
+    await store.chooseRoutingContext('R-1');
+
+    await router.navigateByUrl('/registration/list');
+
+    expect(store.routingRequest()).toBeUndefined();
+  });
+
+  it('ends a finished request when the navigator itself lands on the bare list of another entity', async () => {
+    await store.startRoutingRequest('/race/unknown/registration/list');
+    await store.chooseRoutingContext('R-1');
+    expect(store.routingRequest()).toBeDefined();
+
+    await store.navigateToUrl('/registration/list');
+
+    expect(router.url).toBe('/registration/list');
+    expect(store.routingRequest()).toBeUndefined();
+    expect(sessionStorage.getItem(ROUTING_REQUEST_STORAGE_KEY)).toBeNull();
+  });
+
+  it('ends a waiting request when a normal route is requested from outside its chain', async () => {
+    await store.startRoutingRequest('/race/unknown/registration/list');
+    await router.navigateByUrl('/home');
+    expect(store.routingRequest()).toBeUndefined();
+  });
+
+  it('ends a request still waiting for its second choice when the list of the first choice is requested as a normal route', async () => {
+    await store.startRoutingRequest('/race/unknown/lap/unknown/participant/list');
+    await store.chooseRoutingContext('R-1');
+    expect(router.url).toBe('/race/R-1/lap/list');
+    expect(store.routingRequest()?.chosen).toEqual([{ index: 1, id: 'R-1' }]);
+
+    await router.navigateByUrl('/race/list');
+
+    expect(store.routingRequest()).toBeUndefined();
+    expect(sessionStorage.getItem(ROUTING_REQUEST_STORAGE_KEY)).toBeNull();
   });
 
   it('keeps a finished request through the create form of its list, and returns to the list with it', async () => {

@@ -6,7 +6,7 @@ import { NavigatorCommand, type NavigationPayload } from './navigation-payload';
 import { EntityRouteRegistry } from './entity-route.registry';
 import { withDevtools } from '@angular-architects/ngrx-toolkit';
 import { type EmbeddedBreadcrumbLevel, readEmbeddedBreadcrumb } from '../base-entity-embedded/embedded-route-context';
-import { choose, isComplete, openListUrl, requestFor, restoredRequest, segmentsOf, targetUrl, type RoutingRequest } from './routing-request';
+import { choose, isComplete, openListUrl, requestFor, restoredRequest, segmentsOf, staysInRequest, targetUrl, type RoutingRequest } from './routing-request';
 import { FILTER_BY_CONTEXT_ROUTE_DATA_KEY } from '../base-entity-screens/entity-screen-route-data';
 import { UNKNOWN_CONTEXT_OBJECT_ID } from '../working-context/working-context.url';
 
@@ -448,9 +448,29 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       }
     }
 
+    /**
+     * Ends the routing request when a navigation the store did not make leaves it: a normal route like `/race/list` is
+     * not context-object aware. Navigation inside the request's chain keeps it.
+     */
+    function endRoutingRequestOnNormalRoute(url: string, previousUrl: string | undefined): void {
+      const request = store.routingRequest();
+      if (request && !staysInRequest(request, url, previousUrl)) clearRoutingRequest();
+    }
+
+    /**
+     * Ends a finished request when a navigation the store made itself (back, cancel, save) lands outside it, for example on the
+     * bare list of an entity. A request still waiting for a choice is left alone: the guard's redirect to the list offering
+     * the choice comes from anywhere.
+     */
+    function endFinishedRoutingRequestOutside(url: string): void {
+      const request = store.routingRequest();
+      if (request && isComplete(request) && !staysInRequest(request, url)) clearRoutingRequest();
+    }
+
     function initializeNavigationTracking(): void {
       restoreStoredRoutingRequest();
       let restoredOnFirstNavigation = false;
+      let previousUrl: string | undefined;
       routerEventsSubscription ??= router.events.subscribe((event) => {
         // The router reports a navigation to the URL it is already on only as skipped, so release its pending target.
         if (event instanceof NavigationSkipped) {
@@ -465,11 +485,15 @@ export const BaseFormNavigatorSingletonStore = signalStore(
           restoredOnFirstNavigation = true;
           restoreRoutingRequestFromRoute();
         }
+        const reachedUrl = pathOf(canonicalUrl(event.urlAfterRedirects));
         if (isPendingNavigatorUrl([event.url, event.urlAfterRedirects])) {
           pendingNavigatorUrl = undefined;
+          endFinishedRoutingRequestOutside(reachedUrl);
         } else {
           clearPayloadStacks();
+          endRoutingRequestOnNormalRoute(reachedUrl, previousUrl);
         }
+        previousUrl = reachedUrl;
 
         determineActiveRouteSegment();
       });

@@ -218,7 +218,14 @@ export class BaseEntityListComponent<Entity extends BaseEntity> implements After
 
   /** Chooses `entity` as the object this list is asked for: resolves the routing request waiting on it, or else makes it the active one of its context. */
   private async chooseEntity(entity: PersistedEntity<Entity>): Promise<void> {
-    if (this.offersRoutingChoice()) return this.formNavigator.chooseRoutingContext(this.keyOf(entity));
+    if (this.offersRoutingChoice()) {
+      // The row only served to choose the object, which now lives in the routing request: a selection left in the store would
+      // show up as this entity's own crumb in the status bar when the user comes back to the list.
+      const id = this.keyOf(entity);
+      this.cancelSelections();
+      this.store.clearCurrentEntity();
+      return this.formNavigator.chooseRoutingContext(id);
+    }
     await this.onSetActive(this.workingContexts()[0], entity);
   }
 
