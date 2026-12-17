@@ -285,8 +285,15 @@ async function emitNode(node: TrieNode, prefix: string[], renderRoute: RouteRend
   const path = [...prefix, node.segment];
   if (!node.definition) return (await Promise.all(node.children.map((child) => emitNode(child, path, renderRoute, contexts)))).flat();
 
-  const authoredChildren = await emitLevel(node.children, [], renderRoute, contexts);
-  const rendered = await renderRoute(node.definition);
+  // The screens of one entity do not host another entity's: a route below an `ENTITY` one that shows a different
+  // entity (a list filtered by the parent's object, say) is its sibling at the full path, not nested inside the
+  // parent's screens, which would render the parent's header and tabs a second time around it.
+  const definition = node.definition;
+  const detached = node.children.filter((child) => showsOtherEntity(child, definition));
+  const nested = node.children.filter((child) => !detached.includes(child));
+  const detachedRoutes = (await Promise.all(detached.map((child) => emitNode(child, path, renderRoute, contexts)))).flat();
+  const authoredChildren = await emitLevel(nested, [], renderRoute, contexts);
+  const rendered = await renderRoute(definition);
   // First of the guards: a URL that still names a context object is sent to the list that offers it, before anything else runs.
   const route: Route = { ...rendered, path: path.join('/'), canActivate: [routingRequestGuard, ...(rendered.canActivate ?? [])] };
   if (node.definition.requiresContext) route.data = { ...rendered.data, [REQUIRES_CONTEXT_DATA_KEY]: node.definition.requiresContext };
@@ -297,7 +304,15 @@ async function emitNode(node: TrieNode, prefix: string[], renderRoute: RouteRend
   // 'full'` confines to the prefix's own URL, so it cannot shadow an authored sibling.
   const children = [...(rendered.children ?? []), ...authoredChildren];
   if (children.length) route.children = children;
-  return [route];
+  return [route, ...detachedRoutes];
+}
+
+/** Whether every route the subtree authors first is an `ENTITY` route of an entity other than the parent's. */
+function showsOtherEntity(node: TrieNode, parent: RouteDefinition): boolean {
+  if (parent.kind !== 'ENTITY') return false;
+  const firstAuthored = (candidate: TrieNode): RouteDefinition[] => (candidate.definition ? [candidate.definition] : candidate.children.flatMap(firstAuthored));
+  const definitions = firstAuthored(node);
+  return definitions.length > 0 && definitions.every((definition) => definition.kind === 'ENTITY' && definition.entityName !== parent.entityName);
 }
 
 function segmentsOf(path: string | undefined): string[] {

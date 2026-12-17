@@ -99,6 +99,24 @@ describe('buildAppRoutes', () => {
     expect(routes[0].title).toBe('First');
   });
 
+  describe('entity routes of different entities', () => {
+    const entityRoute = (path: string, entityName: string) => new RouteDefinition({ path, title: path, kind: 'ENTITY', entityName });
+
+    it('puts a route of another entity beside the parent, at the full path, instead of inside its screens', async () => {
+      const routes = await buildAppRoutes({ routes: [entityRoute('race', 'Race'), entityRoute('race/:race/registration', 'Registration')] }, renderRoute);
+
+      expect(routes.map((route) => route.path).sort()).toEqual(['race', 'race/:race/registration']);
+      expect(routes.find((route) => route.path === 'race')?.children).toBeUndefined();
+    });
+
+    it('still nests a route of the same entity below its parent', async () => {
+      const routes = await buildAppRoutes({ routes: [entityRoute('race', 'Race'), entityRoute('race/:id', 'Race')] }, renderRoute);
+
+      expect(routes).toHaveLength(1);
+      expect(routes[0].children?.map((child) => child.path)).toEqual([':id']);
+    });
+  });
+
   describe('mounted modules', () => {
     it('mounts a module as a component-less parent at its base path', async () => {
       const routes = await buildAppRoutes({ modules: [{ moduleKey: 'claims', basePath: 'claims-handling' }], moduleRoutes: { claims: routeDefinitions('open') } }, renderRoute);
