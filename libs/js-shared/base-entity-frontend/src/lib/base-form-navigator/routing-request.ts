@@ -91,3 +91,17 @@ export function staysInChain(request: RoutingRequest, url: string): boolean {
   const path = urlOf(segmentsOf(url));
   return path === root || path.startsWith(root + '/');
 }
+
+/** The context objects chosen so far, outermost first: the entity segment before each chosen id, and the URL of its object. */
+export function chosenContexts(request: RoutingRequest): Array<{ name: string; id: string; url: string }> {
+  const segments = resolvedSegments(request);
+  return [...request.chosen].sort((left, right) => left.index - right.index).map(({ index, id }) => ({ name: request.segments[index - 1], id, url: urlOf(segments.slice(0, index + 1)) }));
+}
+
+/** Whether `url` is the last chosen object of the request or anything below it — where a finished request stays alive. */
+export function staysUnderChosen(request: RoutingRequest, url: string): boolean {
+  const last = chosenContexts(request).at(-1);
+  if (!last) return false;
+  const path = urlOf(segmentsOf(url));
+  return path === last.url || path.startsWith(last.url + '/');
+}
