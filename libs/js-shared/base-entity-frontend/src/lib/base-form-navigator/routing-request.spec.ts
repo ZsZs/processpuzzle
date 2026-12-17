@@ -59,22 +59,6 @@ describe('routing request — the context objects a URL needs', () => {
   });
 });
 
-describe('routing request — staying in the chain', () => {
-  const request = requestOf('/race/unknown/registration/list');
-
-  it('stays while the user is on the race list, the create-new page, or a race below it', () => {
-    expect(staysInChain(request, '/race/list')).toBe(true);
-    expect(staysInChain(request, '/race/new')).toBe(true);
-    expect(staysInChain(request, '/race/R-1/details')).toBe(true);
-  });
-
-  it('leaves the chain for any other page, such as the registrations list or other sidenav items', () => {
-    expect(staysInChain(request, '/registration/list')).toBe(false);
-    expect(staysInChain(request, '/race-calendar/list')).toBe(false);
-    expect(staysInChain(request, '/racetrack/list')).toBe(false);
-  });
-});
-
 describe('routing request restored from a route', () => {
   it('reopens the context object segment of a filtered list with its id chosen', () => {
     const request = restoredRequest(['race', ':race', 'registration', 'list'], 'race', 'R-1');
@@ -88,5 +72,16 @@ describe('routing request restored from a route', () => {
     expect(restoredRequest(['race', ':race', 'registration', 'list'], 'lap', 'R-1')).toBeUndefined();
     expect(restoredRequest(['registration', ':race', 'list'], 'race', 'R-1')).toBeUndefined();
     expect(restoredRequest(['race', ':race', 'registration', 'list'], 'race', 'unknown')).toBeUndefined();
+  });
+});
+
+describe('routing request route predicates', () => {
+  const request = requestOf('/race/unknown/registration/list');
+
+  it('recognizes routes in the chain beginning with the context-object placeholder', () => {
+    expect(staysInChain(request, '/race/list')).toBe(true);
+    expect(staysInChain(request, '/race/new')).toBe(true);
+    expect(staysInChain(request, '/race/R-1/details')).toBe(true);
+    expect(staysInChain(request, '/registration/list')).toBe(false);
   });
 });

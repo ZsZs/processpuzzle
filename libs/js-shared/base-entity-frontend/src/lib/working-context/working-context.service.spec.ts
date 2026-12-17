@@ -92,7 +92,7 @@ describe('WorkingContextService', () => {
     expect(service().current('race')?.url).toBe('/conduct/ctx/race/r1');
   });
 
-  it('shows the object a routing request chose on a page the URL does not name it on, until the request ends', async () => {
+  it('shows a chosen context on pages the URL does not name it on until a newer request replaces it', async () => {
     const navigator = TestBed.inject(BaseFormNavigatorSingletonStore);
     await navigator.startRoutingRequest('/race/unknown/registration/list');
     await navigator.chooseRoutingContext('r2');
@@ -101,6 +101,9 @@ describe('WorkingContextService', () => {
     expect(service().active().map(({ name, id, entity }) => ({ name, id, entity }))).toEqual([{ name: 'race', id: 'r2', entity: RACES[1] }]);
 
     await TestBed.inject(Router).navigateByUrl('/race/list');
+    expect(service().active().map(({ name, id, entity }) => ({ name, id, entity }))).toEqual([{ name: 'race', id: 'r2', entity: RACES[1] }]);
+
+    await navigator.startRoutingRequest('/race/unknown/registration/list');
     expect(service().active()).toEqual([]);
   });
 

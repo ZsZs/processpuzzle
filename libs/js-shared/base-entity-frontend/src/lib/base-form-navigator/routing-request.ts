@@ -3,7 +3,8 @@ import { UNKNOWN_CONTEXT_OBJECT_ID } from '../working-context/working-context.ur
 /**
  * A navigation that needs context objects first, e.g. `race/unknown/lap/unknown/participant/list`: a race is
  * required, then a lap. The request keeps the URL asked for and the ids chosen so far, so the navigation can
- * continue after each choice.
+ * continue after each choice. The navigator retains it across routes and refreshes until a newer request replaces it
+ * or it is explicitly cleared.
  *
  * Pure: no router, no signals. The navigator store holds one and drives the navigation.
  */
@@ -81,11 +82,7 @@ export function choose(request: RoutingRequest, id: string): RoutingRequest {
   return { segments: request.segments, chosen: [...request.chosen, { index, id }] };
 }
 
-/**
- * Whether a navigation to `url` stays in the chain of the request: anything under the entity the request starts
- * from — its list, its create-new and details pages, and the objects and lists the chain leads to. Anything else
- * leaves the chain.
- */
+/** Whether `url` is inside the route chain beginning at the first context-object placeholder. */
 export function staysInChain(request: RoutingRequest, url: string): boolean {
   const root = urlOf(request.segments.slice(0, request.segments.indexOf(UNKNOWN_CONTEXT_OBJECT_ID)));
   const path = urlOf(segmentsOf(url));
@@ -98,7 +95,7 @@ export function chosenContexts(request: RoutingRequest): Array<{ name: string; i
   return [...request.chosen].sort((left, right) => left.index - right.index).map(({ index, id }) => ({ name: request.segments[index - 1], id, url: urlOf(segments.slice(0, index + 1)) }));
 }
 
-/** Whether `url` is the last chosen object of the request or anything below it — where a finished request stays alive. */
+/** Whether `url` matches the last context object recorded by the request or a route beneath it. */
 export function staysUnderChosen(request: RoutingRequest, url: string): boolean {
   const last = chosenContexts(request).at(-1);
   if (!last) return false;
@@ -118,10 +115,7 @@ export function restoredRequest(templateSegments: string[], contextName: string,
   return { segments, chosen: [{ index, id }] };
 }
 
-/**
- * Whether `url` is the create form of the entity the finished request's list shows (`registration/new/details` for a
- * request ending `registration/list`). The form is where the user adds an object to the context, so it keeps the request.
- */
+/** Whether `url` is the create form of the entity whose list the request targets. */
 export function createsEntityOf(request: RoutingRequest, url: string): boolean {
   const target = segmentsOf(targetUrl(request));
   const entity = target[target.length - 2];
