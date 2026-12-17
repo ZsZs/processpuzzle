@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { choose, isComplete, openEntitySegment, openListUrl, requestFor, staysInChain, targetUrl } from './routing-request';
+import { choose, isComplete, openEntitySegment, openListUrl, requestFor, staysInChain, targetUrl, type RoutingRequest } from './routing-request';
+
+/** The request a URL needs; the URL of every spec here names an `unknown` segment, so none is absent. */
+function requestOf(url: string): RoutingRequest {
+  const request = requestFor(url);
+  if (!request) throw new Error(`no routing request for ${url}`);
+  return request;
+}
 
 describe('routing request — the context objects a URL needs', () => {
   it('needs no request for a URL without an unknown segment', () => {
@@ -7,7 +14,7 @@ describe('routing request — the context objects a URL needs', () => {
   });
 
   it('asks for the race first, offered by the race list', () => {
-    const request = requestFor('/race/unknown/registration/list')!;
+    const request = requestOf('/race/unknown/registration/list');
 
     expect(openListUrl(request)).toBe('/race/list');
     expect(targetUrl(request)).toBe('/race/unknown/registration/list');
@@ -15,7 +22,7 @@ describe('routing request — the context objects a URL needs', () => {
   });
 
   it('names the entity whose list is open', () => {
-    let request = requestFor('/race/unknown/lap/unknown/participant/list')!;
+    let request = requestOf('/race/unknown/lap/unknown/participant/list');
     expect(openEntitySegment(request)).toBe('race');
 
     request = choose(request, 'R-1');
@@ -24,7 +31,7 @@ describe('routing request — the context objects a URL needs', () => {
   });
 
   it('chains race then lap for participants, the lap list following the chosen race', () => {
-    let request = requestFor('/race/unknown/lap/unknown/participant/list')!;
+    let request = requestOf('/race/unknown/lap/unknown/participant/list');
     expect(openListUrl(request)).toBe('/race/list');
 
     request = choose(request, 'R-1');
@@ -34,7 +41,7 @@ describe('routing request — the context objects a URL needs', () => {
   });
 
   it('reaches the final URL once every object is chosen, with ids in place', () => {
-    let request = requestFor('/race/unknown/lap/unknown/participant/list')!;
+    let request = requestOf('/race/unknown/lap/unknown/participant/list');
     request = choose(request, 'R-1');
     request = choose(request, 'L 2');
 
@@ -44,7 +51,7 @@ describe('routing request — the context objects a URL needs', () => {
   });
 
   it('encodes a chosen id and ignores choices once complete', () => {
-    let request = choose(requestFor('/race/unknown/registration/list')!, 'a/b');
+    let request = choose(requestOf('/race/unknown/registration/list'), 'a/b');
     request = choose(request, 'ignored');
 
     expect(isComplete(request)).toBe(true);
@@ -53,7 +60,7 @@ describe('routing request — the context objects a URL needs', () => {
 });
 
 describe('routing request — staying in the chain', () => {
-  const request = requestFor('/race/unknown/registration/list')!;
+  const request = requestOf('/race/unknown/registration/list');
 
   it('stays while the user is on the race list, the create-new page, or a race below it', () => {
     expect(staysInChain(request, '/race/list')).toBe(true);
