@@ -298,7 +298,7 @@
     "@playwright/test": "^1.65.1",
     "@schematics/angular": "~22.3.0",
     "@swc-node/register": "~1.12.1",
-    "@swc/core": "1.16.22",
+    "@swc/core": "1.16.30",
     "@swc/helpers": "~0.5.24",
     "@testing-library/angular": "^19.6.0",
     "@testing-library/dom": "^10.4.2",
