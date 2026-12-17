@@ -6,8 +6,9 @@ import { NavigatorCommand, type NavigationPayload } from './navigation-payload';
 import { EntityRouteRegistry } from './entity-route.registry';
 import { withDevtools } from '@angular-architects/ngrx-toolkit';
 import { type EmbeddedBreadcrumbLevel, readEmbeddedBreadcrumb } from '../base-entity-embedded/embedded-route-context';
-import { choose, createsEntityOf, isComplete, openListUrl, requestFor, restoredRequest, segmentsOf, staysInChain, staysUnderChosen, targetUrl, type RoutingRequest } from './routing-request';
+import { choose, isComplete, openListUrl, requestFor, restoredRequest, segmentsOf, targetUrl, type RoutingRequest } from './routing-request';
 import { FILTER_BY_CONTEXT_ROUTE_DATA_KEY } from '../base-entity-screens/entity-screen-route-data';
+import { UNKNOWN_CONTEXT_OBJECT_ID } from '../working-context/working-context.url';
 
 export enum RouteSegments {
   LIST_ROUTE = 'LIST_ROUTE',
@@ -22,6 +23,7 @@ export enum RouteSegments {
 }
 
 const ROOT_PAYLOAD_KEY = '';
+const ROUTING_REQUEST_STORAGE_KEY = 'pp.baseFormNavigator.routingRequest';
 
 export interface NavigationState {
   activeRouteSegment: RouteSegments | undefined;
@@ -51,8 +53,8 @@ export interface NavigationState {
   /** Set when a picker sends the user to a list to choose from, until the router navigates on its own. */
   roundTripOpen: boolean;
   /**
-   * The navigation waiting on context objects to be chosen (see {@link RoutingRequest}): it is carried from list to
-   * list until every object is chosen, and ends when the user navigates outside its chain.
+   * The most recently requested context-object navigation (see {@link RoutingRequest}), retained across navigation
+   * and refresh until another request replaces it or it is explicitly cleared.
    */
   routingRequest: RoutingRequest | undefined;
 }
@@ -149,6 +151,49 @@ function lastKeyOf(target: Map<string, NavigationPayload>): string | undefined {
   let last: string | undefined;
   for (const key of target.keys()) last = key;
   return last;
+}
+
+function readStoredRoutingRequest(): RoutingRequest | undefined {
+  try {
+    const stored = sessionStorage.getItem(ROUTING_REQUEST_STORAGE_KEY);
+    if (!stored) return undefined;
+    const candidate: unknown = JSON.parse(stored);
+    if (!isRoutingRequest(candidate)) {
+      sessionStorage.removeItem(ROUTING_REQUEST_STORAGE_KEY);
+      return undefined;
+    }
+    return candidate;
+  } catch {
+    return undefined;
+  }
+}
+
+function isRoutingRequest(value: unknown): value is RoutingRequest {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as { segments?: unknown; chosen?: unknown };
+  const segments = candidate.segments;
+  const chosen = candidate.chosen;
+  if (!Array.isArray(segments) || !segments.every((segment) => typeof segment === 'string')) return false;
+  if (!segments.includes(UNKNOWN_CONTEXT_OBJECT_ID) || !Array.isArray(chosen)) return false;
+
+  const chosenIndices = new Set<number>();
+  return chosen.every((choice: unknown) => {
+    if (!choice || typeof choice !== 'object') return false;
+    const { index, id } = choice as { index?: unknown; id?: unknown };
+    if (typeof index !== 'number' || !Number.isInteger(index) || index < 1 || index >= segments.length) return false;
+    if (segments[index] !== UNKNOWN_CONTEXT_OBJECT_ID || typeof id !== 'string' || chosenIndices.has(index)) return false;
+    chosenIndices.add(index);
+    return true;
+  });
+}
+
+function storeRoutingRequest(request: RoutingRequest | undefined): void {
+  try {
+    if (request) sessionStorage.setItem(ROUTING_REQUEST_STORAGE_KEY, JSON.stringify(request));
+    else sessionStorage.removeItem(ROUTING_REQUEST_STORAGE_KEY);
+  } catch {
+    // Storage can be unavailable in server-rendered or restricted browser contexts.
+  }
 }
 
 export const BaseFormNavigatorSingletonStore = signalStore(
@@ -350,8 +395,8 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       const request = requestFor(canonicalUrl(url));
       if (!request) return undefined;
       patchState(store, { routingRequest: request });
+      storeRoutingRequest(request);
       const listUrl = openListUrl(request) ?? targetUrl(request);
-      // The redirect to the list is the store's own navigation, so it keeps the request (see leaveRoutingChainIfOutside).
       pendingNavigatorUrl = listUrl;
       return listUrl;
     }
@@ -365,32 +410,24 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       if (!request) return;
       const next = choose(request, id);
       if (isComplete(next)) {
-        // A finished request stays: it is where the status bar takes the chosen objects from, until a navigation leaves them.
         patchState(store, { routingRequest: next });
+        storeRoutingRequest(next);
         await navigate(targetUrl(next));
         return;
       }
       patchState(store, { routingRequest: next });
+      storeRoutingRequest(next);
       await navigate(openListUrl(next) ?? targetUrl(next));
     }
 
     function clearRoutingRequest(): void {
       patchState(store, { routingRequest: undefined });
+      storeRoutingRequest(undefined);
     }
 
-    /**
-     * Ends the request on any navigation the store did not make itself, and on one that leaves the chain. A sidenav item,
-     * the browser's back button or a typed URL is not a step of the request, even when it points inside the chain — the
-     * race list is both the step that offers a race and an item of the sidenav.
-     */
-    function leaveRoutingChainIfOutside(url: string, storeStep: boolean): void {
-      const request = store.routingRequest();
-      if (!request) return;
-      const target = canonicalUrl(url);
-      // A request still choosing is kept only by its own steps. A finished one is kept by the pages of its chosen objects,
-      // and by the store's own step into the create form of the list it ends on, which returns to that list on save.
-      const kept = isComplete(request) ? staysUnderChosen(request, target) || (storeStep && createsEntityOf(request, target)) : storeStep && staysInChain(request, target);
-      if (!kept) patchState(store, { routingRequest: undefined });
+    function restoreStoredRoutingRequest(): void {
+      const request = readStoredRoutingRequest();
+      if (request && !store.routingRequest()) patchState(store, { routingRequest: request });
     }
 
     /**
@@ -405,16 +442,18 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       const id = Object.assign({}, ...chain.map((route) => route.params))[contextName] as string | undefined;
       const template = segmentsOf(chain.map((route) => route.routeConfig?.path ?? '').join('/'));
       const request = id === undefined ? undefined : restoredRequest(template, contextName, id);
-      if (request && !store.routingRequest()) patchState(store, { routingRequest: request });
+      if (request && !store.routingRequest()) {
+        patchState(store, { routingRequest: request });
+        storeRoutingRequest(request);
+      }
     }
 
     function initializeNavigationTracking(): void {
+      restoreStoredRoutingRequest();
       let restoredOnFirstNavigation = false;
       routerEventsSubscription ??= router.events.subscribe((event) => {
-        // The router ignores a navigation to the URL it is already on and reports it only as skipped: a sidenav item
-        // that is the current page still counts as a navigation outside the store.
+        // The router reports a navigation to the URL it is already on only as skipped, so release its pending target.
         if (event instanceof NavigationSkipped) {
-          leaveRoutingChainIfOutside(event.url, isPendingNavigatorUrl([event.url]));
           pendingNavigatorUrl = undefined;
           return;
         }
@@ -422,7 +461,6 @@ export const BaseFormNavigatorSingletonStore = signalStore(
           return;
         }
 
-        leaveRoutingChainIfOutside(event.urlAfterRedirects, isPendingNavigatorUrl([event.url, event.urlAfterRedirects]));
         if (!restoredOnFirstNavigation) {
           restoredOnFirstNavigation = true;
           restoreRoutingRequestFromRoute();

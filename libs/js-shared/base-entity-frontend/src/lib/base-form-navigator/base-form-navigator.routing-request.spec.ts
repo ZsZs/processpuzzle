@@ -6,6 +6,8 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BaseFormNavigatorSingletonStore } from './base-form-navigator.store';
 
+const ROUTING_REQUEST_STORAGE_KEY = 'pp.baseFormNavigator.routingRequest';
+
 @Component({
   selector: 'dummy-component',
   template: ` <div></div>`,
@@ -18,6 +20,7 @@ describe('BaseFormNavigatorSingletonStore — routing request', () => {
   let store: InstanceType<typeof BaseFormNavigatorSingletonStore>;
 
   beforeEach(async () => {
+    sessionStorage.removeItem(ROUTING_REQUEST_STORAGE_KEY);
     await TestBed.configureTestingModule({
       providers: [
         provideLocationMocks(),
@@ -27,6 +30,8 @@ describe('BaseFormNavigatorSingletonStore — routing request', () => {
           { path: 'race/new', component: DummyComponent },
           { path: 'race/:id/registration/list', component: DummyComponent },
           { path: 'race/:id/registration/details', component: DummyComponent },
+          { path: 'race/:id/state', component: DummyComponent },
+          { path: 'race/:id/workflow', component: DummyComponent },
           { path: 'registration/new/details', component: DummyComponent },
           { path: 'race/:id/lap/list', component: DummyComponent },
           { path: 'race/:id/lap/:lapId/participant/list', component: DummyComponent },
@@ -60,15 +65,21 @@ describe('BaseFormNavigatorSingletonStore — routing request', () => {
     expect(store.routingRequest()?.chosen).toEqual([{ index: 1, id: 'R-1' }]);
   });
 
-  it('keeps a finished request on the pages of the chosen object, and ends it on a page of none', async () => {
+  it('keeps a finished request through details, state, workflow, and other navigation', async () => {
     await store.startRoutingRequest('/race/unknown/registration/list');
     await store.chooseRoutingContext('R-1');
 
     await router.navigateByUrl('/race/R-1/registration/details');
     expect(store.routingRequest()).toBeDefined();
 
-    await router.navigateByUrl('/race/list');
-    expect(store.routingRequest()).toBeUndefined();
+    await router.navigateByUrl('/race/R-1/state');
+    expect(store.routingRequest()).toBeDefined();
+
+    await router.navigateByUrl('/race/R-1/workflow');
+    expect(store.routingRequest()).toBeDefined();
+
+    await router.navigateByUrl('/registration/list');
+    expect(store.routingRequest()).toBeDefined();
   });
 
   it('keeps a finished request through the create form of its list, and returns to the list with it', async () => {
@@ -83,12 +94,13 @@ describe('BaseFormNavigatorSingletonStore — routing request', () => {
     expect(store.routingRequest()?.chosen).toEqual([{ index: 1, id: 'R-1' }]);
   });
 
-  it('ends a finished request when another object is asked for outside it', async () => {
+  it('replaces a finished request when another routing is requested', async () => {
     await store.startRoutingRequest('/race/unknown/registration/list');
     await store.chooseRoutingContext('R-1');
-    await router.navigateByUrl('/registration/list');
+    await store.startRoutingRequest('/race/unknown/lap/unknown/participant/list');
 
-    expect(store.routingRequest()).toBeUndefined();
+    expect(store.routingRequest()?.segments).toEqual(['race', 'unknown', 'lap', 'unknown', 'participant', 'list']);
+    expect(store.routingRequest()?.chosen).toEqual([]);
   });
 
   it('chains race then lap, carrying the chosen race to the lap list', async () => {
@@ -116,18 +128,11 @@ describe('BaseFormNavigatorSingletonStore — routing request', () => {
     expect(store.routingRequest()?.chosen).toEqual([{ index: 1, id: 'NEW-1' }]);
   });
 
-  it('ends the request on a navigation outside its chain, such as a sidenav item', async () => {
-    await store.startRoutingRequest('/race/unknown/registration/list');
-    await router.navigateByUrl('/registration/list');
-
-    expect(store.routingRequest()).toBeUndefined();
-  });
-
-  it('ends the request on a navigation inside its chain that the store did not make, such as a sidenav item', async () => {
+  it('keeps the request on a navigation inside its chain that the store did not make', async () => {
     await store.startRoutingRequest('/race/unknown/registration/list');
     await router.navigateByUrl('/race/list');
 
-    expect(store.routingRequest()).toBeUndefined();
+    expect(store.routingRequest()).toBeDefined();
   });
 
   it('ends the request when cleared explicitly', async () => {
@@ -135,10 +140,30 @@ describe('BaseFormNavigatorSingletonStore — routing request', () => {
     store.clearRoutingRequest();
 
     expect(store.routingRequest()).toBeUndefined();
+    expect(sessionStorage.getItem(ROUTING_REQUEST_STORAGE_KEY)).toBeNull();
+  });
+
+  it('restores the request from tab-scoped storage after a page refresh', async () => {
+    await store.startRoutingRequest('/race/unknown/registration/list');
+    await store.chooseRoutingContext('R-1');
+
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      providers: [
+        provideLocationMocks(),
+        provideRouter([{ path: 'race/:id/workflow', component: DummyComponent }]),
+      ],
+    }).compileComponents();
+    const refreshedStore = TestBed.inject(BaseFormNavigatorSingletonStore);
+    const refreshedRouter = TestBed.inject(Router);
+    await refreshedRouter.navigateByUrl('/race/R-1/workflow');
+
+    expect(refreshedStore.routingRequest()?.chosen).toEqual([{ index: 1, id: 'R-1' }]);
   });
 });
 
 describe('BaseFormNavigatorSingletonStore — refreshed page', () => {
+  beforeEach(() => sessionStorage.removeItem(ROUTING_REQUEST_STORAGE_KEY));
   it('restores the request of a filtered list from its URL on the first navigation', async () => {
     TestBed.configureTestingModule({
       providers: [

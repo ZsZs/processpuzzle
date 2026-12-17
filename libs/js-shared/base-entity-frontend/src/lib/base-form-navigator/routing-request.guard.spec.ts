@@ -5,10 +5,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { routingRequestGuard } from './routing-request.guard';
 import { BaseFormNavigatorSingletonStore } from './base-form-navigator.store';
 
+const ROUTING_REQUEST_STORAGE_KEY = 'pp.baseFormNavigator.routingRequest';
+
 describe('routingRequestGuard', () => {
   const check = (url: string) => TestBed.runInInjectionContext(() => routingRequestGuard({} as never, { url } as RouterStateSnapshot));
 
   beforeEach(() => {
+    sessionStorage.removeItem(ROUTING_REQUEST_STORAGE_KEY);
     TestBed.configureTestingModule({ providers: [provideLocationMocks(), provideRouter([])] });
   });
 
