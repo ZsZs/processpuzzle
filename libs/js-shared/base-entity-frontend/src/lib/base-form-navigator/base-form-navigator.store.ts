@@ -6,7 +6,8 @@ import { NavigatorCommand, type NavigationPayload } from './navigation-payload';
 import { EntityRouteRegistry } from './entity-route.registry';
 import { withDevtools } from '@angular-architects/ngrx-toolkit';
 import { type EmbeddedBreadcrumbLevel, readEmbeddedBreadcrumb } from '../base-entity-embedded/embedded-route-context';
-import { choose, isComplete, openListUrl, requestFor, staysInChain, staysUnderChosen, targetUrl, type RoutingRequest } from './routing-request';
+import { choose, isComplete, openListUrl, requestFor, restoredRequest, segmentsOf, staysInChain, staysUnderChosen, targetUrl, type RoutingRequest } from './routing-request';
+import { FILTER_BY_CONTEXT_ROUTE_DATA_KEY } from '../base-entity-screens/entity-screen-route-data';
 
 export enum RouteSegments {
   LIST_ROUTE = 'LIST_ROUTE',
@@ -391,7 +392,23 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       if (!kept) patchState(store, { routingRequest: undefined });
     }
 
+    /**
+     * The request a page loaded by its URL starts with: a refresh loses the store, but the route still names the context
+     * object its list was filtered by. Restored once, on the first navigation, from the matched route.
+     */
+    function restoreRoutingRequestFromRoute(): void {
+      const chain: ActivatedRouteSnapshot[] = [];
+      for (let current: ActivatedRouteSnapshot | null = router.routerState.snapshot.root; current; current = current.firstChild) chain.push(current);
+      const contextName = chain.map((route) => route.data?.[FILTER_BY_CONTEXT_ROUTE_DATA_KEY]).find((name): name is string => typeof name === 'string' && name.length > 0);
+      if (!contextName) return;
+      const id = Object.assign({}, ...chain.map((route) => route.params))[contextName] as string | undefined;
+      const template = segmentsOf(chain.map((route) => route.routeConfig?.path ?? '').join('/'));
+      const request = id === undefined ? undefined : restoredRequest(template, contextName, id);
+      if (request && !store.routingRequest()) patchState(store, { routingRequest: request });
+    }
+
     function initializeNavigationTracking(): void {
+      let restoredOnFirstNavigation = false;
       routerEventsSubscription ??= router.events.subscribe((event) => {
         // The router ignores a navigation to the URL it is already on and reports it only as skipped: a sidenav item
         // that is the current page still counts as a navigation outside the store.
@@ -405,6 +422,10 @@ export const BaseFormNavigatorSingletonStore = signalStore(
         }
 
         leaveRoutingChainIfOutside(event.urlAfterRedirects, isPendingNavigatorUrl([event.url, event.urlAfterRedirects]));
+        if (!restoredOnFirstNavigation) {
+          restoredOnFirstNavigation = true;
+          restoreRoutingRequestFromRoute();
+        }
         if (isPendingNavigatorUrl([event.url, event.urlAfterRedirects])) {
           pendingNavigatorUrl = undefined;
         } else {

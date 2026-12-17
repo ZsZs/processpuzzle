@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { choose, isComplete, openEntitySegment, openListUrl, requestFor, staysInChain, targetUrl, type RoutingRequest } from './routing-request';
+import { choose, isComplete, openEntitySegment, openListUrl, requestFor, restoredRequest, staysInChain, targetUrl, type RoutingRequest } from './routing-request';
 
 /** The request a URL needs; the URL of every spec here names an `unknown` segment, so none is absent. */
 function requestOf(url: string): RoutingRequest {
@@ -72,5 +72,21 @@ describe('routing request — staying in the chain', () => {
     expect(staysInChain(request, '/registration/list')).toBe(false);
     expect(staysInChain(request, '/race-calendar/list')).toBe(false);
     expect(staysInChain(request, '/racetrack/list')).toBe(false);
+  });
+});
+
+describe('routing request restored from a route', () => {
+  it('reopens the context object segment of a filtered list with its id chosen', () => {
+    const request = restoredRequest(['race', ':race', 'registration', 'list'], 'race', 'R-1');
+
+    expect(request).toEqual({ segments: ['race', 'unknown', 'registration', 'list'], chosen: [{ index: 1, id: 'R-1' }] });
+    expect(openListUrl(request as RoutingRequest)).toBeUndefined();
+    expect(targetUrl(request as RoutingRequest)).toBe('/race/R-1/registration/list');
+  });
+
+  it('restores nothing when the segment before the parameter is not the context, or the id is still open', () => {
+    expect(restoredRequest(['race', ':race', 'registration', 'list'], 'lap', 'R-1')).toBeUndefined();
+    expect(restoredRequest(['registration', ':race', 'list'], 'race', 'R-1')).toBeUndefined();
+    expect(restoredRequest(['race', ':race', 'registration', 'list'], 'race', 'unknown')).toBeUndefined();
   });
 });

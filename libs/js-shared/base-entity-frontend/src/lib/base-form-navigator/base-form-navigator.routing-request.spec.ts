@@ -124,3 +124,23 @@ describe('BaseFormNavigatorSingletonStore — routing request', () => {
     expect(store.routingRequest()).toBeUndefined();
   });
 });
+
+describe('BaseFormNavigatorSingletonStore — refreshed page', () => {
+  it('restores the request of a filtered list from its URL on the first navigation', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideLocationMocks(),
+        provideRouter([
+          { path: 'race/:race/registration/list', component: DummyComponent, data: { filterByContext: 'race' } },
+          { path: 'race/list', component: DummyComponent },
+        ]),
+      ],
+    });
+    const store = TestBed.inject(BaseFormNavigatorSingletonStore);
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl('/race/R-1/registration/list');
+
+    expect(store.routingRequest()?.chosen).toEqual([{ index: 1, id: 'R-1' }]);
+  });
+});

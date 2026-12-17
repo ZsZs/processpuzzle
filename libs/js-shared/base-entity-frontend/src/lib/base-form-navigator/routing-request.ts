@@ -105,3 +105,15 @@ export function staysUnderChosen(request: RoutingRequest, url: string): boolean 
   const path = urlOf(segmentsOf(url));
   return path === last.url || path.startsWith(last.url + '/');
 }
+
+/**
+ * The request a refreshed page restores from its route. A route that filters by a context (`race/:race/registration/list`
+ * with the context `race`) names its context object in the URL, so the request it came from is the same route with that
+ * object's segment open again and its id chosen. `undefined` when the segment before the parameter is not the context.
+ */
+export function restoredRequest(templateSegments: string[], contextName: string, id: string): RoutingRequest | undefined {
+  const index = templateSegments.indexOf(`:${contextName}`);
+  if (index < 1 || templateSegments[index - 1] !== contextName || id === UNKNOWN_CONTEXT_OBJECT_ID) return undefined;
+  const segments = templateSegments.map((segment, position) => (position === index ? UNKNOWN_CONTEXT_OBJECT_ID : segment));
+  return { segments, chosen: [{ index, id }] };
+}
