@@ -144,8 +144,8 @@ export class BaseEntityListComponent<Entity extends BaseEntity> implements After
     return request !== undefined && openEntitySegment(request) === snakeCaseName(this.entityDescriptor().entityName);
   });
 
-  /** Whether an object can be chosen from this list: it is the root of a context, or a routing request waits on it. */
-  protected readonly canChooseObject = computed(() => this.workingContexts().length > 0 || this.offersRoutingChoice());
+  /** Whether an object can be chosen from this list: only while a routing request waits on it. */
+  protected readonly canChooseObject = computed(() => this.offersRoutingChoice());
 
   constructor() {
     // An entity that canContextObject is the root of its own context, with no declaration of it anywhere — or, embedded, a row of one.
