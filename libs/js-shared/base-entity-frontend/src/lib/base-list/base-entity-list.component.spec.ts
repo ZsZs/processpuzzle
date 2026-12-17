@@ -3,7 +3,7 @@ import { FormControlType } from '../base-entity/abstact-attr.descriptor';
 import { BaseEntityAttrDescriptor } from '../base-entity/base-entity-attr.descriptor';
 import { setupListComponentTest } from '../../test-setup';
 import { By } from '@angular/platform-browser';
-import { RouteSegments } from '../base-form-navigator/base-form-navigator.store';
+import { BaseFormNavigatorSingletonStore, RouteSegments } from '../base-form-navigator/base-form-navigator.store';
 import { MatHeaderCell, MatTable, MatTableDataSource } from '@angular/material/table';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -267,18 +267,26 @@ describe('EntityListComponent', () => {
       const setup = await setupListComponentTest([textboxConfig, textareaConfig], MOCK_STORE_RESPONSE);
       const workingContext = TestBed.inject(WorkingContextService);
       workingContext.register([{ name: 'test', entityName: 'TestEntity' }]);
-      const select = vi.spyOn(workingContext, 'select').mockResolvedValue(true);
       setup.fixture.detectChanges();
-      return { ...setup, select };
+      return setup;
     }
 
-    it('is absent when the entity is the root of no context', async () => {
-      const { fixture } = await setupListComponentTest([textboxConfig, textareaConfig], MOCK_STORE_RESPONSE);
+    async function setupWithRoutingRequest() {
+      const setup = await setupWithContext();
+      const navigator = TestBed.inject(BaseFormNavigatorSingletonStore);
+      navigator.beginRoutingRequest('/test-entity/unknown/registration/list');
+      const choose = vi.spyOn(navigator, 'chooseRoutingContext').mockResolvedValue(undefined);
+      setup.fixture.detectChanges();
+      return { ...setup, choose };
+    }
+
+    it('is absent without a routing request, even for the root of a context', async () => {
+      const { fixture } = await setupWithContext();
       expect(fixture.nativeElement.querySelector('[data-testid="testEntity-set-active-context"]')).toBeNull();
     });
 
     it('has no action on the rows, but a button below the list that waits for exactly one selected row', async () => {
-      const { fixture, select } = await setupWithContext();
+      const { fixture, choose } = await setupWithRoutingRequest();
       const cells = () => fixture.nativeElement.querySelectorAll('td.mat-mdc-cell:not(.mat-column-select)') as NodeListOf<HTMLElement>;
       const button = fixture.nativeElement.querySelector('[data-testid="testEntity-set-active-context"]') as HTMLButtonElement;
       expect(fixture.nativeElement.querySelectorAll('td [data-testid="testEntity-set-active-context"]')).toHaveLength(0);
@@ -289,22 +297,22 @@ describe('EntityListComponent', () => {
       expect(button.disabled).toBe(false);
 
       button.click();
-      expect(select).toHaveBeenCalledWith('test', '2');
+      expect(choose).toHaveBeenCalledWith('2');
 
       cells()[0].click();
       fixture.detectChanges();
       expect(button.disabled).toBe(true);
     });
 
-    it('sets the row active on double-click and on Enter', async () => {
-      const { fixture, select } = await setupWithContext();
+    it('chooses the row for the routing request on double-click and on Enter', async () => {
+      const { fixture, choose } = await setupWithRoutingRequest();
       const cell = fixture.nativeElement.querySelector('td.mat-mdc-cell:not(.mat-column-select)') as HTMLElement;
 
       cell.dispatchEvent(new MouseEvent('dblclick'));
       cell.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
 
-      expect(select).toHaveBeenCalledTimes(2);
-      expect(select).toHaveBeenCalledWith('test', '1');
+      expect(choose).toHaveBeenCalledTimes(2);
+      expect(choose).toHaveBeenCalledWith('1');
     });
   });
 

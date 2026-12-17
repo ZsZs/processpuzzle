@@ -13,7 +13,8 @@ import { DEFAULT_RECENT_CONTEXTS, WORKING_CONTEXT_DEFINITIONS, WorkingContextDef
 import { ENTITY_STATE_ACTIONS, EntityStateSnapshot } from './entity-state-actions';
 import { matchesConditions } from './working-context-attributes';
 import { EntityRouteRegistry } from '../base-form-navigator/entity-route.registry';
-import { snakeCaseName } from '../base-form-navigator/base-form-navigator.store';
+import { BaseFormNavigatorSingletonStore, snakeCaseName } from '../base-form-navigator/base-form-navigator.store';
+import { chosenContexts } from '../base-form-navigator/routing-request';
 import { readWorkingContextLevels, UNKNOWN_CONTEXT_OBJECT_ID, WORKING_CONTEXT_SEGMENT, WorkingContextRouteLevel } from './working-context.url';
 
 /** A context the URL currently names, with what is known about its entity. */
@@ -46,6 +47,7 @@ export class WorkingContextService {
   private readonly declared = inject(WORKING_CONTEXT_DEFINITIONS).flat();
   private readonly registered = signal<WorkingContextDefinition[]>([]);
   private readonly levels = signal<WorkingContextRouteLevel[]>([]);
+  private readonly navigator = inject(BaseFormNavigatorSingletonStore);
   private readonly stateActions = inject(ENTITY_STATE_ACTIONS, { optional: true });
   private readonly snackBar = inject(MatSnackBar);
   /** What is known of each active entity's state, by `<entity>/<id>`, with the entity version it was read at. */
@@ -77,7 +79,7 @@ export class WorkingContextService {
   /** The contexts the URL names an entity for, outermost first. */
   readonly active: Signal<ActiveWorkingContext[]> = computed(() => {
     const contexts: ActiveWorkingContext[] = [];
-    for (const level of this.levels()) {
+    for (const level of this.levelsWithRequested()) {
       const definition = this.definitionOf(level.name);
       if (level.id === undefined || !definition) continue;
       const descriptor = this.descriptorRegistry.getDescriptor(definition.entityName);
@@ -86,6 +88,19 @@ export class WorkingContextService {
       contexts.push({ name: level.name, id: level.id, definition, descriptor, entity, url: level.url });
     }
     return contexts;
+  });
+
+  /**
+   * The URL's levels, preceded by the context objects a routing request chose that the URL does not name — a page that
+   * is not below the object's own route, such as a list filtered by it, still shows the objects it was reached through.
+   */
+  private readonly levelsWithRequested = computed(() => {
+    const request = this.navigator.routingRequest();
+    const named = new Set(this.levels().map((level) => level.name));
+    const requested = (request ? chosenContexts(request) : [])
+      .filter((chosen) => !named.has(chosen.name))
+      .map((chosen): WorkingContextRouteLevel => ({ name: chosen.name, aggregate: true, id: chosen.id, url: chosen.url, baseUrl: chosen.url.slice(0, chosen.url.lastIndexOf('/', chosen.url.lastIndexOf('/') - 1)), rest: '' }));
+    return [...requested, ...this.levels()];
   });
 
   constructor() {

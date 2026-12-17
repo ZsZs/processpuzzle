@@ -22,7 +22,7 @@ import { EDGE_ROUTING_CHOICES, EdgeRoutingChoice } from './edge-routing-options'
  * depend on whether an ancestor happens to be transformed.
  */
 @Component({
-  selector: 'pp-edge-routing-menu',
+  selector: 'pp-workflow-edge-routing-menu',
   standalone: true,
   imports: [TranslocoPipe],
   host: {
@@ -96,7 +96,7 @@ import { EDGE_ROUTING_CHOICES, EdgeRoutingChoice } from './edge-routing-options'
     }
   `,
 })
-export class EdgeRoutingMenuComponent {
+export class WorkflowEdgeRoutingMenuComponent {
   /** Where to appear, as an offset inside the canvas. */
   readonly x = input.required<number>();
   readonly y = input.required<number>();

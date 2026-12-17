@@ -1,11 +1,13 @@
 import { patchState, signalStore, signalStoreFeature, withHooks, withMethods, withProps, withState } from '@ngrx/signals';
 import { inject } from '@angular/core';
-import { ActivatedRoute, ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
+import { ActivatedRoute, ActivatedRouteSnapshot, NavigationEnd, NavigationSkipped, Router } from '@angular/router';
 import { BaseUrlSegments } from './base-url-segments';
 import { NavigatorCommand, type NavigationPayload } from './navigation-payload';
 import { EntityRouteRegistry } from './entity-route.registry';
 import { withDevtools } from '@angular-architects/ngrx-toolkit';
 import { type EmbeddedBreadcrumbLevel, readEmbeddedBreadcrumb } from '../base-entity-embedded/embedded-route-context';
+import { choose, createsEntityOf, isComplete, openListUrl, requestFor, restoredRequest, segmentsOf, staysInChain, staysUnderChosen, targetUrl, type RoutingRequest } from './routing-request';
+import { FILTER_BY_CONTEXT_ROUTE_DATA_KEY } from '../base-entity-screens/entity-screen-route-data';
 
 export enum RouteSegments {
   LIST_ROUTE = 'LIST_ROUTE',
@@ -48,6 +50,11 @@ export interface NavigationState {
   formSnapshots: Record<string, Record<string, unknown>>;
   /** Set when a picker sends the user to a list to choose from, until the router navigates on its own. */
   roundTripOpen: boolean;
+  /**
+   * The navigation waiting on context objects to be chosen (see {@link RoutingRequest}): it is carried from list to
+   * list until every object is chosen, and ends when the user navigates outside its chain.
+   */
+  routingRequest: RoutingRequest | undefined;
 }
 
 const INITIAL_NAVIGATION_STATE: NavigationState = {
@@ -64,6 +71,7 @@ const INITIAL_NAVIGATION_STATE: NavigationState = {
   returnToStack: [],
   formSnapshots: {},
   roundTripOpen: false,
+  routingRequest: undefined,
 };
 
 export function snakeCaseName(entityName: string) {
@@ -302,13 +310,13 @@ export const BaseFormNavigatorSingletonStore = signalStore(
      * `UrlTree.toString()` re-serializes with Angular's default — so both sides land in one canonical,
      * undecorated form and this store never has to know which serializer is installed.
      */
-    function isPendingNavigatorUrl(navigationEnd: NavigationEnd): boolean {
+    function isPendingNavigatorUrl(urls: string[]): boolean {
       if (!pendingNavigatorUrl) {
         return false;
       }
 
       const canonicalPendingUrl = canonicalUrl(pendingNavigatorUrl);
-      return [navigationEnd.url, navigationEnd.urlAfterRedirects].some((url) => canonicalUrl(url) === canonicalPendingUrl);
+      return urls.some((url) => canonicalUrl(url) === canonicalPendingUrl);
     }
 
     /** The URL as the router itself reads it, stripped of anything the application's serializer adds. */
@@ -323,13 +331,103 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       return pathOf(canonicalUrl(url)) === pathOf(canonicalUrl(listUrl));
     }
 
+    /**
+     * Starts a routing request when `url` names a context object to choose, and opens the list that offers the first
+     * one. Returns `false`, doing nothing, for a URL that needs no context.
+     */
+    async function startRoutingRequest(url: string): Promise<boolean> {
+      const listUrl = beginRoutingRequest(url);
+      if (listUrl === undefined) return false;
+      await navigate(listUrl);
+      return true;
+    }
+
+    /**
+     * Records the routing request for `url` and returns the list that offers its first object, without navigating: a
+     * guard redirects there. `undefined`, with nothing recorded, for a URL that needs no context object.
+     */
+    function beginRoutingRequest(url: string): string | undefined {
+      const request = requestFor(canonicalUrl(url));
+      if (!request) return undefined;
+      patchState(store, { routingRequest: request });
+      const listUrl = openListUrl(request) ?? targetUrl(request);
+      // The redirect to the list is the store's own navigation, so it keeps the request (see leaveRoutingChainIfOutside).
+      pendingNavigatorUrl = listUrl;
+      return listUrl;
+    }
+
+    /**
+     * Records the object chosen for the open context object. Opens the list for the next one, or the target once every
+     * object is chosen, which finishes the request but keeps it, as the source of the chosen contexts.
+     */
+    async function chooseRoutingContext(id: string): Promise<void> {
+      const request = store.routingRequest();
+      if (!request) return;
+      const next = choose(request, id);
+      if (isComplete(next)) {
+        // A finished request stays: it is where the status bar takes the chosen objects from, until a navigation leaves them.
+        patchState(store, { routingRequest: next });
+        await navigate(targetUrl(next));
+        return;
+      }
+      patchState(store, { routingRequest: next });
+      await navigate(openListUrl(next) ?? targetUrl(next));
+    }
+
+    function clearRoutingRequest(): void {
+      patchState(store, { routingRequest: undefined });
+    }
+
+    /**
+     * Ends the request on any navigation the store did not make itself, and on one that leaves the chain. A sidenav item,
+     * the browser's back button or a typed URL is not a step of the request, even when it points inside the chain — the
+     * race list is both the step that offers a race and an item of the sidenav.
+     */
+    function leaveRoutingChainIfOutside(url: string, storeStep: boolean): void {
+      const request = store.routingRequest();
+      if (!request) return;
+      const target = canonicalUrl(url);
+      // A request still choosing is kept only by its own steps. A finished one is kept by the pages of its chosen objects,
+      // and by the store's own step into the create form of the list it ends on, which returns to that list on save.
+      const kept = isComplete(request) ? staysUnderChosen(request, target) || (storeStep && createsEntityOf(request, target)) : storeStep && staysInChain(request, target);
+      if (!kept) patchState(store, { routingRequest: undefined });
+    }
+
+    /**
+     * The request a page loaded by its URL starts with: a refresh loses the store, but the route still names the context
+     * object its list was filtered by. Restored once, on the first navigation, from the matched route.
+     */
+    function restoreRoutingRequestFromRoute(): void {
+      const chain: ActivatedRouteSnapshot[] = [];
+      for (let current: ActivatedRouteSnapshot | null = router.routerState.snapshot.root; current; current = current.firstChild) chain.push(current);
+      const contextName = chain.map((route) => route.data?.[FILTER_BY_CONTEXT_ROUTE_DATA_KEY]).find((name): name is string => typeof name === 'string' && name.length > 0);
+      if (!contextName) return;
+      const id = Object.assign({}, ...chain.map((route) => route.params))[contextName] as string | undefined;
+      const template = segmentsOf(chain.map((route) => route.routeConfig?.path ?? '').join('/'));
+      const request = id === undefined ? undefined : restoredRequest(template, contextName, id);
+      if (request && !store.routingRequest()) patchState(store, { routingRequest: request });
+    }
+
     function initializeNavigationTracking(): void {
+      let restoredOnFirstNavigation = false;
       routerEventsSubscription ??= router.events.subscribe((event) => {
+        // The router ignores a navigation to the URL it is already on and reports it only as skipped: a sidenav item
+        // that is the current page still counts as a navigation outside the store.
+        if (event instanceof NavigationSkipped) {
+          leaveRoutingChainIfOutside(event.url, isPendingNavigatorUrl([event.url]));
+          pendingNavigatorUrl = undefined;
+          return;
+        }
         if (!(event instanceof NavigationEnd)) {
           return;
         }
 
-        if (isPendingNavigatorUrl(event)) {
+        leaveRoutingChainIfOutside(event.urlAfterRedirects, isPendingNavigatorUrl([event.url, event.urlAfterRedirects]));
+        if (!restoredOnFirstNavigation) {
+          restoredOnFirstNavigation = true;
+          restoreRoutingRequestFromRoute();
+        }
+        if (isPendingNavigatorUrl([event.url, event.urlAfterRedirects])) {
           pendingNavigatorUrl = undefined;
         } else {
           clearPayloadStacks();
@@ -553,6 +651,10 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       popResponsePayload,
       pushResponsePayload,
       setEntityName,
+      beginRoutingRequest,
+      startRoutingRequest,
+      chooseRoutingContext,
+      clearRoutingRequest,
     };
   }),
   withHooks((store) => ({
@@ -597,6 +699,11 @@ export function BaseFormNavigatorStore(entityName: string) {
         popRequestPayload: navigatorStore.popRequestPayload,
         popResponsePayload: navigatorStore.popResponsePayload,
         pushResponsePayload: navigatorStore.pushResponsePayload,
+        routingRequest: navigatorStore.routingRequest,
+        startRoutingRequest: navigatorStore.startRoutingRequest,
+        beginRoutingRequest: navigatorStore.beginRoutingRequest,
+        chooseRoutingContext: navigatorStore.chooseRoutingContext,
+        clearRoutingRequest: navigatorStore.clearRoutingRequest,
       };
     }),
   );
