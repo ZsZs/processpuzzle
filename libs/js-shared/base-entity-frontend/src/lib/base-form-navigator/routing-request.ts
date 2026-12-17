@@ -95,12 +95,12 @@ export function chosenContexts(request: RoutingRequest): Array<{ name: string; i
   return [...request.chosen].sort((left, right) => left.index - right.index).map(({ index, id }) => ({ name: request.segments[index - 1], id, url: urlOf(segments.slice(0, index + 1)) }));
 }
 
-/** Whether `url` matches the last context object recorded by the request or a route beneath it. */
+/** Whether `url` matches the outermost context object recorded by the request or a route beneath it. */
 export function staysUnderChosen(request: RoutingRequest, url: string): boolean {
-  const last = chosenContexts(request).at(-1);
-  if (!last) return false;
+  const first = chosenContexts(request)[0];
+  if (!first) return false;
   const path = urlOf(segmentsOf(url));
-  return path === last.url || path.startsWith(last.url + '/');
+  return path === first.url || path.startsWith(first.url + '/');
 }
 
 /**
@@ -122,4 +122,29 @@ export function createsEntityOf(request: RoutingRequest, url: string): boolean {
   const path = segmentsOf(url);
   const index = path.indexOf(entity);
   return entity !== undefined && index >= 0 && path[index + 1] === 'new';
+}
+
+/** Whether `url` is a list that offered a context object this request already chose, such as `/race/list` once the race is chosen. */
+export function isChosenOfferList(request: RoutingRequest, url: string): boolean {
+  const segments = resolvedSegments(request);
+  const path = urlOf(segmentsOf(url));
+  return request.chosen.some(({ index }) => path === urlOf([...segments.slice(0, index), 'list']));
+}
+
+/**
+ * Whether a navigation to `url` that the navigator did not itself make still belongs to the request, so the request is
+ * kept. `previousUrl` is where the navigation came from, when known.
+ *
+ * - A finished request keeps what lies beneath its chosen context objects (details, state, workflow, the list itself) and the
+ *   create form of the entity its list shows. Any other route, like `/race/list`, is a normal one and ends the request.
+ * - A request still waiting for a choice keeps its route chain, except the lists that offered the choices already made: those
+ *   are normal routes and end it. The list that offers the open choice counts only when the navigation comes from inside
+ *   that chain (cancel/save back to it), not from a normal route such as a menu item.
+ */
+export function staysInRequest(request: RoutingRequest, url: string, previousUrl?: string): boolean {
+  if (isComplete(request)) return staysUnderChosen(request, url) || createsEntityOf(request, url);
+  if (!staysInChain(request, url) || isChosenOfferList(request, url)) return false;
+  const list = openListUrl(request);
+  if (list === undefined || previousUrl === undefined) return true;
+  return urlOf(segmentsOf(url)) !== list || staysInChain(request, previousUrl);
 }

@@ -296,12 +296,16 @@ describe('EntityListComponent', () => {
       fixture.detectChanges();
       expect(button.disabled).toBe(false);
 
-      button.click();
-      expect(choose).toHaveBeenCalledWith('2');
-
       cells()[0].click();
       fixture.detectChanges();
       expect(button.disabled).toBe(true);
+
+      cells()[0].click();
+      fixture.detectChanges();
+      expect(button.disabled).toBe(false);
+
+      button.click();
+      expect(choose).toHaveBeenCalledWith('2');
     });
 
     it('chooses the row for the routing request on double-click and on Enter', async () => {
@@ -313,6 +317,23 @@ describe('EntityListComponent', () => {
 
       expect(choose).toHaveBeenCalledTimes(2);
       expect(choose).toHaveBeenCalledWith('1');
+    });
+
+    it('leaves no selected or current row behind once the object is chosen, so the status bar does not keep it', async () => {
+      const { fixture, store, choose } = await setupWithRoutingRequest();
+      const cells = fixture.nativeElement.querySelectorAll('td.mat-mdc-cell:not(.mat-column-select)') as NodeListOf<HTMLElement>;
+      const button = fixture.nativeElement.querySelector('[data-testid="testEntity-set-active-context"]') as HTMLButtonElement;
+
+      cells[2].click();
+      fixture.detectChanges();
+      expect(store.selectedEntities()).toHaveLength(1);
+      expect(store.currentEntity()).toBeDefined();
+
+      button.click();
+
+      expect(choose).toHaveBeenCalledWith('2');
+      expect(store.selectedEntities()).toEqual([]);
+      expect(store.currentEntity()).toBeUndefined();
     });
   });
 
