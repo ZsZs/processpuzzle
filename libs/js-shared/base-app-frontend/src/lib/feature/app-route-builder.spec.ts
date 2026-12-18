@@ -64,6 +64,16 @@ describe('buildAppRoutes', () => {
     expect(open?.children?.map((child) => child.path)).toEqual([':id']);
   });
 
+  it('keeps context-aware widget routes outside entity screens while retaining dynamic context placeholders', async () => {
+    const race = new RouteDefinition({ path: 'race', title: 'Race', kind: 'ENTITY', entityName: 'Race' });
+    const routes = await buildAppRoutes({ routes: [race, ...routeDefinitions('race/unknown/lap/unknown/start')] }, renderRoute);
+    const start = routes.find((route) => route.path === 'race/:contextObject1/lap/:contextObject3/start');
+
+    expect(routes.map((route) => route.path).sort()).toEqual(['race', 'race/:contextObject1/lap/:contextObject3/start']);
+    expect(routes.find((route) => route.path === 'race')?.children).toBeUndefined();
+    expect(start?.canActivate).toContain(routingRequestGuard);
+  });
+
   it('folds a prefix nobody authored into the paths of its descendants rather than inventing a parent', async () => {
     const routes = await buildAppRoutes({ routes: routeDefinitions('claims/open', 'claims/closed') }, renderRoute);
 
