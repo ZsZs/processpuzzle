@@ -103,6 +103,16 @@ describe('embedded-aggregate', () => {
       expect(indexOfRow(regions, 'sidenav')).toBe(-1);
     });
 
+    it('prefers a stable id and falls back to the legacy key only when absent', () => {
+      const marks = [{ kind: 'windward' }, { id: 'mark-2', kind: 'windward' }];
+
+      expect(rowId(marks[0], 'id', 'kind')).toBe('windward');
+      expect(rowId(marks[1], 'id', 'kind')).toBe('mark-2');
+      expect(indexOfRow(marks, 'windward', 'id', 'kind')).toBe(0);
+      expect(indexOfRow(marks, 'mark-2', 'id', 'kind')).toBe(1);
+      expect(rowId({ id: '', kind: 'windward' }, 'id', 'kind')).toBe('windward');
+    });
+
     it('yields an empty id for a row whose key field is unset', () => {
       expect(rowId({}, undefined)).toBe('');
       expect(rowId({ id: 'a' }, 'type')).toBe('');

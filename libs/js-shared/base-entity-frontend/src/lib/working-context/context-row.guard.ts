@@ -58,7 +58,7 @@ async function rowExists(route: ActivatedRouteSnapshot, key: string): Promise<bo
 
   // The chain ends in the row itself; the context of its collection is that of the chain without the row's key.
   const context = resolveEmbeddedRouteContext([...chain.slice(0, -1), { ...chain[chain.length - 1], entityId: undefined }], payload, descriptorOf);
-  return !!context && !!findRow(readRows(payload, context.path, context.attrName), key, context.referenceIdField);
+  return !!context && !!findRow(readRows(payload, context.path, context.attrName), key, context.referenceIdField, context.referenceIdFieldFallback);
 }
 
 /**

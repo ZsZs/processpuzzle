@@ -11,6 +11,7 @@ import { EmbeddedRow } from '../../base-entity-embedded/embedded-aggregate';
 import { EmbeddedAggregateAccessor } from '../../base-entity-embedded/embedded-aggregate.accessor';
 import type { EmbeddedBreadcrumbLevel } from '../../base-entity-embedded/embedded-route-context';
 import { BASE_ENTITY_FACADE_REGISTRY } from '../../base-entity-facade/base-entity-facade-registry';
+import { ForeignKeyLabels } from '../foreign-key/foreign-key-labels';
 import { BaseFormNavigatorSingletonStore } from '../../base-form-navigator/base-form-navigator.store';
 import { TestEntity } from '../../test-entity';
 import { setupFormControlTest } from '../../../test-setup';
@@ -67,6 +68,7 @@ async function setupList({
   navigator,
   dialog,
   stagedDocument,
+  foreignKeyLabels,
 }: {
   config?: BaseEntityAttrDescriptor;
   descriptor?: BaseEntityDescriptor;
@@ -79,6 +81,7 @@ async function setupList({
   breadcrumb?: EmbeddedBreadcrumbLevel[];
   navigator?: Partial<Record<'navigateToEmbedded', unknown>>;
   dialog?: MockProxy<MatDialog>;
+  foreignKeyLabels?: Pick<ForeignKeyLabels, 'labelOf'>;
   /** Set, the containing document is resolved, and says whether it holds staged child changes. */
   stagedDocument?: boolean;
 } = {}) {
@@ -89,6 +92,7 @@ async function setupList({
   // The stub stands in for the whole navigator, so it has to carry the breadcrumb the control reads as well.
   if (navigator) providers.push({ provide: BaseFormNavigatorSingletonStore, useValue: { breadcrumb: signal(breadcrumb), ...navigator } });
   if (dialog) providers.push({ provide: MatDialog, useValue: dialog });
+  if (foreignKeyLabels) providers.push({ provide: ForeignKeyLabels, useValue: foreignKeyLabels });
   if (stagedDocument !== undefined) {
     const rootStore = { entities: signal([]), hasStagedChanges: vi.fn((id: string) => stagedDocument && id === 'parent-1') };
     const accessor = { rootStoreFor: () => rootStore, resolve: () => ({ context: { rootId: 'parent-1' }, rootStore }) };
@@ -228,6 +232,41 @@ describe('EmbeddedComponentsListComponent', () => {
       const { component } = await setupList();
 
       expect(component.displayName({}, 1)).toBe(`${EMBEDDED_ENTITY_NAME} 2`);
+    });
+
+    it('shows the linked identifying name for an identifying foreign key', async () => {
+      const kind = new BaseEntityAttrDescriptor('kind', FormControlType.FOREIGN_KEY, 'Kind', undefined, true);
+      kind.linkedEntityType = 'Field mark kind';
+      const descriptor = new BaseEntityDescriptor({
+        attrDescriptors: [kind],
+        entityName: EMBEDDED_ENTITY_NAME,
+        entityTitle: EMBEDDED_ENTITY_NAME,
+        componentParent: PARENT_ENTITY_NAME,
+        isEmbedded: true,
+      });
+      const labels = { labelOf: vi.fn(() => 'Windward mark') };
+      const row = { id: 'mark-1', kind: 'kind-1' };
+      const { component } = await setupList({ descriptor, store: makeEmbeddedStore([row]), foreignKeyLabels: labels });
+
+      expect(component.displayName(row, 0)).toBe('Windward mark');
+      expect(labels.labelOf).toHaveBeenCalledWith('Field mark kind', 'kind-1', undefined, undefined);
+    });
+  });
+
+  describe('stable embedded row identity', () => {
+    it('assigns unique IDs to legacy rows that only have a repeated foreign-key value', async () => {
+      const config = makeConfig('id');
+      Reflect.set(config, 'referenceIdFieldFallback', 'kind');
+      const rows: EmbeddedRow[] = [{ kind: 'kind-1' }, { kind: 'kind-1' }];
+      const { component, fixture } = await setupList({ config, store: makeEmbeddedStore(rows) });
+
+      fixture.detectChanges();
+
+      const ids = rows.map((row) => Reflect.get(row, 'id'));
+      expect(ids).toEqual(expect.arrayContaining([expect.any(String), expect.any(String)]));
+      expect(new Set(ids).size).toBe(2);
+      expect(rows.map((row) => component.rowKey(row))).toEqual(ids);
+      expect(component.formGroup.get('embeddedComponents')?.dirty).toBe(true);
     });
   });
 

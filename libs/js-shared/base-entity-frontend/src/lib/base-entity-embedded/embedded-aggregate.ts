@@ -77,19 +77,22 @@ export function writeRows(root: unknown, path: EmbeddedPath, attrName: string, r
  * `id` directly, so that a lookup and the URL segment that arrives back cannot drift apart on an entity
  * keyed by something else — `App Region` has no `id` at all and is identified by `type`.
  */
-export function indexOfRow(rows: readonly EmbeddedRow[], id: string, referenceIdField?: string): number {
+export function indexOfRow(rows: readonly EmbeddedRow[], id: string, referenceIdField?: string, fallbackReferenceIdField?: string): number {
   if (!id) return -1;
-  return rows.findIndex((row) => rowId(row, referenceIdField) === id);
+  return rows.findIndex((row) => rowId(row, referenceIdField, fallbackReferenceIdField) === id);
 }
 
-export function findRow(rows: readonly EmbeddedRow[], id: string, referenceIdField?: string): EmbeddedRow | undefined {
-  const index = indexOfRow(rows, id, referenceIdField);
+export function findRow(rows: readonly EmbeddedRow[], id: string, referenceIdField?: string, fallbackReferenceIdField?: string): EmbeddedRow | undefined {
+  const index = indexOfRow(rows, id, referenceIdField, fallbackReferenceIdField);
   return index < 0 ? undefined : rows[index];
 }
 
-/** The value that identifies `row` in a URL segment — its `referenceIdField`, defaulting to `id`. */
-export function rowId(row: EmbeddedRow, referenceIdField?: string): string {
-  const value = (row as Payload)[referenceIdField ?? 'id'];
+/** The value that identifies `row` in a URL segment — its primary field, then a legacy fallback field if absent. */
+export function rowId(row: EmbeddedRow, referenceIdField?: string, fallbackReferenceIdField?: string): string {
+  const payload = row as Payload;
+  const primaryValue = payload[referenceIdField ?? 'id'];
+  let value = primaryValue;
+  if ((value === undefined || value === null || value === '') && fallbackReferenceIdField) value = payload[fallbackReferenceIdField];
   return value === undefined || value === null ? '' : String(value);
 }
 
@@ -98,8 +101,8 @@ export function appendRow(rows: readonly EmbeddedRow[], row: EmbeddedRow): Embed
 }
 
 /** Replaces the row identified by `id`; appends when it is not there yet, so an add and a re-save agree. */
-export function replaceRow(rows: readonly EmbeddedRow[], id: string, row: EmbeddedRow, referenceIdField?: string): EmbeddedRow[] {
-  const index = indexOfRow(rows, id, referenceIdField);
+export function replaceRow(rows: readonly EmbeddedRow[], id: string, row: EmbeddedRow, referenceIdField?: string, fallbackReferenceIdField?: string): EmbeddedRow[] {
+  const index = indexOfRow(rows, id, referenceIdField, fallbackReferenceIdField);
   if (index < 0) return appendRow(rows, row);
 
   const updatedRows = [...rows];
@@ -107,8 +110,8 @@ export function replaceRow(rows: readonly EmbeddedRow[], id: string, row: Embedd
   return updatedRows;
 }
 
-export function removeRow(rows: readonly EmbeddedRow[], id: string, referenceIdField?: string): EmbeddedRow[] {
-  const index = indexOfRow(rows, id, referenceIdField);
+export function removeRow(rows: readonly EmbeddedRow[], id: string, referenceIdField?: string, fallbackReferenceIdField?: string): EmbeddedRow[] {
+  const index = indexOfRow(rows, id, referenceIdField, fallbackReferenceIdField);
   if (index < 0) return [...rows];
 
   return rows.filter((_, candidateIndex) => candidateIndex !== index);
@@ -120,8 +123,8 @@ export function removeRow(rows: readonly EmbeddedRow[], id: string, referenceIdF
  * Used by an `ordered` list, which saves the result through its owner's form rather than writing it here.
  * An unknown id leaves the rows as they are; `toIndex` is clamped to the array.
  */
-export function moveRow(rows: readonly EmbeddedRow[], id: string, toIndex: number, referenceIdField?: string): EmbeddedRow[] {
-  const fromIndex = indexOfRow(rows, id, referenceIdField);
+export function moveRow(rows: readonly EmbeddedRow[], id: string, toIndex: number, referenceIdField?: string, fallbackReferenceIdField?: string): EmbeddedRow[] {
+  const fromIndex = indexOfRow(rows, id, referenceIdField, fallbackReferenceIdField);
   if (fromIndex < 0) return [...rows];
 
   const target = Math.min(Math.max(toIndex, 0), rows.length - 1);

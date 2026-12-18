@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { FormControlType } from '../base-entity/abstact-attr.descriptor';
+import { BaseEntityAttrDescriptor } from '../base-entity/base-entity-attr.descriptor';
 import { FlexboxDescriptor, FlexDirection } from '../base-entity/flexboxDescriptor';
 import { filterAttributeDescriptors } from '../base-entity/filter-attr-descriptor';
 import { controlTypeOf, descriptorOf, referenceIdFieldOf } from './dynamic-entity.descriptor';
+import { dynamicEntityTypeOf } from './dynamic-entity.facade';
 import { EntityDefinition } from './entity-definition';
 import { definitionLookup, ORDER_DEFINITION, ORDER_LINE_DEFINITION } from './test-entity-definition';
 
@@ -366,6 +368,51 @@ describe('referenceIdFieldOf', () => {
 
   it('falls back to id when the attribute names no child at all', () => {
     expect(referenceIdFieldOf({ code: 'rows', formControlType: 'EMBEDDED_COMPONENTS' }, lookup)).toBe('id');
+  });
+
+  it('uses a stable id for an embedded child titled by a foreign key and keeps the reference as a legacy fallback', () => {
+    const child: EntityDefinition = {
+      code: 'field-mark',
+      name: 'Field mark',
+      isEmbedded: true,
+      componentParents: ['lap'],
+      attributes: [{ code: 'kind', formControlType: 'FOREIGN_KEY', isLinkToDetails: true }],
+    };
+    const parent: EntityDefinition = {
+      code: 'lap',
+      name: 'Lap',
+      attributes: [{ code: 'fieldMarks', formControlType: 'EMBEDDED_COMPONENTS', linkedEntityType: 'field-mark' }],
+    };
+    const fieldMarks = descriptorOf(parent, definitionLookup([child, parent])).attrDescriptors[0] as BaseEntityAttrDescriptor;
+
+    expect(fieldMarks.referenceIdField).toBe('id');
+    expect(Reflect.get(fieldMarks, 'referenceIdFieldFallback')).toBe('kind');
+  });
+
+  it('gives each new embedded record a stable unique id', () => {
+    const entityType = dynamicEntityTypeOf({
+      code: 'field-mark',
+      name: 'Field mark',
+      isEmbedded: true,
+      attributes: [{ code: 'kind', formControlType: 'FOREIGN_KEY', isLinkToDetails: true }],
+    });
+    const first = new entityType();
+    const second = new entityType();
+
+    expect(first.id).toEqual(expect.any(String));
+    expect(second.id).toEqual(expect.any(String));
+    expect(first.id).not.toBe(second.id);
+  });
+
+  it('leaves other embedded entities on their existing identifying field', () => {
+    const entityType = dynamicEntityTypeOf({
+      code: 'app-region',
+      name: 'App Region',
+      isEmbedded: true,
+      attributes: [{ code: 'type', formControlType: 'TEXT', isLinkToDetails: true }],
+    });
+
+    expect(new entityType().id).toBeUndefined();
   });
 
 describe('descriptorOf dateFormat', () => {
