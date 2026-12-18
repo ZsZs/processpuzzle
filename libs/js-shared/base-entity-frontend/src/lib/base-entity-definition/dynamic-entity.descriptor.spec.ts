@@ -294,6 +294,7 @@ describe('controlTypeOf', () => {
     ['DIMENSIONS', FormControlType.DIMENSIONS],
     ['ARTIFACT', FormControlType.ARTIFACT],
     ['AVATAR', FormControlType.AVATAR],
+    ['STATIC_IMAGE', FormControlType.STATIC_IMAGE],
     ['FOREIGN_KEY', FormControlType.FOREIGN_KEY],
     ['EMBEDDED_COMPONENTS', FormControlType.EMBEDDED_COMPONENTS],
     ['EMBEDDED_LIST', FormControlType.EMBEDDED_LIST],

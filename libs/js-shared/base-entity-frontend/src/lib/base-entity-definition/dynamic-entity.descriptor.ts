@@ -35,6 +35,7 @@ const CONTROL_TYPES: Readonly<Record<string, FormControlType>> = {
   ADDRESS: FormControlType.ADDRESS,
   ARTIFACT: FormControlType.ARTIFACT,
   AVATAR: FormControlType.AVATAR,
+  STATIC_IMAGE: FormControlType.STATIC_IMAGE,
   BOOLEAN: FormControlType.CHECKBOX,
   CALCULATED: FormControlType.CALCULATED,
   CHECKBOX: FormControlType.CHECKBOX,
