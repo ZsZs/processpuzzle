@@ -7,6 +7,8 @@ export enum FormControlType {
   ADDRESS = 'ADDRESS',
   ARTIFACT = 'ARTIFACT',
   AVATAR = 'AVATAR',
+  /** A static image reference stored as text and previewed inline. */
+  STATIC_IMAGE = 'STATIC_IMAGE',
   /**
    * A value a calculation derives. Read-only; shows what the calculation would produce from the form's unsaved
    * state. Rendered by the component registered under `ENTITY_CALCULATED_CONTROL`, a plain label without one.

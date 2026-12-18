@@ -119,6 +119,7 @@ export class EntityStateControlComponent<Entity extends BaseEntity> extends Base
   private async loadState(): Promise<void> {
     const machine = await this.governed.machineFor(this.entityName());
     this.machine.set(machine);
+    if (this.descriptorRegistry.getDescriptor(this.entityName())?.isEmbedded) return;
     const objectId = this.entity().id;
     if (machine && objectId) {
       this.objectState.set(await firstValueFrom(this.objectStates.findState(machine.entityName, objectId)).catch(() => undefined));

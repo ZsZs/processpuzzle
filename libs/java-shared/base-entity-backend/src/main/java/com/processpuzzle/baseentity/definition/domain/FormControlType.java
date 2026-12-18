@@ -24,6 +24,8 @@ public enum FormControlType {
     RELATED_ENTITIES,
     ARTIFACT,
     AVATAR,
+    /** A text reference to a static image, previewed inline (for example {@code module:images/mark.svg}). */
+    STATIC_IMAGE,
     /**
      * An append-only history of rich-text comments: valueKind REFERENCE, multi-valued, no linkedEntityType.
      * Each entry is {@code {author, authorId?, createdAt, content}} with Tiptap JSON content.

@@ -1356,6 +1356,7 @@ components:
         - RELATED_ENTITIES
         - ARTIFACT
         - AVATAR
+        - STATIC_IMAGE
         - COMMENTS
         - ADDRESS
         - GEO_LOCATION

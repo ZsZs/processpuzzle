@@ -8,6 +8,7 @@ import { AbstractControl, FormArray, FormControl, FormGroup, Validators } from '
 import { KeyValuePairComponent } from './key-value-pair/key-value-pair.component';
 import { ArtifactComponent } from './artifact/artifact.component';
 import { AvatarComponent } from './avatar/avatar.component';
+import { StaticImageComponent } from './static-image/static-image.component';
 import { LabelComponent } from './label/label.component';
 import { DatepickerComponent } from './datepicker/datepicker.component';
 import { ForeignKeyComponent } from './foreign-key/foreign-key.component';
@@ -48,6 +49,7 @@ const FORM_CONTROL_COMPONENTS: Readonly<Partial<Record<FormControlType, AnyFormC
   [FormControlType.ADDRESS]: AddressComponent,
   [FormControlType.ARTIFACT]: ArtifactComponent,
   [FormControlType.AVATAR]: AvatarComponent,
+  [FormControlType.STATIC_IMAGE]: StaticImageComponent,
   [FormControlType.CHECKBOX]: CheckboxComponent,
   [FormControlType.COMMENTS]: CommentsComponent,
   [FormControlType.GEO_LOCATION]: GeoLocationComponent,
