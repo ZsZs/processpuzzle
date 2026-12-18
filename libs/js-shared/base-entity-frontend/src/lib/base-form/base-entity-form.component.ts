@@ -91,6 +91,7 @@ export class BaseEntityFormComponent<Entity extends BaseEntity> implements OnIni
   private readonly dialog = inject(MatDialog);
   private readonly unsavedChanges = inject(UnsavedChangesRegistry);
   private unregisterUnsavedChanges: (() => void) | undefined;
+  private readonly submitting = signal(false);
   /** Set by Cancel, Delete and a finished Save: leaving is then intended, so the guard stays silent. */
   private leaveWithoutAsking = false;
   private rules: EvaluatableRule[] = [];
@@ -103,7 +104,7 @@ export class BaseEntityFormComponent<Entity extends BaseEntity> implements OnIni
     const formEvents = toSignal(this.baseEntityForm.events, { initialValue: null });
     this.saveDisabled = computed(() => {
       formEvents(); // establishes the reactive dependency; child setValue()/markAsDirty() bubble value/status events to the parent group
-      return this.baseEntityForm.invalid || !this.baseEntityForm.dirty || this.isAbstract() || this.isReadOnly() || this.hasErrorViolations();
+      return this.baseEntityForm.invalid || !this.baseEntityForm.dirty || this.isAbstract() || this.isReadOnly() || this.hasErrorViolations() || this.submitting();
     });
     this.hasUnsavedChanges = computed(() => {
       formEvents();
@@ -168,26 +169,31 @@ export class BaseEntityFormComponent<Entity extends BaseEntity> implements OnIni
 
   async onSubmit() {
     // The button is disabled; Enter in a field submits the form regardless.
-    if (this.isReadOnly()) return;
-    const pendingTransition = this.pendingStateTransition();
-    const objectToSave = { ...this.entity(), ...this.baseEntityForm.value };
-    this.evaluateRules(objectToSave);
-    if (this.hasErrorViolations()) return;
-    this.store().setCurrentEntity(undefined);
-    let saved: Entity | undefined;
-    if (this.isNewObject()) saved = await this.store().add(objectToSave);
-    else if (!pendingTransition || this.hasOrdinaryChanges(new Set(this.stateAttributes().map((attribute) => attribute.attrName)))) saved = await this.store().update(objectToSave);
-    else saved = this.entity();
-    // Refused — by a rule the server enforces, a conflict, the network: the edits stay on the form, and the
-    // store's error says why.
-    if (saved === undefined) {
-      this.restoreCurrentEntityAfterFailedSave();
-      return;
+    if (this.isReadOnly() || this.submitting()) return;
+    this.submitting.set(true);
+    try {
+      const pendingTransition = this.pendingStateTransition();
+      const objectToSave = { ...this.entity(), ...this.baseEntityForm.value };
+      this.evaluateRules(objectToSave);
+      if (this.hasErrorViolations()) return;
+      this.store().setCurrentEntity(undefined);
+      let saved: Entity | undefined;
+      if (this.isNewObject()) saved = await this.store().add(objectToSave);
+      else if (!pendingTransition || this.hasOrdinaryChanges(new Set(this.stateAttributes().map((attribute) => attribute.attrName)))) saved = await this.store().update(objectToSave);
+      else saved = this.entity();
+      // Refused — by a rule the server enforces, a conflict, the network: the edits stay on the form, and the
+      // store's error says why.
+      if (saved === undefined) {
+        this.restoreCurrentEntityAfterFailedSave();
+        return;
+      }
+      if (pendingTransition && !(await this.firePendingStateTransition(saved, pendingTransition))) return;
+      // Saved: should navigating away fail, the form must not keep offering Save for edits already persisted.
+      this.baseEntityForm.markAsPristine();
+      await this.navigateBack();
+    } finally {
+      this.submitting.set(false);
     }
-    if (pendingTransition && !(await this.firePendingStateTransition(saved, pendingTransition))) return;
-    // Saved: should navigating away fail, the form must not keep offering Save for edits already persisted.
-    this.baseEntityForm.markAsPristine();
-    await this.navigateBack();
   }
 
   /** The route's `canDeactivate` question: asks the user before unsaved changes are thrown away. */
