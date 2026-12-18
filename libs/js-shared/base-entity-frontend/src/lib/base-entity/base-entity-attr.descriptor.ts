@@ -117,6 +117,8 @@ export class BaseEntityAttrDescriptor extends AbstractAttrDescriptor {
    */
   pattern?: string;
   referenceIdField?: string = 'id';
+  /** `EMBEDDED_COMPONENTS` only: a legacy key used while older rows have no stable `id` yet. */
+  referenceIdFieldFallback?: string;
   /**
    * `EMBEDDED_COMPONENTS` only: the rows' order means something — widgets render in it, nav items are listed
    * in it — so the list lets the user reorder them. The order is the array's, so it needs nothing from the

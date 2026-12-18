@@ -1,5 +1,6 @@
 import { ActivatedRouteSnapshot } from '@angular/router';
 import { BaseEntityDescriptor } from '../base-entity/base-entity.descriptor';
+import type { BaseEntityAttrDescriptor } from '../base-entity/base-entity-attr.descriptor';
 import { BaseUrlSegments } from '../base-form-navigator/base-url-segments';
 import { ENTITY_NAME_ROUTE_DATA_KEY } from '../base-form-navigator/entity-route.registry';
 import { WORKING_CONTEXT_ID_PARAM, WORKING_CONTEXT_ROUTE_DATA_KEY, workingContextOfRoute } from '../working-context/working-context.url';
@@ -38,6 +39,7 @@ export interface EmbeddedRouteContext {
   attrName: string;
   entityName: string;
   referenceIdField?: string;
+  referenceIdFieldFallback?: string;
 }
 
 /**
@@ -174,8 +176,19 @@ export function resolveEmbeddedRouteContext(levels: readonly EmbeddedRouteLevel[
   if (levels.length < 2) return undefined;
 
   const [root, ...embeddedLevels] = levels;
-  if (!root.entityId) return undefined;
+  const rootId = root.entityId;
+  if (!rootId) return undefined;
 
+  return resolveEmbeddedLevels(root, rootId, embeddedLevels, rootPayload, descriptorOf);
+}
+
+function resolveEmbeddedLevels(
+  root: EmbeddedRouteLevel,
+  rootId: string,
+  embeddedLevels: readonly EmbeddedRouteLevel[],
+  rootPayload: unknown,
+  descriptorOf: (entityName: string) => BaseEntityDescriptor | undefined,
+): EmbeddedRouteContext | undefined {
   const path: EmbeddedPathStep[] = [];
   let ownerEntityName = root.entityName;
 
@@ -186,20 +199,11 @@ export function resolveEmbeddedRouteContext(levels: readonly EmbeddedRouteLevel[
 
     const isDeepestLevel = levelIndex === embeddedLevels.length - 1;
     if (isDeepestLevel) {
-      return {
-        rootEntityName: root.entityName,
-        rootId: root.entityId,
-        ...(root.workingContext === undefined ? {} : { viaWorkingContext: root.workingContext }),
-        path,
-        attrName: attrDescriptor.attrName,
-        entityName: level.entityName,
-        referenceIdField: attrDescriptor.referenceIdField,
-      };
+      return contextForLevel(root, rootId, level, path, attrDescriptor);
     }
 
     // An intermediate level is an owner, so its own row has to be located before the walk can go deeper.
-    const rows = readRows(rootPayload, path, attrDescriptor.attrName);
-    const index = level.entityId === undefined ? -1 : indexOfRow(rows, level.entityId, attrDescriptor.referenceIdField);
+    const index = intermediateLevelIndex(rootPayload, path, level, attrDescriptor);
     if (index < 0) return undefined;
 
     path.push({ attrName: attrDescriptor.attrName, index });
@@ -207,4 +211,35 @@ export function resolveEmbeddedRouteContext(levels: readonly EmbeddedRouteLevel[
   }
 
   return undefined;
+}
+
+function intermediateLevelIndex(
+  rootPayload: unknown,
+  path: EmbeddedPath,
+  level: EmbeddedRouteLevel,
+  attrDescriptor: BaseEntityAttrDescriptor,
+): number {
+  if (level.entityId === undefined) return -1;
+  const rows = readRows(rootPayload, path, attrDescriptor.attrName);
+  return indexOfRow(rows, level.entityId, attrDescriptor.referenceIdField, attrDescriptor.referenceIdFieldFallback);
+}
+
+function contextForLevel(
+  root: EmbeddedRouteLevel,
+  rootId: string,
+  level: EmbeddedRouteLevel,
+  path: EmbeddedPath,
+  attrDescriptor: BaseEntityAttrDescriptor,
+): EmbeddedRouteContext {
+  const context: EmbeddedRouteContext = {
+    rootEntityName: root.entityName,
+    rootId,
+    path,
+    attrName: attrDescriptor.attrName,
+    entityName: level.entityName,
+    referenceIdField: attrDescriptor.referenceIdField,
+  };
+  if (root.workingContext !== undefined) context.viaWorkingContext = root.workingContext;
+  if (attrDescriptor.referenceIdFieldFallback !== undefined) context.referenceIdFieldFallback = attrDescriptor.referenceIdFieldFallback;
+  return context;
 }

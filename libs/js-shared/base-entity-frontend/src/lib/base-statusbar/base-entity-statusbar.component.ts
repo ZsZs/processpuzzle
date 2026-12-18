@@ -285,9 +285,9 @@ export class BaseEntityStatusbarComponent implements OnInit {
     const currentEntity = store?.currentEntity() as Record<string, unknown> | undefined;
     if (level.entityId === undefined) return currentEntity;
 
-    const referenceIdField = ownerDescriptor?.embeddedAttrFor(level.entityName)?.referenceIdField;
+    const embeddedAttribute = ownerDescriptor?.embeddedAttrFor(level.entityName);
     const rows = (store?.entities() ?? []) as Record<string, unknown>[];
-    return rows.find((row) => rowId(row, referenceIdField) === level.entityId) ?? currentEntity;
+    return rows.find((row) => rowId(row, embeddedAttribute?.referenceIdField, embeddedAttribute?.referenceIdFieldFallback) === level.entityId) ?? currentEntity;
   }
 
   /**

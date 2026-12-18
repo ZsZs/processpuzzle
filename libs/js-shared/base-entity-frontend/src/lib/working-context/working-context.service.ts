@@ -170,7 +170,7 @@ export class WorkingContextService {
 
     const attr = this.rowsAttrOf(definition, this.current(definition.parent ?? '')?.definition);
     const owner = this.current(definition.parent ?? '')?.entity;
-    return attr && owner ? readRows(owner, [], attr.attrName).map((row) => ({ id: rowId(row, attr.referenceIdField), entity: row as Record<string, unknown> })) : [];
+    return attr && owner ? readRows(owner, [], attr.attrName).map((row) => ({ id: rowId(row, attr.referenceIdField, attr.referenceIdFieldFallback), entity: row as Record<string, unknown> })) : [];
   }
 
   /** Remembers the URL a user asked for while no context object was known; {@link takeTarget} hands it back once one is chosen. */
@@ -362,7 +362,7 @@ export class WorkingContextService {
   private rowEntity(definition: WorkingContextDefinition, id: string, owner: ActiveWorkingContext | undefined): Record<string, unknown> | undefined {
     const attr = this.rowsAttrOf(definition, owner?.definition);
     if (!attr || !owner?.entity || owner.name !== definition.parent) return undefined;
-    return findRow(readRows(owner.entity, [], attr.attrName), id, attr.referenceIdField) as Record<string, unknown> | undefined;
+    return findRow(readRows(owner.entity, [], attr.attrName), id, attr.referenceIdField, attr.referenceIdFieldFallback) as Record<string, unknown> | undefined;
   }
 
   private stateKey(context: ActiveWorkingContext): string {

@@ -6,12 +6,16 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { filter } from 'rxjs';
+import { v4 as uuidv4 } from 'uuid';
+import { FormControlType } from '../../base-entity/abstact-attr.descriptor';
 import { BaseEntity } from '../../base-entity/base-entity';
+import { filterAttributeDescriptors } from '../../base-entity/filter-attr-descriptor';
 import { EmbeddedRow, moveRow, rowId } from '../../base-entity-embedded/embedded-aggregate';
 import { EmbeddedAggregateAccessor } from '../../base-entity-embedded/embedded-aggregate.accessor';
 import { BaseEntityStoreApi } from '../../base-entity-store/base-entity.store';
 import { BaseUrlSegments } from '../../base-form-navigator/base-url-segments';
 import { DeleteConfirmationDialog, DeleteConfirmationDialogData } from '../../dialogs/delete-confirmation.dialog';
+import { ForeignKeyLabels } from '../foreign-key/foreign-key-labels';
 import { EntityLabelPipe, translateLabel } from '../../i18n/entity-label.pipe';
 import { BaseFormControlComponent } from '../base-form-control.component';
 import { EmbeddedComponentRefComponent } from './embedded-component-ref.component';
@@ -95,6 +99,7 @@ export class EmbeddedComponentsListComponent<Entity extends BaseEntity> extends 
   private readonly dialog = inject(MatDialog);
   private readonly transloco = inject(TranslocoService);
   private readonly aggregateAccessor = inject(EmbeddedAggregateAccessor);
+  private readonly foreignKeyLabels = inject(ForeignKeyLabels);
   private readonly componentStore = computed<BaseEntityStoreApi<BaseEntity> | undefined>(() => this.descriptorRegistry.getStore<BaseEntityStoreApi<BaseEntity>>(this.linkedEntityName()));
 
   /**
@@ -133,20 +138,29 @@ export class EmbeddedComponentsListComponent<Entity extends BaseEntity> extends 
     super();
     this.registerRowReload();
     this.registerFormControlSync();
+    this.registerStableRowIds();
   }
 
   ngOnInit(): void {
     this.assertContainmentContract();
+    this.assignMissingStableIds();
   }
 
   rowKey(row: EmbeddedRow): string {
-    return rowId(row, this.config().referenceIdField);
+    return rowId(row, this.config().referenceIdField, this.config().referenceIdFieldFallback);
   }
 
   /** The child's identifying text, falling back to whatever identifies it at all, then to its position. */
   displayName(row: EmbeddedRow, index: number): string {
-    const attrName = this.linkedEntityDescriptor()?.componentIdentification();
+    const descriptor = this.linkedEntityDescriptor();
+    const attrName = descriptor?.componentIdentification();
     const own = attrName ? (row as Record<string, unknown>)[attrName] : undefined;
+    const identifyingAttribute = attrName ? filterAttributeDescriptors(descriptor?.attrDescriptors ?? []).find((attribute) => attribute.attrName === attrName) : undefined;
+    if (identifyingAttribute?.formControlType === FormControlType.FOREIGN_KEY) {
+      const snapshot = (row as Record<string, unknown>)[`${attrName}$snapshot`];
+      const label = this.foreignKeyLabels.labelOf(identifyingAttribute.linkedEntityType, own, undefined, snapshot as Record<string, unknown> | null | undefined);
+      if (label) return label;
+    }
     if (own !== undefined && own !== null && String(own).length > 0) return String(own);
 
     return this.rowKey(row) || `${this.linkedEntityName()} ${index + 1}`;
@@ -215,7 +229,7 @@ export class EmbeddedComponentsListComponent<Entity extends BaseEntity> extends 
   moveComponent(row: EmbeddedRow, toIndex: number): void {
     if (!this.reorderable() || toIndex < 0 || toIndex >= this.rows().length) return;
 
-    const moved = moveRow(this.rows(), this.rowKey(row), toIndex, this.config().referenceIdField);
+    const moved = moveRow(this.rows(), this.rowKey(row), toIndex, this.config().referenceIdField, this.config().referenceIdFieldFallback);
     this.pendingOrder.set(moved.map((candidate) => this.rowKey(candidate)));
     this.formGroup?.get(this.config().attrName)?.markAsDirty();
   }
@@ -247,6 +261,37 @@ export class EmbeddedComponentsListComponent<Entity extends BaseEntity> extends 
     if (!descriptor.isEmbedded) {
       throw new Error(`'${linkedEntityName}' is not an embedded component, so '${attrName}' has to use FormControlType.COMPONENTS.`);
     }
+  }
+
+  /** Existing embedded rows with a foreign-key title need distinct URLs even when the kind repeats. */
+  private assignMissingStableIds(): void {
+    const { referenceIdField, referenceIdFieldFallback } = this.config();
+    if ((referenceIdField ?? 'id') !== 'id' || !referenceIdFieldFallback) return;
+
+    let changed = false;
+    const seen = new Set<string>();
+    const rows = this.rows();
+    for (const row of rows) {
+      const payload = row as Record<string, unknown>;
+      const currentId = typeof payload['id'] === 'string' ? payload['id'] : '';
+      if (!currentId || seen.has(currentId)) {
+        payload['id'] = uuidv4();
+        changed = true;
+      }
+      seen.add(payload['id'] as string);
+    }
+
+    if (!changed) return;
+    const control = this.formGroup?.get(this.config().attrName);
+    control?.setValue(rows, { emitEvent: false });
+    control?.markAsDirty();
+  }
+
+  private registerStableRowIds(): void {
+    effect(() => {
+      this.rows();
+      untracked(() => this.assignMissingStableIds());
+    });
   }
 
   /**

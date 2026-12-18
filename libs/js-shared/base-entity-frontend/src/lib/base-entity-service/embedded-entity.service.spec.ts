@@ -1,6 +1,6 @@
 import { firstValueFrom } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BaseEntity } from '../base-entity/base-entity';
+import { BaseEntity, PersistedEntity } from '../base-entity/base-entity';
 import { BaseEntityService } from './base-entity.service';
 import { EmbeddedAggregateAccessor, ResolvedEmbeddedAggregate } from '../base-entity-embedded/embedded-aggregate.accessor';
 import { EmbeddedEntityService } from './embedded-entity.service';
@@ -27,10 +27,24 @@ function anAggregate() {
  * Stands in for the accessor, which is the piece that knows an embedded write is a write of the containing
  * document. `stageRoot` records what would have been staged.
  */
-function setupService({ rootPayload = anAggregate() as unknown, path = [] as { attrName: string; index: number }[], attrName = 'embeddedComponents', referenceIdField = 'id', resolvable = true } = {}) {
+function setupService({
+  rootPayload = anAggregate() as unknown,
+  path = [],
+  attrName = 'embeddedComponents',
+  referenceIdField = 'id',
+  referenceIdFieldFallback,
+  resolvable = true,
+}: {
+  rootPayload?: unknown;
+  path?: { attrName: string; index: number }[];
+  attrName?: string;
+  referenceIdField?: string;
+  referenceIdFieldFallback?: string;
+  resolvable?: boolean;
+} = {}) {
   const written: Record<string, unknown>[] = [];
   const resolved = {
-    context: { rootEntityName: 'Test Entity', rootId: '1', path, attrName, entityName: ENTITY_NAME, referenceIdField },
+    context: { rootEntityName: 'Test Entity', rootId: '1', path, attrName, entityName: ENTITY_NAME, referenceIdField, ...(referenceIdFieldFallback ? { referenceIdFieldFallback } : {}) },
     rootStore: {} as ResolvedEmbeddedAggregate['rootStore'],
     rootPayload,
   } as ResolvedEmbeddedAggregate;
@@ -105,6 +119,18 @@ describe('EmbeddedEntityService', () => {
       await firstValueFrom(harness.service.update({ id: 'embedded_1_1', name: 'renamed' }));
 
       expect(harness.written[0]['embeddedComponents']).toEqual([{ id: 'embedded_1_1', name: 'renamed' }, { id: 'embedded_1_2', name: 'embedded_two' }]);
+    });
+
+    it('adds a stable id when updating a legacy row addressed by its fallback key', async () => {
+      const legacy = setupService({
+        rootPayload: { id: '1', embeddedComponents: [{ kind: 'kind-1', name: 'old' }] },
+        referenceIdFieldFallback: 'kind',
+      });
+
+      const updated = await firstValueFrom(legacy.service.update({ kind: 'kind-1', name: 'new' } as unknown as PersistedEntity<EmbeddedComponentRow>));
+
+      expect(updated.id).toEqual(expect.any(String));
+      expect(legacy.written[0]['embeddedComponents']).toEqual([{ id: updated.id, kind: 'kind-1', name: 'new' }]);
     });
 
     it('removes a row', async () => {

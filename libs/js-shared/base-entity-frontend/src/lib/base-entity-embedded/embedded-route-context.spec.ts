@@ -48,10 +48,11 @@ function inheritingRoutes(parent: ActivatedRouteSnapshot, ...paths: string[]): A
   return deepest;
 }
 
-function embeddedAttr(attrName: string, linkedEntityType: string, referenceIdField?: string): BaseEntityAttrDescriptor {
+function embeddedAttr(attrName: string, linkedEntityType: string, referenceIdField?: string, referenceIdFieldFallback?: string): BaseEntityAttrDescriptor {
   const attr = new BaseEntityAttrDescriptor(attrName, FormControlType.EMBEDDED_COMPONENTS);
   attr.linkedEntityType = linkedEntityType;
   if (referenceIdField) attr.referenceIdField = referenceIdField;
+  if (referenceIdFieldFallback) attr.referenceIdFieldFallback = referenceIdFieldFallback;
   return attr;
 }
 
@@ -273,6 +274,21 @@ describe('resolveEmbeddedRouteContext', () => {
       attrName: 'embeddedComponents',
       entityName: 'Embedded Component',
       referenceIdField: 'id',
+    });
+  });
+
+  it('resolves a legacy row by its fallback key and carries that fallback to the child store', () => {
+    const descriptorsWithLegacyKey: Record<string, BaseEntityDescriptor> = {
+      ...descriptors,
+      'Test Entity': new BaseEntityDescriptor({ entityName: 'Test Entity', attrDescriptors: [embeddedAttr('embeddedComponents', 'Embedded Component', 'id', 'name')] }),
+    };
+    const chain = readEmbeddedRouteChain(routeChain({ entityName: 'Test Entity', entityId: '1' }, { entityName: 'Embedded Component', entityId: 'legacy-name' }));
+
+    expect(resolveEmbeddedRouteContext(chain, { id: '1', embeddedComponents: [{ name: 'legacy-name' }] }, (entityName) => descriptorsWithLegacyKey[entityName])).toMatchObject({
+      path: [],
+      attrName: 'embeddedComponents',
+      referenceIdField: 'id',
+      referenceIdFieldFallback: 'name',
     });
   });
 

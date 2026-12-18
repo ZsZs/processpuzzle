@@ -201,7 +201,8 @@ export class ContextCollectionComponent {
   /** The key the URL addresses a row by: the attribute the owner's descriptor says identifies it, `id` otherwise. */
   private rowKey(row: CollectionItem): string {
     const owner = this.descriptorRegistry.getDescriptor(this.rootEntityName());
-    return rowId(row, owner?.embeddedAttrFor(this.entityName)?.referenceIdField);
+    const attr = owner?.embeddedAttrFor(this.entityName);
+    return rowId(row, attr?.referenceIdField, attr?.referenceIdFieldFallback);
   }
 
   /** Runs one change against the active entity, then shows what is stored now — the server's answer is the truth, also after a conflict. */

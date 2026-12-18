@@ -55,8 +55,8 @@ export abstract class EmbeddedEntityFacade<Entity extends BaseEntity> extends Ba
   }
 
   private readonly rowKeyOf = (entity: Entity): string | undefined => {
-    const referenceIdField = this.accessor.resolve(this.entityName)?.context.referenceIdField;
-    return rowId(entity as EmbeddedRow, referenceIdField) || undefined;
+    const context = this.accessor.resolve(this.entityName)?.context;
+    return rowId(entity as EmbeddedRow, context?.referenceIdField, context?.referenceIdFieldFallback) || undefined;
   };
 
   private get directWriter(): DirectEmbeddedWriter {

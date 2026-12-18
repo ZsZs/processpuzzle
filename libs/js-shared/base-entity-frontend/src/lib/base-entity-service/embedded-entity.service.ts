@@ -4,6 +4,7 @@ import { appendRow, asPersisted, EmbeddedRow, findRow, readRows, removeRow, repl
 import { EmbeddedAggregateAccessor, ResolvedEmbeddedAggregate } from '../base-entity-embedded/embedded-aggregate.accessor';
 import type { DirectEmbeddedWriter } from '../working-context/direct-embedded-writer';
 import { BaseEntityService } from './base-entity.service';
+import { v4 as uuidv4 } from 'uuid';
 
 /**
  * The repository of an **embedded** entity: one that has no endpoint of its own because its payload travels
@@ -34,9 +35,10 @@ export class EmbeddedEntityService<Entity extends BaseEntity> implements BaseEnt
   add(entity: Entity): Observable<PersistedEntity<Entity>> {
     return defer(() => {
       const resolved = this.require();
-      if (this.direct?.handles(resolved)) return from(this.direct.append(resolved, entity as EmbeddedRow)).pipe(map((stored) => asPersisted<Entity>(stored)));
+      const identified = this.withStableIdentity(entity, resolved);
+      if (this.direct?.handles(resolved)) return from(this.direct.append(resolved, identified as EmbeddedRow)).pipe(map((stored) => asPersisted<Entity>(stored)));
       const rows = this.rowsOf(resolved);
-      return this.commit(resolved, appendRow(rows, entity as EmbeddedRow), asPersisted<Entity>(entity as EmbeddedRow));
+      return this.commit(resolved, appendRow(rows, identified as EmbeddedRow), asPersisted<Entity>(identified as EmbeddedRow));
     });
   }
 
@@ -44,10 +46,11 @@ export class EmbeddedEntityService<Entity extends BaseEntity> implements BaseEnt
     return defer(() => {
       const resolved = this.require();
       const rows = this.rowsOf(resolved);
-      const id = rowId(entity as EmbeddedRow, resolved.context.referenceIdField);
-      const before = findRow(rows, id, resolved.context.referenceIdField);
-      if (this.direct?.handles(resolved) && before) return from(this.direct.patch(resolved, before, entity as EmbeddedRow)).pipe(map((stored) => asPersisted<Entity>(stored)));
-      return this.commit(resolved, replaceRow(rows, id, entity as EmbeddedRow, resolved.context.referenceIdField), entity);
+      const id = rowId(entity as EmbeddedRow, resolved.context.referenceIdField, resolved.context.referenceIdFieldFallback);
+      const identified = this.withStableIdentity(entity, resolved);
+      const before = findRow(rows, id, resolved.context.referenceIdField, resolved.context.referenceIdFieldFallback);
+      if (this.direct?.handles(resolved) && before) return from(this.direct.patch(resolved, before, identified as EmbeddedRow)).pipe(map((stored) => asPersisted<Entity>(stored)));
+      return this.commit(resolved, replaceRow(rows, id, identified as EmbeddedRow, resolved.context.referenceIdField, resolved.context.referenceIdFieldFallback), asPersisted<Entity>(identified as EmbeddedRow));
     });
   }
 
@@ -55,9 +58,9 @@ export class EmbeddedEntityService<Entity extends BaseEntity> implements BaseEnt
     return defer(() => {
       const resolved = this.require();
       const rows = this.rowsOf(resolved);
-      const before = findRow(rows, id, resolved.context.referenceIdField);
+      const before = findRow(rows, id, resolved.context.referenceIdField, resolved.context.referenceIdFieldFallback);
       if (this.direct?.handles(resolved) && before) return from(this.direct.remove(resolved, before)).pipe(map(() => undefined));
-      return this.commit(resolved, removeRow(rows, id, resolved.context.referenceIdField), undefined);
+      return this.commit(resolved, removeRow(rows, id, resolved.context.referenceIdField, resolved.context.referenceIdFieldFallback), undefined);
     });
   }
 
@@ -81,7 +84,7 @@ export class EmbeddedEntityService<Entity extends BaseEntity> implements BaseEnt
   findById(id: string): Observable<PersistedEntity<Entity> | void> {
     return defer(() => {
       const resolved = this.require();
-      const row = findRow(this.rowsOf(resolved), id, resolved.context.referenceIdField);
+      const row = findRow(this.rowsOf(resolved), id, resolved.context.referenceIdField, resolved.context.referenceIdFieldFallback);
       return of(row === undefined ? undefined : asPersisted<Entity>(row));
     });
   }
@@ -98,6 +101,12 @@ export class EmbeddedEntityService<Entity extends BaseEntity> implements BaseEnt
 
   private rowsOf(resolved: ResolvedEmbeddedAggregate): EmbeddedRow[] {
     return readRows(resolved.rootPayload, resolved.context.path, resolved.context.attrName);
+  }
+
+  /** Rows predating stable embedded ids remain addressable by their former key until they are next saved. */
+  private withStableIdentity(entity: Entity, resolved: ResolvedEmbeddedAggregate): Entity {
+    if (resolved.context.referenceIdField !== 'id' || !resolved.context.referenceIdFieldFallback || entity.id) return entity;
+    return { ...entity, id: uuidv4() };
   }
 
   private commit<Result>(resolved: ResolvedEmbeddedAggregate, rows: readonly EmbeddedRow[], result: Result): Observable<Result> {
