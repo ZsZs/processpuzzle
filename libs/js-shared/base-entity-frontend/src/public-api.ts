@@ -169,7 +169,7 @@ export { EntityDefinitionContainerComponent } from './lib/base-entity-authoring/
 export { provideWorkingContexts, WORKING_CONTEXT_DEFINITIONS, DEFAULT_RECENT_CONTEXTS, type WorkingContextDefinition, type WorkingContextDisplay, type WorkingContextPicker, type WorkingContextPersistence } from './lib/working-context/working-context.definition';
 export { WorkingContextService, type ActiveWorkingContext } from './lib/working-context/working-context.service';
 export { workingContextRoutes, workingContextGuard, restoreWorkingContextGuard, type WorkingContextAggregate } from './lib/working-context/working-context.routes';
-export { WORKING_CONTEXT_SEGMENT, WORKING_CONTEXT_ROUTE_DATA_KEY, WORKING_CONTEXT_ID_PARAM, readWorkingContextLevels, type WorkingContextRouteLevel } from './lib/working-context/working-context.url';
+export { UNKNOWN_CONTEXT_OBJECT_ID, WORKING_CONTEXT_SEGMENT, WORKING_CONTEXT_ROUTE_DATA_KEY, WORKING_CONTEXT_ID_PARAM, readWorkingContextLevels, type WorkingContextRouteLevel } from './lib/working-context/working-context.url';
 export { WorkingContextPickerComponent } from './lib/working-context/working-context-picker.component';
 export { WorkingContextEmptyStateComponent } from './lib/working-context/working-context-empty-state.component';
 export { WorkingContextPickerDialog, WORKING_CONTEXT_DRAWER_CONFIG, type WorkingContextPickerDialogData } from './lib/working-context/working-context-picker.dialog';
