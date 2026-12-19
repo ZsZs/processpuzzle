@@ -35,6 +35,7 @@ const CONTROL_TYPES: Readonly<Record<string, FormControlType>> = {
   ADDRESS: FormControlType.ADDRESS,
   ARTIFACT: FormControlType.ARTIFACT,
   AVATAR: FormControlType.AVATAR,
+  STATIC_IMAGE: FormControlType.STATIC_IMAGE,
   BOOLEAN: FormControlType.CHECKBOX,
   CALCULATED: FormControlType.CALCULATED,
   CHECKBOX: FormControlType.CHECKBOX,
@@ -96,7 +97,8 @@ export function controlTypeOf(attribute: EntityAttributeDefinition): FormControl
  *   also breaking `isEmbedded`'s "must name a parent" invariant.
  * - **`enumValues` → `selectables`.** Through `toSelectables`, so the options are keyed exactly as a
  *   hand-written descriptor's are.
- * - **child `isLinkToDetails` → `referenceIdField`.** See {@link referenceIdFieldOf}.
+ * - **child `isLinkToDetails` → `referenceIdField`.** Text titles remain their own key; a foreign-key title uses
+ *   the embedded row's stable id, with the foreign key retained as a fallback for older rows. See {@link referenceIdFieldOf}.
  *
  * Attributes are ordered by `displayOrder`, which is the authored field order and therefore the form's
  * and the table's column order. Ties keep the order the backend sent, so a definition that sets no
@@ -205,6 +207,7 @@ function attrDescriptorOf(attribute: EntityAttributeDefinition, lookup: Definiti
 
   if (attrDescriptor.formControlType === FormControlType.EMBEDDED_COMPONENTS) {
     attrDescriptor.referenceIdField = referenceIdFieldOf(attribute, lookup);
+    attrDescriptor.referenceIdFieldFallback = referenceIdFieldFallbackOf(attribute, lookup);
     // A to-many list of sub-forms is not a table cell. Every hand-written descriptor in this workspace
     // hides its embedded lists from the table for the same reason.
     attrDescriptor.hideInTable = true;
@@ -246,30 +249,26 @@ function applyUnitOptions(descriptor: BaseEntityAttrDescriptor, attribute: Entit
 /**
  * What identifies one embedded row in a URL segment.
  *
- * An embedded row has no `id` — it is addressed by its position in the owner's payload, and the URL
- * carries a *key* that `indexOfRow` looks that position up by. The contract has no `referenceIdField`, so
- * it is derived: the child definition's `isLinkToDetails` attribute is by construction the one that
- * titles a row, and therefore the one a user would recognize in a URL.
- *
- * **Not cosmetic.** With no `referenceIdField`, `rowId()` reads `row['id']`, which an embedded row does
- * not have, and returns `''` — whereupon `indexOfRow` answers `-1` for every row and no embedded form can
- * be opened at all. So the fallback for a child that declares no title attribute matters, and it depends
- * on what kind of child it is:
- * - **embedded** — its leading attribute, the first by `displayOrder`. Authoring the flag is one
- *   checkbox, and forgetting it would otherwise make every row of that definition silently unopenable:
- *   the list renders, the rows are there, clicking one does nothing. The leading field is what the row's
- *   list entry is labelled with anyway, so it is also the segment a user would expect in the URL.
- * - **not embedded** — `'id'`, the default, which is right for a child that does carry ids.
- *
- * A heuristic either way, and the same one twice over: uniqueness among sibling rows is the author's to
- * guarantee, exactly as it already is for an `isLinkToDetails` attribute.
+ * Scalar identifying fields remain the row key for existing definitions that do not carry ids. A foreign-key
+ * title is different: its value can repeat among sibling rows, so it gets a generated stable id and the FK is
+ * retained separately as a legacy-key fallback. Non-embedded children keep the default `id` key.
  */
 export function referenceIdFieldOf(attribute: EntityAttributeDefinition, lookup: DefinitionLookup): string {
   const child = attribute.linkedEntityType ? lookup(attribute.linkedEntityType) : undefined;
   const attributes = [...(child?.attributes ?? [])].sort(byDisplayOrder);
   const titleAttribute = attributes.find((candidate) => candidate.isLinkToDetails === true);
 
+  if (child?.isEmbedded === true && titleAttribute?.formControlType === 'FOREIGN_KEY') return 'id';
+
   return titleAttribute?.code ?? (child?.isEmbedded === true ? attributes[0]?.code : undefined) ?? 'id';
+}
+
+/** A foreign-key title is readable but not unique among embedded rows; retain it only to open legacy rows. */
+export function referenceIdFieldFallbackOf(attribute: EntityAttributeDefinition, lookup: DefinitionLookup): string | undefined {
+  const child = attribute.linkedEntityType ? lookup(attribute.linkedEntityType) : undefined;
+  const titleAttribute = [...(child?.attributes ?? [])].sort(byDisplayOrder).find((candidate) => candidate.isLinkToDetails === true);
+
+  return child?.isEmbedded === true && titleAttribute?.formControlType === 'FOREIGN_KEY' ? titleAttribute.code : undefined;
 }
 
 /**

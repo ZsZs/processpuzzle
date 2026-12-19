@@ -45,7 +45,7 @@ class AssistantSessionsTest {
         AssistantSessions sessions = sessions(new MutableClock(T0), 20);
         UUID session = sessions.open(ORG, ADA);
 
-        assertThat(sessions.history(session, ORG, ADA)).isEmpty();
+        assertThat(sessions.history(session, ORG, ADA, "design", null)).isEmpty();
     }
 
     @Test
@@ -56,7 +56,7 @@ class AssistantSessionsTest {
         sessions.append(session, ORG, ADA, "Define an invoice.", "Saved the draft.");
         sessions.append(session, ORG, ADA, "Rename it.", "Renamed.");
 
-        assertThat(sessions.history(session, ORG, ADA)).containsExactly(
+        assertThat(sessions.history(session, ORG, ADA, "design", null)).containsExactly(
             new UserMessage("Define an invoice."), new AssistantMessage("Saved the draft."),
             new UserMessage("Rename it."), new AssistantMessage("Renamed."));
     }
@@ -68,7 +68,7 @@ class AssistantSessionsTest {
         sessions.append(session, ORG, ADA, "first", "answer one");
         sessions.append(session, ORG, ADA, "second", "answer two");
 
-        assertThat(sessions.history(session, ORG, ADA)).containsExactly(
+        assertThat(sessions.history(session, ORG, ADA, "design", null)).containsExactly(
             new UserMessage("second"), new AssistantMessage("answer two"));
     }
 
@@ -77,12 +77,35 @@ class AssistantSessionsTest {
         AssistantSessions sessions = sessions(new MutableClock(T0), 20);
         UUID session = sessions.open(ORG, ADA);
 
-        assertThatThrownBy(() -> sessions.history(session, ORG, "grace-subject"))
+        assertThatThrownBy(() -> sessions.history(session, ORG, "grace-subject", "design", null))
             .isInstanceOf(AssistantSessionNotFoundException.class);
-        assertThatThrownBy(() -> sessions.history(session, "globex", ADA))
+        assertThatThrownBy(() -> sessions.history(session, "globex", ADA, "design", null))
             .isInstanceOf(AssistantSessionNotFoundException.class);
         assertThatThrownBy(() -> sessions.append(session, ORG, "grace-subject", "hi", "hello"))
             .isInstanceOf(AssistantSessionNotFoundException.class);
+    }
+
+    @Test
+    void aSessionKeepsItsTopicAndTargetAndIsInvisibleToAnyOtherTopicOrTarget() {
+        AssistantSessions sessions = sessions(new MutableClock(T0), 20);
+        UUID session = sessions.open(ORG, ADA, "race-advice", "race-42");
+
+        assertThat(sessions.history(session, ORG, ADA, "race-advice", "race-42")).isEmpty();
+        assertThatThrownBy(() -> sessions.history(session, ORG, ADA, "race-advice", "race-43"))
+            .isInstanceOf(AssistantSessionNotFoundException.class);
+        assertThatThrownBy(() -> sessions.history(session, ORG, ADA, "race-advice", null))
+            .isInstanceOf(AssistantSessionNotFoundException.class);
+        assertThatThrownBy(() -> sessions.history(session, ORG, ADA, "design", null))
+            .isInstanceOf(AssistantSessionNotFoundException.class);
+    }
+
+    @Test
+    void aSessionOpenedWithoutATopicIsADesignSessionAndABlankTargetIsNone() {
+        AssistantSessions sessions = sessions(new MutableClock(T0), 20);
+        UUID session = sessions.open(ORG, ADA, null, "  ");
+
+        assertThat(sessions.history(session, ORG, ADA, null, null)).isEmpty();
+        assertThat(sessions.history(session, ORG, ADA, "design", "")).isEmpty();
     }
 
     @Test

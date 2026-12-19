@@ -15,7 +15,7 @@
     </mat-slide-toggle>
   </div>
 }
-@if (pendingTarget()) {
+@if (pendingTarget() || offersRoutingChoice()) {
   <p class="base-entity-list-context-hint" data-testid="context-object-hint">{{ 'base_entity.working_context.select_to_continue' | transloco }}</p>
 }
 <div class="base-entity-list mat-elevation-z8">
@@ -87,7 +87,7 @@
         </button>
       </div>
     }
-    @if (!selectOrCreateMode() && workingContexts().length > 0) {
+    @if (!selectOrCreateMode() && canChooseObject()) {
       <div class="base-entity-list-actions">
         <button
           type="button"

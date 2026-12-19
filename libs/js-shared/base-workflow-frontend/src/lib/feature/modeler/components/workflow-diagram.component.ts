@@ -28,7 +28,7 @@ import {
 } from '../../../domain/modeler/workflow-graph';
 import { EdgeContextMenuService } from '../services/edge-context-menu.service';
 import { WorkflowSelectionService } from '../services/workflow-selection.service';
-import { EdgeRoutingMenuComponent } from './edge-routing-menu.component';
+import { WorkflowEdgeRoutingMenuComponent } from './edge-routing-menu.component';
 import { activeEdgeRouting, DEFAULT_EDGE_ROUTING, EdgeRoutingChoice } from './edge-routing-options';
 import { WorkflowElementNodeComponent } from './workflow-element-node.component';
 import { WorkflowLaneNodeComponent } from './workflow-lane-node.component';
@@ -116,7 +116,7 @@ export interface WorkflowGraphLayout {
 @Component({
   selector: 'pp-workflow-diagram',
   standalone: true,
-  imports: [NgDiagramComponent, EdgeRoutingMenuComponent],
+  imports: [NgDiagramComponent, WorkflowEdgeRoutingMenuComponent],
   providers: [provideNgDiagram(), EdgeContextMenuService],
   template: `
     <ng-diagram
@@ -131,7 +131,7 @@ export interface WorkflowGraphLayout {
     />
 
     @if (editable && contextMenu.target(); as target) {
-      <pp-edge-routing-menu
+      <pp-workflow-edge-routing-menu
         [x]="menuPosition().x"
         [y]="menuPosition().y"
         [active]="activeRouting(target.edgeId)"

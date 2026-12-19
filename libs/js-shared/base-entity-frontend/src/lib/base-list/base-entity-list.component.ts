@@ -20,7 +20,8 @@ import { SlicePipe } from '@angular/common';
 import { ArtifactAttr } from '../base-form/artifact/artifact-attr';
 import { MatButton } from '@angular/material/button';
 import { type NavigationPayload, NavigatorCommand } from '../base-form-navigator/navigation-payload';
-import { BaseFormNavigatorSingletonStore } from '../base-form-navigator/base-form-navigator.store';
+import { BaseFormNavigatorSingletonStore, snakeCaseName } from '../base-form-navigator/base-form-navigator.store';
+import { openEntitySegment } from '../base-form-navigator/routing-request';
 import { BaseEntityStoreApi } from '../base-entity-store/base-entity.store';
 import { EntityLabelPipe } from '../i18n/entity-label.pipe';
 import { DateFormatPipe } from '../i18n/date-format.pipe';
@@ -33,7 +34,7 @@ import { GeoLocationPipe } from '../base-form/geo-location/geo-location.pipe';
 import { DimensionsPipe, MeasurePipe, MoneyPipe, QuantityPipe } from '../base-form/fundamental-types/measure.pipes';
 import { WorkingContextDefinition } from '../working-context/working-context.definition';
 import { filter } from 'rxjs';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { BaseEntityRecordsService } from '../base-entity-records/base-entity-records.service';
 
 
@@ -84,10 +85,24 @@ export class BaseEntityListComponent<Entity extends BaseEntity> implements After
   private readonly foreignKeyLabels = inject(ForeignKeyLabels);
   private readonly records = inject(BaseEntityRecordsService);
   private readonly route = inject(ActivatedRoute);
+  /** The route's parameters as they change, so a list reused for another id reloads. */
+  private readonly routeParams = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
   /** The filters this list's route declares: its RSQL, and the working context it may be narrowed to. */
   protected readonly routeFilter: RouteListFilter = routeListFilterOf(this.route.snapshot, this.entityDescriptor().entityName);
-  /** The active entity of the context the list may be narrowed to; `undefined` when none is active. */
-  protected readonly contextEntityId = computed(() => (this.routeFilter.filterByContext ? this.workingContext.current(this.routeFilter.filterByContext)?.id : undefined));
+  /**
+   * The id the URL names for the context the list is narrowed to: the route parameter named like the context, as in
+   * `race/:race/registration/list`. `undefined` when the URL names none.
+   */
+  protected readonly pathContextId = computed(() => {
+    const name = this.routeFilter.filterByContext;
+    return name ? (this.routeParams().get(name) ?? undefined) : undefined;
+  });
+  /** The active entity of the context the list may be narrowed to: the one the URL names, else the one picked; `undefined` when none. */
+  protected readonly contextEntityId = computed(() => {
+    const fromPath = this.pathContextId();
+    if (fromPath !== undefined) return fromPath;
+    return this.routeFilter.filterByContext ? this.workingContext.current(this.routeFilter.filterByContext)?.id : undefined;
+  });
   /** Narrowing to the active entity: on by default, as the spec's optional view offers it. */
   protected readonly onlyActiveContext = signal(true);
   /** Whether the retired records of a shared type are listed too, marked as such. Off by default, like every list and picker. */
@@ -95,7 +110,7 @@ export class BaseEntityListComponent<Entity extends BaseEntity> implements After
   /** An entity whose records can be retired is one that can reinstate them: a shared type. */
   protected readonly canShowRetired = computed(() => !!this.entityDescriptor().reinstate);
   /** Whether the toggle is shown: the list may be narrowed, and there is something to narrow it to. */
-  protected readonly showsContextToggle = computed(() => this.routeFilter.filterByContext !== undefined && this.contextEntityId() !== undefined);
+  protected readonly showsContextToggle = computed(() => this.routeFilter.filterByContext !== undefined && this.contextEntityId() !== undefined && this.pathContextId() === undefined);
   /** Set once the first load is made, so that a context change before it does not load twice. */
   private viewReady = false;
   private readonly workingContext = inject(WorkingContextService);
@@ -120,8 +135,17 @@ export class BaseEntityListComponent<Entity extends BaseEntity> implements After
   /** The URL a user was sent away from for lack of a context object, which choosing one continues to; `undefined` otherwise. */
   protected readonly pendingTarget = computed(() => {
     const definition = this.workingContexts()[0];
-    return definition ? this.workingContext.pendingTarget(definition.name) : undefined;
+    return definition?.aggregate ? this.workingContext.pendingTarget(definition.name) : undefined;
   });
+
+  /** A routing request waits on this entity's list: its object is chosen here, and the button is shown for it. */
+  protected readonly offersRoutingChoice = computed(() => {
+    const request = this.formNavigator.routingRequest();
+    return request !== undefined && openEntitySegment(request) === snakeCaseName(this.entityDescriptor().entityName);
+  });
+
+  /** Whether an object can be chosen from this list: only while a routing request waits on it. */
+  protected readonly canChooseObject = computed(() => this.offersRoutingChoice());
 
   constructor() {
     // An entity that canContextObject is the root of its own context, with no declaration of it anywhere — or, embedded, a row of one.
@@ -184,12 +208,25 @@ export class BaseEntityListComponent<Entity extends BaseEntity> implements After
 
   /** Enter on a row of a context entity makes it the active one, as double-click does; elsewhere it selects. */
   onRowEnter(entity: PersistedEntity<Entity>) {
-    if (this.workingContexts().length > 0) void this.onSetActive(this.workingContexts()[0], entity);
+    if (this.canChooseObject()) void this.chooseEntity(entity);
     else this.onRowClick(entity);
   }
 
   onRowDoubleClick(entity: PersistedEntity<Entity>) {
-    if (this.workingContexts().length > 0) void this.onSetActive(this.workingContexts()[0], entity);
+    if (this.canChooseObject()) void this.chooseEntity(entity);
+  }
+
+  /** Chooses `entity` as the object this list is asked for: resolves the routing request waiting on it, or else makes it the active one of its context. */
+  private async chooseEntity(entity: PersistedEntity<Entity>): Promise<void> {
+    if (this.offersRoutingChoice()) {
+      // The row only served to choose the object, which now lives in the routing request: a selection left in the store would
+      // show up as this entity's own crumb in the status bar when the user comes back to the list.
+      const id = this.keyOf(entity);
+      this.cancelSelections();
+      this.store.clearCurrentEntity();
+      return this.formNavigator.chooseRoutingContext(id);
+    }
+    await this.onSetActive(this.workingContexts()[0], entity);
   }
 
   async onSetActive(definition: WorkingContextDefinition, entity: PersistedEntity<Entity>): Promise<void> {
@@ -199,11 +236,11 @@ export class BaseEntityListComponent<Entity extends BaseEntity> implements After
   /** Makes the one selected row the context object. */
   async onSetSelectedAsContext(): Promise<void> {
     const [entity] = this.selection.selected;
-    if (this.canSetContextObject() && entity) await this.onSetActive(this.workingContexts()[0], entity);
+    if (this.canSetContextObject() && entity) await this.chooseEntity(entity);
   }
 
   canSetContextObject(): boolean {
-    return this.workingContexts().length > 0 && this.selection.selected.length === 1;
+    return this.canChooseObject() && this.selection.selected.length === 1;
   }
 
   /** A FOREIGN_KEY cell shows the linked object's identifying attribute, as the form does, not its id. */
@@ -327,7 +364,8 @@ export class BaseEntityListComponent<Entity extends BaseEntity> implements After
   }
 
   private rsqlQuery(): string | undefined {
-    return listQueryOf(this.routeFilter, this.contextEntityId(), this.onlyActiveContext());
+    // A list the URL narrows is always narrowed: the toggle only exists for one that picks its context.
+    return listQueryOf(this.routeFilter, this.contextEntityId(), this.pathContextId() !== undefined || this.onlyActiveContext());
   }
 
   protected registerEffects(): void {

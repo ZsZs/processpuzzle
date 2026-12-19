@@ -45,7 +45,7 @@ export const embeddedAggregateGuard: CanActivateFn = async (route: ActivatedRout
   const entityId = levels[levels.length - 1].entityId;
   if (entityId !== undefined && entityId !== BaseUrlSegments.NewEntity) {
     const rows = readRows(rootPayload, context.path, context.attrName);
-    if (!findRow(rows, entityId, context.referenceIdField)) return redirectToOwner(router, route);
+    if (!findRow(rows, entityId, context.referenceIdField, context.referenceIdFieldFallback)) return redirectToOwner(router, route);
   }
 
   return true;

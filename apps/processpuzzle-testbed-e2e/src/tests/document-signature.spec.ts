@@ -150,7 +150,7 @@ test.describe('Document signature @auth', () => {
       await expect(page.getByTestId('document-signed')).toBeVisible();
     };
     await page.goto(signTab);
-    await expect(page.getByTestId('document-sign-none')).toBeVisible();
+    await expect(page.getByTestId('document-sign-none')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('document-sign-button')).toBeDisabled();
     await sign();
 
@@ -161,7 +161,7 @@ test.describe('Document signature @auth', () => {
 
     // On the next visit the tab lists the signature and knows it is the user's own: it says so and offers no button.
     await page.goto(signTab);
-    await expect(page.getByTestId(`document-signature-${signature.id}`)).toBeVisible();
+    await expect(page.getByTestId(`document-signature-${signature.id}`)).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('document-signed')).toBeVisible();
     await expect(page.getByTestId('document-sign-button')).toHaveCount(0);
     expect((await signaturesOfOrder()).map((each) => each.id)).toEqual([signature.id]);

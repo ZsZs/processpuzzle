@@ -386,6 +386,33 @@ describe('GenericEntityFormComponent', () => {
       expect(formNavigator.navigateBack).toHaveBeenCalled();
     });
 
+    it('ignores another submit while a save is in flight', async () => {
+      const { fixture, component, store, formNavigator } = await setupFormComponentTest([labelConfig, checkboxConfig], undefined, true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      component.baseEntityForm.get('description')?.setValue('hello world');
+      component.baseEntityForm.markAsDirty();
+      vi.spyOn(formNavigator, 'navigateBack').mockResolvedValue(undefined);
+
+      let finishSave!: () => void;
+      const pendingSave = new Promise<void>((resolve) => {
+        finishSave = resolve;
+      });
+      const add = vi.spyOn(store, 'add').mockImplementation(async (entity) => {
+        await pendingSave;
+        return entity;
+      });
+
+      const firstSubmit = component.onSubmit();
+      const secondSubmit = component.onSubmit();
+
+      expect(add).toHaveBeenCalledTimes(1);
+      expect(component.saveDisabled()).toBe(true);
+
+      finishSave();
+      await Promise.all([firstSubmit, secondSubmit]);
+    });
+
     it('onSubmit() re-claims the navigator entity name an embedded child left behind, and leaves the form pristine', async () => {
       const { fixture, component, store, formNavigator } = await setupFormComponentTest([labelConfig, checkboxConfig], testEntity);
       fixture.detectChanges();

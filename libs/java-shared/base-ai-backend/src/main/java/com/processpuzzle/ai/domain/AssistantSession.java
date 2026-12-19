@@ -16,8 +16,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * One design conversation of the assistant: the messages a designer exchanged with it, for the model to read on the
- * next turn. Owned by the designer who opened it, within their organization, and expired after a period without a
+ * One conversation of the assistant about one topic and target: the messages a user exchanged with it, for the model to read on the
+ * next turn. Owned by the user who opened it, within their organization, and expired after a period without a
  * message. Erased with its organization.
  */
 @Entity
@@ -35,6 +35,14 @@ public class AssistantSession {
     @Column(name = "owner_subject", nullable = false, length = 200)
     private String ownerSubject;
 
+    /** The assistant topic; null for a conversation opened before topics existed, which is a design conversation. */
+    @Column(name = "topic", length = 63)
+    private String topic;
+
+    /** What the topic's conversation is about, as the topic reads it; null when it has no target. */
+    @Column(name = "target", length = 200)
+    private String target;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -46,9 +54,15 @@ public class AssistantSession {
     private List<AssistantSessionMessage> messages = new ArrayList<>();
 
     public AssistantSession(String orgKey, String ownerSubject, Instant now) {
+        this(orgKey, ownerSubject, null, null, now);
+    }
+
+    public AssistantSession(String orgKey, String ownerSubject, String topic, String target, Instant now) {
         this.id = UUID.randomUUID();
         this.orgKey = orgKey;
         this.ownerSubject = ownerSubject;
+        this.topic = topic;
+        this.target = target;
         this.createdAt = now;
         this.lastUsedAt = now;
     }

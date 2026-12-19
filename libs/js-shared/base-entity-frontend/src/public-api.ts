@@ -3,6 +3,7 @@
 export { AbstractAttrDescriptor, FormControlType } from './lib/base-entity/abstact-attr.descriptor';
 export { ArtifactComponent } from './lib/base-form/artifact/artifact.component';
 export { AvatarComponent } from './lib/base-form/avatar/avatar.component';
+export { StaticImageComponent } from './lib/base-form/static-image/static-image.component';
 export type { ArtifactAttr } from './lib/base-form/artifact/artifact-attr';
 export { ObjectStoreService } from './lib/object-store/object-store.service';
 export type { ObjectUriResponse } from './lib/object-store/object-store.service';
@@ -125,6 +126,7 @@ export type { EmbeddedBreadcrumbLevel, EmbeddedRouteContext, EmbeddedRouteLevel 
 export type { EmbeddedPath, EmbeddedPathStep, EmbeddedRow } from './lib/base-entity-embedded/embedded-aggregate';
 export { BaseFormHostDirective } from './lib/base-form/base-form-host.directive';
 export { BaseFormNavigatorSingletonStore, BaseFormNavigatorStore, RouteSegments, snakeCaseName, type NavigationState } from './lib/base-form-navigator/base-form-navigator.store';
+export { routingRequestGuard } from './lib/base-form-navigator/routing-request.guard';
 export { NavigatorCommand, type NavigationPayload } from './lib/base-form-navigator/navigation-payload';
 export { EntityRouteRegistry, ENTITY_NAME_ROUTE_DATA_KEY, EMBEDDED_ENTITY_ROUTE_DATA_KEY } from './lib/base-form-navigator/entity-route.registry';
 export { provideEntityRouteRegistry } from './lib/base-form-navigator/entity-route-registry.providers';
@@ -167,7 +169,7 @@ export { EntityDefinitionContainerComponent } from './lib/base-entity-authoring/
 export { provideWorkingContexts, WORKING_CONTEXT_DEFINITIONS, DEFAULT_RECENT_CONTEXTS, type WorkingContextDefinition, type WorkingContextDisplay, type WorkingContextPicker, type WorkingContextPersistence } from './lib/working-context/working-context.definition';
 export { WorkingContextService, type ActiveWorkingContext } from './lib/working-context/working-context.service';
 export { workingContextRoutes, workingContextGuard, restoreWorkingContextGuard, type WorkingContextAggregate } from './lib/working-context/working-context.routes';
-export { WORKING_CONTEXT_SEGMENT, WORKING_CONTEXT_ROUTE_DATA_KEY, WORKING_CONTEXT_ID_PARAM, readWorkingContextLevels, type WorkingContextRouteLevel } from './lib/working-context/working-context.url';
+export { UNKNOWN_CONTEXT_OBJECT_ID, WORKING_CONTEXT_SEGMENT, WORKING_CONTEXT_ROUTE_DATA_KEY, WORKING_CONTEXT_ID_PARAM, readWorkingContextLevels, type WorkingContextRouteLevel } from './lib/working-context/working-context.url';
 export { WorkingContextPickerComponent } from './lib/working-context/working-context-picker.component';
 export { WorkingContextEmptyStateComponent } from './lib/working-context/working-context-empty-state.component';
 export { WorkingContextPickerDialog, WORKING_CONTEXT_DRAWER_CONFIG, type WorkingContextPickerDialogData } from './lib/working-context/working-context-picker.dialog';

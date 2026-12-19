@@ -41,6 +41,12 @@ public class SecurityContextAssistantAccess implements AssistantAccess {
         return !currentOrganization().isEmpty() && principal.authorities().contains(DESIGNER_ROLE);
     }
 
+    /** The roles of the token, as the application's security configuration names them. */
+    @Override
+    public java.util.Set<String> roles() {
+        return principal.authorities();
+    }
+
     /** The caller's display name from the token, for the audit trail; empty when unauthenticated. */
     @Override
     public String principal() {

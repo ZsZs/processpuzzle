@@ -1,11 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '@processpuzzle/test-util';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { EdgeRoutingMenuComponent } from './edge-routing-menu.component';
+import { WorkflowEdgeRoutingMenuComponent } from './edge-routing-menu.component';
 import { EdgeRoutingChoice } from './edge-routing-options';
 
-describe('EdgeRoutingMenuComponent', () => {
-  let fixture: ComponentFixture<EdgeRoutingMenuComponent>;
+describe('WorkflowEdgeRoutingMenuComponent', () => {
+  let fixture: ComponentFixture<WorkflowEdgeRoutingMenuComponent>;
 
   const render = (active: EdgeRoutingChoice = 'orthogonal') => {
     fixture.componentRef.setInput('x', 40);
@@ -19,7 +19,7 @@ describe('EdgeRoutingMenuComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [EdgeRoutingMenuComponent],
+      imports: [WorkflowEdgeRoutingMenuComponent],
       providers: [
         provideTranslocoTesting({
           translations: {
@@ -34,7 +34,7 @@ describe('EdgeRoutingMenuComponent', () => {
       ],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(EdgeRoutingMenuComponent);
+    fixture = TestBed.createComponent(WorkflowEdgeRoutingMenuComponent);
   });
 
   it('offers every routing, labelled from the scope', () => {

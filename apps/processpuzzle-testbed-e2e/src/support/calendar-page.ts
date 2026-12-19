@@ -6,7 +6,9 @@ export function trackBookings(page: Page) {
   const state = { token: undefined as string | undefined, created: [] as Array<{ calendarKey: string; id: string }> };
   page.on('request', async (request) => {
     if (!request.url().includes('/calendar/')) return;
-    const authorization = (await request.allHeaders())['authorization'];
+    // Best effort: a request still in flight when the test ends has no headers to read, and must not fail the test.
+    const headers = await request.allHeaders().catch(() => undefined);
+    const authorization = headers?.['authorization'];
     if (authorization) state.token = authorization;
   });
   page.on('response', async (response) => {

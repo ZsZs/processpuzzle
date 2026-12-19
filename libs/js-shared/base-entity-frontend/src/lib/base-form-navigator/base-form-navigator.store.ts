@@ -1,11 +1,14 @@
 import { patchState, signalStore, signalStoreFeature, withHooks, withMethods, withProps, withState } from '@ngrx/signals';
 import { inject } from '@angular/core';
-import { ActivatedRoute, ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
+import { ActivatedRoute, ActivatedRouteSnapshot, NavigationEnd, NavigationSkipped, Router } from '@angular/router';
 import { BaseUrlSegments } from './base-url-segments';
 import { NavigatorCommand, type NavigationPayload } from './navigation-payload';
 import { EntityRouteRegistry } from './entity-route.registry';
 import { withDevtools } from '@angular-architects/ngrx-toolkit';
 import { type EmbeddedBreadcrumbLevel, readEmbeddedBreadcrumb } from '../base-entity-embedded/embedded-route-context';
+import { choose, isComplete, openListUrl, requestFor, restoredRequest, segmentsOf, staysInRequest, targetUrl, type RoutingRequest } from './routing-request';
+import { FILTER_BY_CONTEXT_ROUTE_DATA_KEY } from '../base-entity-screens/entity-screen-route-data';
+import { UNKNOWN_CONTEXT_OBJECT_ID } from '../working-context/working-context.url';
 
 export enum RouteSegments {
   LIST_ROUTE = 'LIST_ROUTE',
@@ -20,6 +23,7 @@ export enum RouteSegments {
 }
 
 const ROOT_PAYLOAD_KEY = '';
+const ROUTING_REQUEST_STORAGE_KEY = 'pp.baseFormNavigator.routingRequest';
 
 export interface NavigationState {
   activeRouteSegment: RouteSegments | undefined;
@@ -48,6 +52,11 @@ export interface NavigationState {
   formSnapshots: Record<string, Record<string, unknown>>;
   /** Set when a picker sends the user to a list to choose from, until the router navigates on its own. */
   roundTripOpen: boolean;
+  /**
+   * The most recently requested context-object navigation (see {@link RoutingRequest}), retained across navigation
+   * and refresh until another request replaces it or it is explicitly cleared.
+   */
+  routingRequest: RoutingRequest | undefined;
 }
 
 const INITIAL_NAVIGATION_STATE: NavigationState = {
@@ -64,6 +73,7 @@ const INITIAL_NAVIGATION_STATE: NavigationState = {
   returnToStack: [],
   formSnapshots: {},
   roundTripOpen: false,
+  routingRequest: undefined,
 };
 
 export function snakeCaseName(entityName: string) {
@@ -141,6 +151,49 @@ function lastKeyOf(target: Map<string, NavigationPayload>): string | undefined {
   let last: string | undefined;
   for (const key of target.keys()) last = key;
   return last;
+}
+
+function readStoredRoutingRequest(): RoutingRequest | undefined {
+  try {
+    const stored = sessionStorage.getItem(ROUTING_REQUEST_STORAGE_KEY);
+    if (!stored) return undefined;
+    const candidate: unknown = JSON.parse(stored);
+    if (!isRoutingRequest(candidate)) {
+      sessionStorage.removeItem(ROUTING_REQUEST_STORAGE_KEY);
+      return undefined;
+    }
+    return candidate;
+  } catch {
+    return undefined;
+  }
+}
+
+function isRoutingRequest(value: unknown): value is RoutingRequest {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as { segments?: unknown; chosen?: unknown };
+  const segments = candidate.segments;
+  const chosen = candidate.chosen;
+  if (!Array.isArray(segments) || !segments.every((segment) => typeof segment === 'string')) return false;
+  if (!segments.includes(UNKNOWN_CONTEXT_OBJECT_ID) || !Array.isArray(chosen)) return false;
+
+  const chosenIndices = new Set<number>();
+  return chosen.every((choice: unknown) => {
+    if (!choice || typeof choice !== 'object') return false;
+    const { index, id } = choice as { index?: unknown; id?: unknown };
+    if (typeof index !== 'number' || !Number.isInteger(index) || index < 1 || index >= segments.length) return false;
+    if (segments[index] !== UNKNOWN_CONTEXT_OBJECT_ID || typeof id !== 'string' || chosenIndices.has(index)) return false;
+    chosenIndices.add(index);
+    return true;
+  });
+}
+
+function storeRoutingRequest(request: RoutingRequest | undefined): void {
+  try {
+    if (request) sessionStorage.setItem(ROUTING_REQUEST_STORAGE_KEY, JSON.stringify(request));
+    else sessionStorage.removeItem(ROUTING_REQUEST_STORAGE_KEY);
+  } catch {
+    // Storage can be unavailable in server-rendered or restricted browser contexts.
+  }
 }
 
 export const BaseFormNavigatorSingletonStore = signalStore(
@@ -302,13 +355,13 @@ export const BaseFormNavigatorSingletonStore = signalStore(
      * `UrlTree.toString()` re-serializes with Angular's default — so both sides land in one canonical,
      * undecorated form and this store never has to know which serializer is installed.
      */
-    function isPendingNavigatorUrl(navigationEnd: NavigationEnd): boolean {
+    function isPendingNavigatorUrl(urls: string[]): boolean {
       if (!pendingNavigatorUrl) {
         return false;
       }
 
       const canonicalPendingUrl = canonicalUrl(pendingNavigatorUrl);
-      return [navigationEnd.url, navigationEnd.urlAfterRedirects].some((url) => canonicalUrl(url) === canonicalPendingUrl);
+      return urls.some((url) => canonicalUrl(url) === canonicalPendingUrl);
     }
 
     /** The URL as the router itself reads it, stripped of anything the application's serializer adds. */
@@ -323,17 +376,124 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       return pathOf(canonicalUrl(url)) === pathOf(canonicalUrl(listUrl));
     }
 
+    /**
+     * Starts a routing request when `url` names a context object to choose, and opens the list that offers the first
+     * one. Returns `false`, doing nothing, for a URL that needs no context.
+     */
+    async function startRoutingRequest(url: string): Promise<boolean> {
+      const listUrl = beginRoutingRequest(url);
+      if (listUrl === undefined) return false;
+      await navigate(listUrl);
+      return true;
+    }
+
+    /**
+     * Records the routing request for `url` and returns the list that offers its first object, without navigating: a
+     * guard redirects there. `undefined`, with nothing recorded, for a URL that needs no context object.
+     */
+    function beginRoutingRequest(url: string): string | undefined {
+      const request = requestFor(canonicalUrl(url));
+      if (!request) return undefined;
+      patchState(store, { routingRequest: request });
+      storeRoutingRequest(request);
+      const listUrl = openListUrl(request) ?? targetUrl(request);
+      pendingNavigatorUrl = listUrl;
+      return listUrl;
+    }
+
+    /**
+     * Records the object chosen for the open context object. Opens the list for the next one, or the target once every
+     * object is chosen, which finishes the request but keeps it, as the source of the chosen contexts.
+     */
+    async function chooseRoutingContext(id: string): Promise<void> {
+      const request = store.routingRequest();
+      if (!request) return;
+      const next = choose(request, id);
+      if (isComplete(next)) {
+        patchState(store, { routingRequest: next });
+        storeRoutingRequest(next);
+        await navigate(targetUrl(next));
+        return;
+      }
+      patchState(store, { routingRequest: next });
+      storeRoutingRequest(next);
+      await navigate(openListUrl(next) ?? targetUrl(next));
+    }
+
+    function clearRoutingRequest(): void {
+      patchState(store, { routingRequest: undefined });
+      storeRoutingRequest(undefined);
+    }
+
+    function restoreStoredRoutingRequest(): void {
+      const request = readStoredRoutingRequest();
+      if (request && !store.routingRequest()) patchState(store, { routingRequest: request });
+    }
+
+    /**
+     * The request a page loaded by its URL starts with: a refresh loses the store, but the route still names the context
+     * object its list was filtered by. Restored once, on the first navigation, from the matched route.
+     */
+    function restoreRoutingRequestFromRoute(): void {
+      const chain: ActivatedRouteSnapshot[] = [];
+      for (let current: ActivatedRouteSnapshot | null = router.routerState.snapshot.root; current; current = current.firstChild) chain.push(current);
+      const contextName = chain.map((route) => route.data?.[FILTER_BY_CONTEXT_ROUTE_DATA_KEY]).find((name): name is string => typeof name === 'string' && name.length > 0);
+      if (!contextName) return;
+      const id = Object.assign({}, ...chain.map((route) => route.params))[contextName] as string | undefined;
+      const template = segmentsOf(chain.map((route) => route.routeConfig?.path ?? '').join('/'));
+      const request = id === undefined ? undefined : restoredRequest(template, contextName, id);
+      if (request && !store.routingRequest()) {
+        patchState(store, { routingRequest: request });
+        storeRoutingRequest(request);
+      }
+    }
+
+    /**
+     * Ends the routing request when a navigation the store did not make leaves it: a normal route like `/race/list` is
+     * not context-object aware. Navigation inside the request's chain keeps it.
+     */
+    function endRoutingRequestOnNormalRoute(url: string, previousUrl: string | undefined): void {
+      const request = store.routingRequest();
+      if (request && !staysInRequest(request, url, previousUrl)) clearRoutingRequest();
+    }
+
+    /**
+     * Ends a finished request when a navigation the store made itself (back, cancel, save) lands outside it, for example on the
+     * bare list of an entity. A request still waiting for a choice is left alone: the guard's redirect to the list offering
+     * the choice comes from anywhere.
+     */
+    function endFinishedRoutingRequestOutside(url: string): void {
+      const request = store.routingRequest();
+      if (request && isComplete(request) && !staysInRequest(request, url)) clearRoutingRequest();
+    }
+
     function initializeNavigationTracking(): void {
+      restoreStoredRoutingRequest();
+      let restoredOnFirstNavigation = false;
+      let previousUrl: string | undefined;
       routerEventsSubscription ??= router.events.subscribe((event) => {
+        // The router reports a navigation to the URL it is already on only as skipped, so release its pending target.
+        if (event instanceof NavigationSkipped) {
+          pendingNavigatorUrl = undefined;
+          return;
+        }
         if (!(event instanceof NavigationEnd)) {
           return;
         }
 
-        if (isPendingNavigatorUrl(event)) {
+        if (!restoredOnFirstNavigation) {
+          restoredOnFirstNavigation = true;
+          restoreRoutingRequestFromRoute();
+        }
+        const reachedUrl = pathOf(canonicalUrl(event.urlAfterRedirects));
+        if (isPendingNavigatorUrl([event.url, event.urlAfterRedirects])) {
           pendingNavigatorUrl = undefined;
+          endFinishedRoutingRequestOutside(reachedUrl);
         } else {
           clearPayloadStacks();
+          endRoutingRequestOnNormalRoute(reachedUrl, previousUrl);
         }
+        previousUrl = reachedUrl;
 
         determineActiveRouteSegment();
       });
@@ -553,6 +713,10 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       popResponsePayload,
       pushResponsePayload,
       setEntityName,
+      beginRoutingRequest,
+      startRoutingRequest,
+      chooseRoutingContext,
+      clearRoutingRequest,
     };
   }),
   withHooks((store) => ({
@@ -597,6 +761,11 @@ export function BaseFormNavigatorStore(entityName: string) {
         popRequestPayload: navigatorStore.popRequestPayload,
         popResponsePayload: navigatorStore.popResponsePayload,
         pushResponsePayload: navigatorStore.pushResponsePayload,
+        routingRequest: navigatorStore.routingRequest,
+        startRoutingRequest: navigatorStore.startRoutingRequest,
+        beginRoutingRequest: navigatorStore.beginRoutingRequest,
+        chooseRoutingContext: navigatorStore.chooseRoutingContext,
+        clearRoutingRequest: navigatorStore.clearRoutingRequest,
       };
     }),
   );

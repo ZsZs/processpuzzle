@@ -69,6 +69,7 @@ describe('EntityStateControlComponent', () => {
     governedMachine?: StateMachineDefinition;
     state?: EntityObjectState;
     entity?: Order;
+    embedded?: boolean;
     fire?: () => Observable<TransitionResult>;
   }
 
@@ -97,7 +98,7 @@ describe('EntityStateControlComponent', () => {
         { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
         { provide: NGXLogger, useValue: logger },
         { provide: BaseFormNavigatorSingletonStore, useValue: navigator },
-        { provide: BaseEntityDescriptorRegistry, useValue: {} },
+        { provide: BaseEntityDescriptorRegistry, useValue: { getDescriptor: vi.fn(() => ({ isEmbedded: setup.embedded ?? false })) } },
         { provide: GovernedEntityRegistry, useValue: { machineFor: vi.fn(async () => governedMachine) } },
         { provide: EntityObjectStateService, useValue: stateService },
       ],
@@ -142,6 +143,14 @@ describe('EntityStateControlComponent', () => {
     expect(stateService.findState).toHaveBeenCalledWith('order', objectId);
     expect(matSelect().placeholder).toBe('Draft');
     expect(matSelect().disabled).toBe(false);
+  });
+
+  it('does not request standalone state for an embedded record', async () => {
+    await render({ embedded: true });
+
+    expect(stateService.findState).not.toHaveBeenCalled();
+    expect(matSelect().placeholder).toBe('Draft');
+    expect(matSelect().disabled).toBe(true);
   });
 
   it('returns void from the initialization hook while loading state asynchronously', async () => {

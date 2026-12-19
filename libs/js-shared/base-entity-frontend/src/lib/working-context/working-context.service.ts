@@ -1,5 +1,5 @@
 import { computed, DestroyRef, effect, inject, Injectable, Signal, signal, untracked } from '@angular/core';
-import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
+import { ActivatedRouteSnapshot, NavigationEnd, NavigationSkipped, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { firstValueFrom } from 'rxjs';
@@ -13,7 +13,8 @@ import { DEFAULT_RECENT_CONTEXTS, WORKING_CONTEXT_DEFINITIONS, WorkingContextDef
 import { ENTITY_STATE_ACTIONS, EntityStateSnapshot } from './entity-state-actions';
 import { matchesConditions } from './working-context-attributes';
 import { EntityRouteRegistry } from '../base-form-navigator/entity-route.registry';
-import { snakeCaseName } from '../base-form-navigator/base-form-navigator.store';
+import { BaseFormNavigatorSingletonStore, snakeCaseName } from '../base-form-navigator/base-form-navigator.store';
+import { chosenContexts } from '../base-form-navigator/routing-request';
 import { readWorkingContextLevels, UNKNOWN_CONTEXT_OBJECT_ID, WORKING_CONTEXT_SEGMENT, WorkingContextRouteLevel } from './working-context.url';
 
 /** A context the URL currently names, with what is known about its entity. */
@@ -46,6 +47,7 @@ export class WorkingContextService {
   private readonly declared = inject(WORKING_CONTEXT_DEFINITIONS).flat();
   private readonly registered = signal<WorkingContextDefinition[]>([]);
   private readonly levels = signal<WorkingContextRouteLevel[]>([]);
+  private readonly navigator = inject(BaseFormNavigatorSingletonStore);
   private readonly stateActions = inject(ENTITY_STATE_ACTIONS, { optional: true });
   private readonly snackBar = inject(MatSnackBar);
   /** What is known of each active entity's state, by `<entity>/<id>`, with the entity version it was read at. */
@@ -54,6 +56,8 @@ export class WorkingContextService {
   private readonly entityRoutes = inject(EntityRouteRegistry);
   /** Where the user was heading when no context object was known, by context name — see {@link rememberTarget}. */
   private readonly pendingTargets = signal<Record<string, string>>({});
+  /** The page each remembered target was sent to (the list offering the choice), by context name; leaving it forgets the target. */
+  private readonly pendingAnchors = new Map<string, string>();
 
   /** Bumped whenever the remembered ids change, so {@link lastId} can be read reactively. */
   private readonly rememberedVersion = signal(0);
@@ -77,7 +81,7 @@ export class WorkingContextService {
   /** The contexts the URL names an entity for, outermost first. */
   readonly active: Signal<ActiveWorkingContext[]> = computed(() => {
     const contexts: ActiveWorkingContext[] = [];
-    for (const level of this.levels()) {
+    for (const level of this.levelsWithRequested()) {
       const definition = this.definitionOf(level.name);
       if (level.id === undefined || !definition) continue;
       const descriptor = this.descriptorRegistry.getDescriptor(definition.entityName);
@@ -88,9 +92,27 @@ export class WorkingContextService {
     return contexts;
   });
 
+  /**
+   * The URL's levels, preceded by the context objects a routing request chose that the URL does not name — a page that
+   * is not below the object's own route, such as a list filtered by it, still shows the objects it was reached through.
+   */
+  private readonly levelsWithRequested = computed(() => {
+    const request = this.navigator.routingRequest();
+    const named = new Set(this.levels().map((level) => level.name));
+    const requested = (request ? chosenContexts(request) : [])
+      .filter((chosen) => !named.has(chosen.name))
+      .map((chosen): WorkingContextRouteLevel => ({ name: chosen.name, aggregate: true, id: chosen.id, url: chosen.url, baseUrl: chosen.url.slice(0, chosen.url.lastIndexOf('/', chosen.url.lastIndexOf('/') - 1)), rest: '' }));
+    return [...requested, ...this.levels()];
+  });
+
   constructor() {
     const subscription = this.router.events.subscribe((event) => {
-      if (event instanceof NavigationEnd) this.readUrl();
+      if (event instanceof NavigationEnd) {
+        this.expirePendingTargets(event.urlAfterRedirects);
+        this.readUrl();
+      }
+      // The list that offers the choice is also the normal list: asking for it again while on it is a normal route request.
+      if (event instanceof NavigationSkipped) this.expirePendingTargets(event.url, this.router.url);
     });
     inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
     this.readUrl();
@@ -148,11 +170,12 @@ export class WorkingContextService {
 
     const attr = this.rowsAttrOf(definition, this.current(definition.parent ?? '')?.definition);
     const owner = this.current(definition.parent ?? '')?.entity;
-    return attr && owner ? readRows(owner, [], attr.attrName).map((row) => ({ id: rowId(row, attr.referenceIdField), entity: row as Record<string, unknown> })) : [];
+    return attr && owner ? readRows(owner, [], attr.attrName).map((row) => ({ id: rowId(row, attr.referenceIdField, attr.referenceIdFieldFallback), entity: row as Record<string, unknown> })) : [];
   }
 
   /** Remembers the URL a user asked for while no context object was known; {@link takeTarget} hands it back once one is chosen. */
   rememberTarget(name: string, url: string): void {
+    this.pendingAnchors.delete(name);
     this.pendingTargets.update((current) => ({ ...current, [name]: url }));
   }
 
@@ -163,8 +186,27 @@ export class WorkingContextService {
 
   private takeTarget(name: string): string | undefined {
     const url = this.pendingTargets()[name];
-    if (url !== undefined) this.pendingTargets.update(({ [name]: _taken, ...rest }) => rest);
+    if (url !== undefined) this.dropTarget(name);
     return url;
+  }
+
+  private dropTarget(name: string): void {
+    this.pendingAnchors.delete(name);
+    this.pendingTargets.update(({ [name]: _dropped, ...rest }) => rest);
+  }
+
+  /**
+   * A remembered target only matters while the user stays on the page that asked for the context object. The first navigation
+   * that ends after it was remembered is that page; arriving anywhere else, such as a normal list route, forgets the target.
+   */
+  private expirePendingTargets(url: string, currentUrl?: string): void {
+    const path = url.split(/[?#]/)[0];
+    for (const name of Object.keys(this.pendingTargets())) {
+      const anchor = this.pendingAnchors.get(name);
+      // A skipped navigation with no anchor yet is the guard's redirect to the list the user is already on.
+      if (anchor === undefined) this.pendingAnchors.set(name, (currentUrl ?? url).split(/[?#]/)[0]);
+      else if (anchor !== path || currentUrl !== undefined) this.dropTarget(name);
+    }
   }
 
   definitionOf(name: string): WorkingContextDefinition | undefined {
@@ -208,7 +250,7 @@ export class WorkingContextService {
     if (current?.id === id) return this.router.navigateByUrl(current.url);
     if (current && !(await this.confirmLeaving(current))) return false;
 
-    const url = definition.aggregate ? this.aggregateUrlFor(definition, id) : this.plainUrlFor(definition, id);
+    const url = definition.aggregate ? this.aggregateUrlFor(definition, id) : this.urlFor(definition, id);
     if (url === undefined) return false;
     this.remember(name, id, this.scopeOf(definition));
     // A context object chosen from its own list with no page waiting is only remembered: the user stays on the list.
@@ -320,7 +362,7 @@ export class WorkingContextService {
   private rowEntity(definition: WorkingContextDefinition, id: string, owner: ActiveWorkingContext | undefined): Record<string, unknown> | undefined {
     const attr = this.rowsAttrOf(definition, owner?.definition);
     if (!attr || !owner?.entity || owner.name !== definition.parent) return undefined;
-    return findRow(readRows(owner.entity, [], attr.attrName), id, attr.referenceIdField) as Record<string, unknown> | undefined;
+    return findRow(readRows(owner.entity, [], attr.attrName), id, attr.referenceIdField, attr.referenceIdFieldFallback) as Record<string, unknown> | undefined;
   }
 
   private stateKey(context: ActiveWorkingContext): string {
@@ -351,20 +393,6 @@ export class WorkingContextService {
 
   private storeOf(definition: WorkingContextDefinition): BaseEntityStoreApi<BaseEntity> | undefined {
     return this.descriptorRegistry.getStore<BaseEntityStoreApi<BaseEntity>>(definition.entityName);
-  }
-
-  /**
-   * Where choosing `id` leads for a plain context: back to the view the user was sent from for lack of a context object,
-   * with the chosen id put into the context segment; otherwise the view they are on, for another object.
-   */
-  private plainUrlFor(definition: WorkingContextDefinition, id: string): string | undefined {
-    const target = this.takeTarget(definition.name);
-    if (target) {
-      const marker = `/${WORKING_CONTEXT_SEGMENT}/${definition.name}`;
-      const at = target.indexOf(marker);
-      if (at >= 0) return target.slice(0, at + marker.length) + `/${encodeURIComponent(id)}` + target.slice(at + marker.length);
-    }
-    return this.urlFor(definition, id);
   }
 
   private urlFor(definition: WorkingContextDefinition, id: string): string | undefined {

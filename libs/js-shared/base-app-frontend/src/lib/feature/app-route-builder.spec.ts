@@ -1,3 +1,4 @@
+import { routingRequestGuard } from '@processpuzzle/base-entity';
 import { Route, Routes } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
 import { MODULE_ASSET_CONTEXT } from '@processpuzzle/widgets';
@@ -26,7 +27,7 @@ describe('buildAppRoutes', () => {
   it('emits a single-segment route as it was authored', async () => {
     const routes = await buildAppRoutes({ routes: routeDefinitions('orders') }, renderRoute);
 
-    expect(routes).toEqual([{ path: 'orders', title: 'orders', data: { path: 'orders' } }]);
+    expect(routes).toEqual([{ path: 'orders', title: 'orders', data: { path: 'orders' }, canActivate: [routingRequestGuard] }]);
   });
 
   it('leaves the renderer everything but the path and the children', async () => {
@@ -63,6 +64,16 @@ describe('buildAppRoutes', () => {
     expect(open?.children?.map((child) => child.path)).toEqual([':id']);
   });
 
+  it('keeps context-aware widget routes outside entity screens while retaining dynamic context placeholders', async () => {
+    const race = new RouteDefinition({ path: 'race', title: 'Race', kind: 'ENTITY', entityName: 'Race' });
+    const routes = await buildAppRoutes({ routes: [race, ...routeDefinitions('race/unknown/lap/unknown/start')] }, renderRoute);
+    const start = routes.find((route) => route.path === 'race/:contextObject1/lap/:contextObject3/start');
+
+    expect(routes.map((route) => route.path).sort()).toEqual(['race', 'race/:contextObject1/lap/:contextObject3/start']);
+    expect(routes.find((route) => route.path === 'race')?.children).toBeUndefined();
+    expect(start?.canActivate).toContain(routingRequestGuard);
+  });
+
   it('folds a prefix nobody authored into the paths of its descendants rather than inventing a parent', async () => {
     const routes = await buildAppRoutes({ routes: routeDefinitions('claims/open', 'claims/closed') }, renderRoute);
 
@@ -96,6 +107,24 @@ describe('buildAppRoutes', () => {
 
     expect(routes).toHaveLength(1);
     expect(routes[0].title).toBe('First');
+  });
+
+  describe('entity routes of different entities', () => {
+    const entityRoute = (path: string, entityName: string) => new RouteDefinition({ path, title: path, kind: 'ENTITY', entityName });
+
+    it('puts a route of another entity beside the parent, at the full path, instead of inside its screens', async () => {
+      const routes = await buildAppRoutes({ routes: [entityRoute('race', 'Race'), entityRoute('race/:race/registration', 'Registration')] }, renderRoute);
+
+      expect(routes.map((route) => route.path).sort()).toEqual(['race', 'race/:race/registration']);
+      expect(routes.find((route) => route.path === 'race')?.children).toBeUndefined();
+    });
+
+    it('still nests a route of the same entity below its parent', async () => {
+      const routes = await buildAppRoutes({ routes: [entityRoute('race', 'Race'), entityRoute('race/:id', 'Race')] }, renderRoute);
+
+      expect(routes).toHaveLength(1);
+      expect(routes[0].children?.map((child) => child.path)).toEqual([':id']);
+    });
   });
 
   describe('mounted modules', () => {

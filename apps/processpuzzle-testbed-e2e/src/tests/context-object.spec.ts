@@ -2,34 +2,27 @@ import { expect, test, type Page } from '@playwright/test';
 
 /**
  * The context object of the Base Entity samples: "Demo Root" is the aggregate root, "Demo Component One" a kind of
- * part it embeds. The three ways a user meets the context object are tested here; what the entity forms do once
- * opened is the CRUD suites' business and is deliberately not repeated.
+ * part it embeds. A context object is chosen only inside a routing request: a URL that names one as `unknown` (or a
+ * part radio, which builds such a URL) sends the user to the list that offers it. The ways a user meets it are tested
+ * here; what the entity forms do once opened is the CRUD suites' business and is deliberately not repeated.
  *
  * Each test is its own browser context, so the remembered context object (localStorage) starts empty — "the page is
  * refreshed" is a fresh `goto`. The seeded roots are create-only, so these tests read them and change nothing.
  */
 const ROOT_LIST_PATH = '/base-entity/samples/demo-root/list';
+const DETAIL_REQUEST_PATH = '/base-entity/samples/demo-root/unknown/demo-component-one/unknown/demo-detail/list';
 const ALPHA = 'Demo Root Alpha';
 const BETA = 'Demo Root Beta';
 const PART_LIST = /\/demo-root\/([^/]+)\/demo-component-one\/list$/;
 
 test.describe('[ContextObject] SCENARIOS', () => {
-  test('1. selecting the context upfront is remembered, and the part list is about that object', async ({ page }) => {
+  test('1. the root list offers no context object choice outside a routing request', async ({ page }) => {
     await openRootList(page);
+    await expect(page.getByTestId('demoRoot-set-active-context')).toHaveCount(0);
 
     await tick(page, ALPHA);
-    await page.getByTestId('demoRoot-set-active-context').click();
-
-    // Only remembered: the user stays on the list, and the sample says which object it is.
+    await expect(page.getByTestId('demoRoot-set-active-context')).toHaveCount(0);
     await expect(page).toHaveURL(/\/demo-root\/list$/);
-    await expect(page.getByTestId('context-object-banner')).toContainText(ALPHA);
-
-    await page.getByRole('radio', { name: 'Embedded Component One' }).click();
-
-    await expect(page).toHaveURL(PART_LIST);
-    await expect(rowOf(page, 'Alpha one A')).toBeVisible();
-    await expect(rowOf(page, 'Alpha one B')).toBeVisible();
-    await expect(rowOf(page, 'Beta one A')).toHaveCount(0);
   });
 
   test('2. opening a part list without a context object asks for one, then continues to the list', async ({ page }) => {
@@ -92,23 +85,24 @@ test.describe('[ContextObject] SCENARIOS', () => {
     await expect(rowOf(page, ALPHA)).toBeVisible({ timeout: 30_000 });
     expect(staleLookups).toBe(1);
 
+    // Chosen again inside a routing request: a part radio asks for the object.
+    await page.getByRole('radio', { name: 'Embedded Component One' }).click();
     await tick(page, ALPHA);
     await page.getByTestId('demoRoot-set-active-context').click();
+    await expect(page).toHaveURL(PART_LIST);
     await expect(page.getByTestId('context-object-banner')).toContainText(ALPHA);
   });
 
   test('5. a part picked as the context row narrows the details below it', async ({ page }) => {
-    await openRootList(page);
+    // Typed as a routing request: the root is chosen first, then the part row, which ends the request on the detail list.
+    await page.goto(DETAIL_REQUEST_PATH);
+    await expect(rowOf(page, ALPHA)).toBeVisible({ timeout: 30_000 });
     await tick(page, ALPHA);
     await page.getByTestId('demoRoot-set-active-context').click();
-    await page.getByRole('radio', { name: 'Embedded Component One' }).click();
-    await expect(page).toHaveURL(PART_LIST);
 
+    await expect(page).toHaveURL(PART_LIST);
     await tick(page, 'Alpha one A');
     await page.getByTestId('demoComponentOne-set-active-context').click();
-    await expect(page.getByTestId('context-row-banner')).toContainText('Alpha one A');
-
-    await page.getByRole('radio', { name: 'Embedded Detail' }).click();
 
     await expect(page).toHaveURL(/\/demo-root\/[^/]+\/demo-component-one\/Alpha%20one%20A\/demo-detail\/list$/);
     await expect(rowOf(page, 'Alpha detail 1')).toBeVisible();

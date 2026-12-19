@@ -12,6 +12,7 @@ import { BaseEntityDescriptor } from '../base-entity/base-entity.descriptor';
 import { BASE_ENTITY_FACADE_REGISTRY } from '../base-entity-facade/base-entity-facade-registry';
 import { provideWorkingContexts, WorkingContextDefinition } from './working-context.definition';
 import { workingContextRoutes } from './working-context.routes';
+import { BaseFormNavigatorSingletonStore } from '../base-form-navigator/base-form-navigator.store';
 import { WorkingContextService } from './working-context.service';
 
 @Component({ selector: 'pp-view-stub', template: 'view' })
@@ -54,6 +55,8 @@ const ROUTES = [
     ]),
   },
   { path: 'home', component: ViewStubComponent },
+  { path: 'race/:race/registration/list', component: ViewStubComponent },
+  { path: 'race/list', component: ViewStubComponent },
 ];
 
 describe('WorkingContextService', () => {
@@ -87,6 +90,28 @@ describe('WorkingContextService', () => {
         .map(({ name, id, entity }) => ({ name, id, entity })),
     ).toEqual([{ name: 'race', id: 'r1', entity: RACES[0] }]);
     expect(service().current('race')?.url).toBe('/conduct/ctx/race/r1');
+  });
+
+  it('shows a chosen context on pages the URL does not name it on until a normal route or a newer request ends it', async () => {
+    const navigator = TestBed.inject(BaseFormNavigatorSingletonStore);
+    await navigator.startRoutingRequest('/race/unknown/registration/list');
+    await navigator.chooseRoutingContext('r2');
+
+    expect(url()).toBe('/race/r2/registration/list');
+    expect(service().active().map(({ name, id, entity }) => ({ name, id, entity }))).toEqual([{ name: 'race', id: 'r2', entity: RACES[1] }]);
+
+    await navigator.startRoutingRequest('/race/unknown/registration/list');
+    expect(service().active()).toEqual([]);
+  });
+
+  it('drops a chosen context when a normal route is requested', async () => {
+    const navigator = TestBed.inject(BaseFormNavigatorSingletonStore);
+    await navigator.startRoutingRequest('/race/unknown/registration/list');
+    await navigator.chooseRoutingContext('r2');
+
+    await TestBed.inject(Router).navigateByUrl('/race/list');
+
+    expect(service().active()).toEqual([]);
   });
 
   it('loads an entity its store does not hold yet', async () => {

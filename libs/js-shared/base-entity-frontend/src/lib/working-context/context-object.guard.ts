@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
+import { BaseFormNavigatorSingletonStore } from '../base-form-navigator/base-form-navigator.store';
 import { WorkingContextService } from './working-context.service';
 import { AGGREGATE_ID_PARAM, UNKNOWN_CONTEXT_OBJECT_ID, WORKING_CONTEXT_ROUTE_DATA_KEY } from './working-context.url';
 
@@ -17,6 +18,7 @@ export const CONTEXT_OBJECT_ENTITY_ROUTE_DATA_KEY = 'contextObjectEntity';
 export const contextObjectGuard: CanActivateFn = async (route, state) => {
   const service = inject(WorkingContextService);
   const router = inject(Router);
+  const navigator = inject(BaseFormNavigatorSingletonStore);
   const entityName = route.routeConfig?.data?.[CONTEXT_OBJECT_ENTITY_ROUTE_DATA_KEY] as string;
   const name = route.routeConfig?.data?.[WORKING_CONTEXT_ROUTE_DATA_KEY] as string;
   const id = route.params[AGGREGATE_ID_PARAM] as string;
@@ -35,8 +37,11 @@ export const contextObjectGuard: CanActivateFn = async (route, state) => {
     return router.parseUrl(withId(state.url, id, remembered));
   }
 
-  service.rememberTarget(name, withId(state.url, id, UNKNOWN_CONTEXT_OBJECT_ID));
-  return router.parseUrl(listUrlOf(state.url, id));
+  const asked = withId(state.url, id, UNKNOWN_CONTEXT_OBJECT_ID);
+  service.rememberTarget(name, asked);
+  // The list that offers the object is the routing request's own list, so its choice is the same one every routing request makes.
+  const listUrl = navigator.beginRoutingRequest(asked) ?? listUrlOf(state.url, id);
+  return router.parseUrl(listUrl);
 };
 
 /** The same URL with the aggregate's id segment replaced. */

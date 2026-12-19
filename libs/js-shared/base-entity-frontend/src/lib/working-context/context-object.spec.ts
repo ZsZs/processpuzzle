@@ -118,6 +118,16 @@ describe('a context object: the aggregate as its own context', () => {
     expect(service().pendingTarget('race')).toBeUndefined();
   });
 
+  it('forgets the page it was heading to once a normal route is requested', async () => {
+    const harness = await RouterTestingHarness.create('/races/unknown/scores/list');
+    expect(service().pendingTarget('race')).toBe('/races/unknown/scores/list');
+
+    await harness.navigateByUrl('/races/list');
+
+    expect(url()).toBe('/races/list');
+    expect(service().pendingTarget('race')).toBeUndefined();
+  });
+
   it('forgets an id that no longer resolves and treats it as unknown', async () => {
     service().remember('race', 'gone');
     service().ensureAggregate('Race');

@@ -107,6 +107,18 @@ describe('ContextCollectionComponent', () => {
     expect(navigator.navigateToUrl).toHaveBeenCalledWith('/ctx/race/r1/round/R-7/details');
   });
 
+  it('keeps legacy rows addressable by the former key until they have an id', async () => {
+    service.list.mockResolvedValue({ items: [{ kind: 'windward', itemVersion: 1 }], version: undefined });
+    const descriptor = ownerDescriptor('id');
+    (descriptor.attrDescriptors[0] as BaseEntityAttrDescriptor).referenceIdFieldFallback = 'kind';
+    descriptors['Race'] = descriptor;
+    const { fixture, host } = await setup();
+
+    await click(fixture, host.querySelector('[data-testid="round-context-collection-edit"]'));
+
+    expect(navigator.navigateToUrl).toHaveBeenCalledWith('/ctx/race/r1/round/windward/details');
+  });
+
   it('removes an item once the user confirms', async () => {
     const { fixture, host } = await setup();
 

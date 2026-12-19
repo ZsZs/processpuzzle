@@ -2,6 +2,8 @@
 
 2026-11-15
 
+> **Status (2026-12).** This is the original design. Its `ctx/:contextName/:id` route model is still how application contexts (order-desk, chat panel) work, as recorded in [working-context-plan.md](working-context-plan.md). The aggregate's own context object is built differently: it uses the `unknown` id and a routing request in the `base-form-navigator` store, with session-storage restore and the leave rules described in the plan's "Context object" section. The service in code is `WorkingContextService`, not `ContextService`. Where the two differ, the plan is the reference. The `contexts:` / `views:` YAML in the metadata model is a sketch: the built metadata is the `contexts` list of the app definition and the route fields `requiresContext`, `filterByContext` and `contextPath` (`base-app-frontend/src/lib/domain/app-definition.ts`).
+
 ## Problem and goals
 
 A user working inside one entity (a Race, a Customer, a Warehouse) should pick it once and then work inside it, instead of passing through List → Form every time. This spec introduces a generic **working context**: a metadata-declared entity that is selected upfront, shown in the status bar, and used to scope views and actions.

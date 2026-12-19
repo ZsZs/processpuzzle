@@ -1,7 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, CanMatchFn, Route, Router, Routes, UrlSegment } from '@angular/router';
 import { embeddedChildRoute, EmbeddedChildRoute } from '../base-entity.routes';
-import { EntityRouteRegistry } from '../base-form-navigator/entity-route.registry';
 import { ENTITY_NAME_ROUTE_DATA_KEY } from '../base-form-navigator/entity-route.registry';
 import { WorkingContextEmptyStateComponent } from './working-context-empty-state.component';
 import { WorkingContextService } from './working-context.service';
@@ -20,9 +19,9 @@ export interface WorkingContextAggregate {
  *
  * - `ctx/<name>/:contextId/<route>` resolves the active entity, through {@link workingContextGuard}. A bare
  *   `ctx/<name>/<id>` lands on the first route.
- * - `ctx/<name>/<route>` is the same view **without** a context. It goes to the context entity's list to choose one,
- *   remembering the view asked for so that choosing continues there; with no list to go to it renders the
- *   "Select a …" empty state instead. It restores the last active entity first when the context persists to localStorage.
+ * - `ctx/<name>/<route>` is the same view **without** a context. It renders the "Select a …" empty state with
+ *   the picker embedded instead of the view — it never redirects to a list — and restores the last active
+ *   entity first when the context persists to localStorage.
  *
  * The id branch refuses an id that equals the first segment of one of the views, which is what keeps
  * `ctx/warehouse/zones` the empty state rather than a warehouse called `zones`.
@@ -51,7 +50,7 @@ export function workingContextRoutes(contextName: string, routes: Routes, aggreg
       path: `${WORKING_CONTEXT_SEGMENT}/${contextName}`,
       data,
       canActivate: [restoreWorkingContextGuard],
-      children: [{ path: '**', component: WorkingContextEmptyStateComponent, canActivate: [chooseFromListGuard] }],
+      children: [{ path: '**', component: WorkingContextEmptyStateComponent }],
     },
   ];
 }
@@ -72,23 +71,6 @@ export const workingContextGuard: CanActivateFn = async (route, state) => {
   }
   service.forget(name, id);
   return router.parseUrl(state.url.replace(`/${WORKING_CONTEXT_SEGMENT}/${name}/${id}`, `/${WORKING_CONTEXT_SEGMENT}/${name}`));
-};
-
-/**
- * A context view opened without a context goes to the list of the context's entity, which offers "Set as context object";
- * the view asked for is remembered, and choosing an object continues there. Without a list the empty state stays.
- */
-export const chooseFromListGuard: CanActivateFn = (route, state) => {
-  const service = inject(WorkingContextService);
-  const router = inject(Router);
-  const entityRoutes = inject(EntityRouteRegistry);
-  const name = route.routeConfig?.data?.[WORKING_CONTEXT_ROUTE_DATA_KEY] as string;
-  const entityName = service.definitionOf(name)?.entityName;
-  const list = entityName ? entityRoutes.listPath(entityName) : undefined;
-  if (!list) return true;
-
-  service.rememberTarget(name, state.url.split(/[?#]/)[0]);
-  return router.parseUrl(list);
 };
 
 /** A context view opened without a context continues with the last active entity, when the context persists it. */

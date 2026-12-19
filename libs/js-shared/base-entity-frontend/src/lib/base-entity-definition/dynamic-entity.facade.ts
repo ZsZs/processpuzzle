@@ -3,6 +3,7 @@ import { BaseEntityDescriptor } from '../base-entity/base-entity.descriptor';
 import { BaseEntityFacade } from '../base-entity-facade/base-entity-facade';
 import { EmbeddedEntityFacade } from '../base-entity-facade/embedded-entity.facade';
 import { BaseEntityService } from '../base-entity-service/base-entity.service';
+import { v4 as uuidv4 } from 'uuid';
 import { DynamicEntity, EntityDefinition } from './entity-definition';
 import { DynamicEntityService } from './dynamic-entity.service';
 
@@ -19,12 +20,14 @@ import { DynamicEntityService } from './dynamic-entity.service';
  */
 export function dynamicEntityTypeOf(definition: EntityDefinition): Type<DynamicEntity> {
   const defaults = Object.fromEntries((definition.attributes ?? []).filter((attribute) => attribute.defaultValue !== undefined).map((attribute) => [attribute.code, attribute.defaultValue]));
+  const needsStableId = definition.isEmbedded === true && definition.attributes?.some((attribute) => attribute.isLinkToDetails === true && attribute.formControlType === 'FOREIGN_KEY');
 
   const entityType = class {
     id?: string;
     version?: number;
     [attrName: string]: unknown;
     constructor() {
+      if (needsStableId) this.id = uuidv4();
       Object.assign(this, defaults);
     }
   };
