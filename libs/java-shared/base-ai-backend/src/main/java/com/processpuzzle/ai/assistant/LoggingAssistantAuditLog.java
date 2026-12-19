@@ -20,8 +20,8 @@ public class LoggingAssistantAuditLog implements AssistantAuditLog {
 
     @Override
     public void turn(Turn turn) {
-        AUDIT.info("event=turn at={} principal={} organization={} model={} promptTokens={} completionTokens={} toolCalls={}",
-            turn.at(), turn.principal(), turn.organization(), turn.model(),
+        AUDIT.info("event=turn at={} principal={} organization={} topic={} model={} promptTokens={} completionTokens={} toolCalls={}",
+            turn.at(), turn.principal(), turn.organization(), turn.topic(), turn.model(),
             turn.promptTokens(), turn.completionTokens(), turn.toolCalls());
     }
 

@@ -16,11 +16,13 @@ import com.processpuzzle.ai.domain.OrganizationAiSubscriptionRepository;
 import com.processpuzzle.ai.assistant.AssistantQuota;
 import com.processpuzzle.ai.assistant.InMemoryAssistantQuota;
 import com.processpuzzle.ai.assistant.DefinitionDrafts;
-import com.processpuzzle.ai.assistant.DesignAssistant;
+import com.processpuzzle.ai.assistant.DesignTopic;
 import com.processpuzzle.ai.assistant.LoggingAssistantAuditLog;
 import com.processpuzzle.ai.assistant.SecurityContextAssistantAccess;
+import com.processpuzzle.ai.assistant.TopicAssistant;
 import com.processpuzzle.ai.usecase.port.UnavailableVisionServer;
 import com.processpuzzle.ai.usecase.port.VisionServer;
+import com.processpuzzle.core.assist.AssistantTopic;
 import com.processpuzzle.core.assist.AuthoringAssistParticipant;
 import com.processpuzzle.core.definition.DefinitionAuthoringParticipant;
 import com.processpuzzle.core.security.CurrentPrincipal;
@@ -101,19 +103,30 @@ public class AiConfiguration {
     }
 
     /**
-     * The design assistant, built only when enabled. Each turn reaches the model its organization subscribed to, with
-     * that organization's key. Authorization comes from the application's {@link AssistantAccess} bean, or the
-     * default; the authoring participants come from the kinds it has.
+     * The design topic of the assistant, built only when enabled: it writes drafts of the definition kinds the
+     * features offer, for callers who hold the designer role.
      */
     @Bean
     @ConditionalOnProperty(prefix = "processpuzzle.ai.assistant", name = "enabled", havingValue = "true")
-    public DesignAssistant designAssistant(AiProperties properties, AssistantModels models, AssistantAccess access,
-                                           AssistantAuditLog audit, AssistantQuota quota, AssistantSessions sessions,
-                                           ObjectProvider<DefinitionAuthoringParticipant> participants) {
+    public DesignTopic designTopic(AiProperties properties, AssistantAccess access, AssistantAuditLog audit,
+                                   ObjectProvider<DefinitionAuthoringParticipant> participants) {
         AiProperties.Assistant assistant = properties.getAssistant();
-        return new DesignAssistant(models,
-            new DefinitionDrafts(participants.orderedStream().toList()), access,
-            new AssistantLimits(assistant.getMaxToolCalls(), assistant.getMaxRepairRounds()), audit, quota, sessions);
+        return new DesignTopic(new DefinitionDrafts(participants.orderedStream().toList()), access,
+            new AssistantLimits(assistant.getMaxToolCalls(), assistant.getMaxRepairRounds()), audit);
+    }
+
+    /**
+     * The assistant, built only when enabled, over every {@code AssistantTopic} bean: the design topic, and whatever
+     * the features and the application contribute. Each turn reaches the model its organization subscribed to, with
+     * that organization's key. Authorization comes from the application's {@link AssistantAccess} bean, or the default,
+     * and from each topic's own access check.
+     */
+    @Bean
+    @ConditionalOnProperty(prefix = "processpuzzle.ai.assistant", name = "enabled", havingValue = "true")
+    public TopicAssistant topicAssistant(AssistantModels models, AssistantAccess access, AssistantAuditLog audit,
+                                         AssistantQuota quota, AssistantSessions sessions,
+                                         ObjectProvider<AssistantTopic> topics) {
+        return new TopicAssistant(models, access, audit, quota, sessions, topics.orderedStream().toList());
     }
 
     /**

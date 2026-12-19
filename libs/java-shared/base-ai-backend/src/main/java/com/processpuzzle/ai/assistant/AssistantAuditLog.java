@@ -15,7 +15,7 @@ public interface AssistantAuditLog {
      */
     void toolCall(ToolCall call);
 
-    /** A finished turn, with the model that answered and the tokens it used, where the gateway reports them. */
+    /** A finished turn, with its topic, the model that answered and the tokens it used, where the gateway reports them. */
     void turn(Turn turn);
 
     /**
@@ -32,6 +32,6 @@ public interface AssistantAuditLog {
     }
 
     record Turn(Instant at, String principal, String organization, String model,
-                Integer promptTokens, Integer completionTokens, int toolCalls) {
+                Integer promptTokens, Integer completionTokens, int toolCalls, String topic) {
     }
 }

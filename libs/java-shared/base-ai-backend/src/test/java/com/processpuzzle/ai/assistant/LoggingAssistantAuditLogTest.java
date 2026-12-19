@@ -40,10 +40,10 @@ class LoggingAssistantAuditLogTest {
     @Test
     void aTurnIsWrittenWithTheModelAndItsTokens() {
         new LoggingAssistantAuditLog().turn(new AssistantAuditLog.Turn(Instant.EPOCH, "Ada", "acme",
-            "pp-designer", 73, 12, 2));
+            "pp-designer", 73, 12, 2, "design"));
 
         assertThat(events.list).singleElement().satisfies(event -> assertThat(event.getFormattedMessage())
-            .contains("event=turn", "model=pp-designer", "promptTokens=73", "completionTokens=12", "toolCalls=2"));
+            .contains("event=turn", "topic=design", "model=pp-designer", "promptTokens=73", "completionTokens=12", "toolCalls=2"));
     }
 
     @Test

@@ -10,6 +10,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.processpuzzle.core.assist.AssistantTopic;
+import com.processpuzzle.core.assist.TopicAccessDeniedException;
+import com.processpuzzle.core.assist.TopicContext;
+import com.processpuzzle.core.assist.TopicTools;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -30,14 +34,14 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import reactor.core.publisher.Flux;
 
-class DesignAssistantTest {
+class TopicAssistantTest {
 
     private static final UUID SESSION = UUID.randomUUID();
 
     @Test
     void aMessageGoesToTheModelWithTheSystemPromptAndItsReplyIsReturned() {
         ChatModel model = modelReplying("Saved the invoice draft.");
-        DesignAssistant assistant = assistant(model, sessionsWithHistory(List.of()), new RecordingAudit(),
+        TopicAssistant assistant = assistant(model, sessionsWithHistory(List.of()), new RecordingAudit(),
             new InMemoryAssistantQuota(Clock.systemUTC(), 100, 1_000_000));
 
         String reply = assistant.respond(SESSION, "Define an invoice entity.");
@@ -46,14 +50,14 @@ class DesignAssistantTest {
         ArgumentCaptor<Prompt> prompt = ArgumentCaptor.forClass(Prompt.class);
         verify(model).stream(prompt.capture());
         assertThat(prompt.getValue().getContents())
-            .contains(DesignAssistant.SYSTEM_PROMPT)
+            .contains(DesignTopic.SYSTEM_PROMPT)
             .contains("Define an invoice entity.");
     }
 
     @Test
     void theReplyIsHandedOnPieceByPieceAsTheModelProducesIt() {
         ChatModel model = modelReplying("Saved ", "the invoice ", "draft.");
-        DesignAssistant assistant = assistant(model, sessionsWithHistory(List.of()), new RecordingAudit(),
+        TopicAssistant assistant = assistant(model, sessionsWithHistory(List.of()), new RecordingAudit(),
             new InMemoryAssistantQuota(Clock.systemUTC(), 100, 1_000_000));
         List<String> deltas = new ArrayList<>();
 
@@ -66,7 +70,7 @@ class DesignAssistantTest {
     @Test
     void theEarlierMessagesOfTheSessionReachTheModelBeforeTheNewOne() {
         ChatModel model = modelReplying("Renamed it.");
-        DesignAssistant assistant = assistant(model,
+        TopicAssistant assistant = assistant(model,
             sessionsWithHistory(List.of(new UserMessage("Define an invoice entity."),
                 new AssistantMessage("Saved the invoice draft."))),
             new RecordingAudit(), new InMemoryAssistantQuota(Clock.systemUTC(), 100, 1_000_000));
@@ -82,7 +86,7 @@ class DesignAssistantTest {
     @Test
     void theWholeReplyIsKeptInTheSession() {
         AssistantSessions sessions = sessionsWithHistory(List.of());
-        DesignAssistant assistant = assistant(modelReplying("Saved", "."), sessions, new RecordingAudit(),
+        TopicAssistant assistant = assistant(modelReplying("Saved", "."), sessions, new RecordingAudit(),
             new InMemoryAssistantQuota(Clock.systemUTC(), 100, 1_000_000));
 
         assistant.respond(SESSION, "Define an invoice entity.");
@@ -101,7 +105,7 @@ class DesignAssistantTest {
                 .metadata(ChatResponseMetadata.builder().model("mistral-large-latest").usage(new DefaultUsage(73, 12)).build())
                 .build()));
         RecordingAudit audit = new RecordingAudit();
-        DesignAssistant assistant = assistant(model, sessionsWithHistory(List.of()), audit,
+        TopicAssistant assistant = assistant(model, sessionsWithHistory(List.of()), audit,
             new InMemoryAssistantQuota(Clock.systemUTC(), 100, 1_000_000));
 
         assistant.respond(SESSION, "Define an invoice entity.");
@@ -131,18 +135,142 @@ class DesignAssistantTest {
                 // Nothing is recorded for a refused turn.
             }
         };
-        DesignAssistant assistant = assistant(model, sessionsWithHistory(List.of()), new RecordingAudit(), exhausted);
+        TopicAssistant assistant = assistant(model, sessionsWithHistory(List.of()), new RecordingAudit(), exhausted);
 
         assertThatThrownBy(() -> assistant.respond(SESSION, "Define an invoice entity."))
             .isInstanceOf(AssistantQuotaExceededException.class);
         verify(model, never()).stream(any(Prompt.class));
     }
 
+    @Test
+    void theTopicOfTheConversationSelectsThePromptAndIsAudited() {
+        ChatModel model = modelReplying("Your start cost you 9 s.");
+        RecordingAudit audit = new RecordingAudit();
+        AssistantSessions sessions = sessionsWithHistory(List.of());
+        TopicAssistant assistant = assistantWith(model, sessions, audit, new StubTopic("race-advice", "You debrief races.", false));
+
+        String reply = assistant.respond(SESSION, "race-advice", "race-42", "Where did I lose time?", delta -> { });
+
+        assertThat(reply).isEqualTo("Your start cost you 9 s.");
+        ArgumentCaptor<Prompt> prompt = ArgumentCaptor.forClass(Prompt.class);
+        verify(model).stream(prompt.capture());
+        assertThat(prompt.getValue().getContents()).contains("You debrief races.").doesNotContain(DesignTopic.SYSTEM_PROMPT);
+        verify(sessions).history(SESSION, "acme", "ada-subject", "race-advice", "race-42");
+        assertThat(audit.turns).singleElement().satisfies(turn -> assertThat(turn.topic()).isEqualTo("race-advice"));
+    }
+
+    @Test
+    void theTopicIsToldWhoIsAskingAndWhatTheConversationIsAbout() {
+        StubTopic topic = new StubTopic("race-advice", "You debrief races.", false);
+        TopicAssistant assistant = assistantWith(modelReplying("Ok."), sessionsWithHistory(List.of()), new RecordingAudit(), topic);
+
+        assistant.respond(SESSION, "race-advice", "race-42", "Hi", delta -> { });
+
+        assertThat(topic.context).isEqualTo(new TopicContext("acme", "ada-subject", "Ada", "race-42"));
+        assertThat(topic.checkedTarget).isEqualTo("race-42");
+    }
+
+    @Test
+    void aCallerTheTopicRefusesNeverReachesTheModelOrTheSession() {
+        ChatModel model = mock(ChatModel.class);
+        when(model.getOptions()).thenReturn(OpenAiChatOptions.builder().model("pp-designer").build());
+        AssistantSessions sessions = sessionsWithHistory(List.of());
+        TopicAssistant assistant = assistantWith(model, sessions, new RecordingAudit(), new StubTopic("race-advice", "p", true));
+
+        assertThatThrownBy(() -> assistant.respond(SESSION, "race-advice", "race-42", "Hi", delta -> { }))
+            .isInstanceOf(TopicAccessDeniedException.class);
+        assertThatThrownBy(() -> assistant.openSession("race-advice", "race-42"))
+            .isInstanceOf(TopicAccessDeniedException.class);
+        verify(model, never()).stream(any(Prompt.class));
+        verify(sessions, never()).open(anyString(), anyString(), anyString(), any());
+    }
+
+    @Test
+    void anUnknownTopicIsRefusedBeforeAnyModelCall() {
+        ChatModel model = mock(ChatModel.class);
+        when(model.getOptions()).thenReturn(OpenAiChatOptions.builder().model("pp-designer").build());
+        TopicAssistant assistant = assistant(model, sessionsWithHistory(List.of()), new RecordingAudit(),
+            new InMemoryAssistantQuota(Clock.systemUTC(), 100, 1_000_000));
+
+        assertThatThrownBy(() -> assistant.respond(SESSION, "nope", null, "Hi", delta -> { }))
+            .isInstanceOf(UnknownAssistantTopicException.class);
+        assertThatThrownBy(() -> assistant.openSession("nope", null)).isInstanceOf(UnknownAssistantTopicException.class);
+        verify(model, never()).stream(any(Prompt.class));
+    }
+
+    @Test
+    void aNewConversationIsStoredWithItsTopicAndTarget() {
+        AssistantSessions sessions = sessionsWithHistory(List.of());
+        TopicAssistant assistant = assistantWith(modelReplying("Ok."), sessions, new RecordingAudit(),
+            new StubTopic("race-advice", "p", false), new StubTopic("design", "d", false));
+
+        assistant.openSession("race-advice", " race-42 ");
+        assistant.openSession();
+
+        verify(sessions).open("acme", "ada-subject", "race-advice", "race-42");
+        verify(sessions).open("acme", "ada-subject", "design", null);
+    }
+
+    @Test
+    void twoTopicsWithTheSameNameAreAConfigurationError() {
+        StubTopic first = new StubTopic("race-advice", "p", false);
+        assertThatThrownBy(() -> new TopicAssistant(organization -> null, new FixedAccess(), new RecordingAudit(),
+            new InMemoryAssistantQuota(Clock.systemUTC(), 100, 1_000_000), sessionsWithHistory(List.of()),
+            List.of(first, new StubTopic("race-advice", "q", false))))
+            .isInstanceOf(IllegalStateException.class).hasMessageContaining("race-advice");
+    }
+
+    private static TopicAssistant assistantWith(ChatModel model, AssistantSessions sessions, AssistantAuditLog audit,
+                                                AssistantTopic... topics) {
+        return new TopicAssistant(organization -> ChatClient.create(model), new FixedAccess(), audit,
+            new InMemoryAssistantQuota(Clock.systemUTC(), 100, 1_000_000), sessions, List.of(topics));
+    }
+
+    /** A topic that records what it was asked, and refuses every caller when told to. */
+    private static final class StubTopic implements AssistantTopic {
+
+        private final String id;
+        private final String prompt;
+        private final boolean refuses;
+        private TopicContext context;
+        private String checkedTarget;
+
+        StubTopic(String id, String prompt, boolean refuses) {
+            this.id = id;
+            this.prompt = prompt;
+            this.refuses = refuses;
+        }
+
+        @Override
+        public String id() {
+            return id;
+        }
+
+        @Override
+        public String systemPrompt() {
+            return prompt;
+        }
+
+        @Override
+        public void checkAccess(String organization, String target) {
+            checkedTarget = target;
+            if (refuses) {
+                throw new TopicAccessDeniedException("refused");
+            }
+        }
+
+        @Override
+        public TopicTools tools(TopicContext requested) {
+            context = requested;
+            return TopicTools.none();
+        }
+    }
+
     /** A model that answers in the given pieces, one chunk each, the way a streamed reply arrives. */
     private static ChatModel modelReplying(String... pieces) {
         ChatModel model = mock(ChatModel.class);
         when(model.getOptions()).thenReturn(OpenAiChatOptions.builder().model("pp-designer").build());
-        when(model.stream(any(Prompt.class))).thenReturn(Flux.fromIterable(Arrays.stream(pieces).map(DesignAssistantTest::chunk).toList()));
+        when(model.stream(any(Prompt.class))).thenReturn(Flux.fromIterable(Arrays.stream(pieces).map(TopicAssistantTest::chunk).toList()));
         return model;
     }
 
@@ -153,15 +281,16 @@ class DesignAssistantTest {
     /** Sessions whose history is the given messages; the exchanges are recorded on the mock for the tests to check. */
     private static AssistantSessions sessionsWithHistory(List<Message> history) {
         AssistantSessions sessions = mock(AssistantSessions.class);
-        when(sessions.history(any(UUID.class), anyString(), anyString())).thenReturn(history);
+        when(sessions.history(any(UUID.class), anyString(), anyString(), anyString(), any())).thenReturn(history);
         return sessions;
     }
 
-    private static DesignAssistant assistant(ChatModel model, AssistantSessions sessions, AssistantAuditLog audit,
+    private static TopicAssistant assistant(ChatModel model, AssistantSessions sessions, AssistantAuditLog audit,
                                              AssistantQuota quota) {
-        return new DesignAssistant(organization -> ChatClient.create(model),
-            new DefinitionDrafts(List.of(new InMemoryAuthoringParticipant("entity"))), new FixedAccess(),
-            new AssistantLimits(5, 3), audit, quota, sessions);
+        FixedAccess access = new FixedAccess();
+        DesignTopic design = new DesignTopic(new DefinitionDrafts(List.of(new InMemoryAuthoringParticipant("entity"))),
+            access, new AssistantLimits(5, 3), audit);
+        return new TopicAssistant(organization -> ChatClient.create(model), access, audit, quota, sessions, List.of(design));
     }
 
     private static final class RecordingAudit implements AssistantAuditLog {
