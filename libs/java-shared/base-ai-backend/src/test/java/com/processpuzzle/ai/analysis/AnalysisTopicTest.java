@@ -25,6 +25,7 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.client.ChatClient;
@@ -43,7 +44,7 @@ class AnalysisTopicTest {
     private static final AssistantAuditLog AUDIT = mock(AssistantAuditLog.class);
 
     /** A provider with no domain in common with the race one: no times, no boats, money instead of seconds. */
-    private static final class CrmProvider implements AnalysisProvider {
+    private static class CrmProvider implements AnalysisProvider {
 
         boolean refuse;
 
@@ -58,7 +59,7 @@ class AnalysisTopicTest {
         }
 
         @Override
-        public void checkAccess(String organization, String target) {
+        public void checkAccess(AnalysisRequest request) {
             if (refuse) {
                 throw new TopicAccessDeniedException("not your pipeline");
             }
@@ -86,7 +87,7 @@ class AnalysisTopicTest {
         }
 
         @Override
-        public void checkAccess(String organization, String target) {
+        public void checkAccess(AnalysisRequest request) {
             // Open to every caller here.
         }
 
@@ -96,9 +97,31 @@ class AnalysisTopicTest {
         }
     }
 
+    private static AssistantAccess access() {
+        AssistantAccess access = mock(AssistantAccess.class);
+        when(access.subject()).thenReturn("ada-subject");
+        when(access.principal()).thenReturn("Ada");
+        return access;
+    }
+
+    @Test
+    void theProviderIsToldWhoIsAskingWhenItChecksAccess() {
+        AtomicReference<AnalysisRequest> seen = new AtomicReference<>();
+        AnalysisProvider spy = new CrmProvider() {
+            @Override
+            public void checkAccess(AnalysisRequest request) {
+                seen.set(request);
+            }
+        };
+
+        new AnalysisTopic(spy, access(), LIMITS, AUDIT).checkAccess("acme", "pipeline-1");
+
+        assertThat(seen.get()).isEqualTo(new AnalysisRequest("acme", "ada-subject", "Ada", "pipeline-1"));
+    }
+
     @Test
     void theTopicIsNamedByItsProviderAndTheModelReadsItsGuideAfterTheGenericInstructions() {
-        AnalysisTopic topic = new AnalysisTopic(new CrmProvider(), LIMITS, AUDIT);
+        AnalysisTopic topic = new AnalysisTopic(new CrmProvider(), access(), LIMITS, AUDIT);
 
         assertThat(topic.id()).isEqualTo("crm-pipeline-review");
         assertThat(topic.systemPrompt()).startsWith(AnalysisTopic.SYSTEM_PROMPT).endsWith("the deal value in EUR.")
@@ -108,7 +131,7 @@ class AnalysisTopicTest {
     @Test
     void itsAccessCheckIsTheProvidersAndItsToolsReadThatProvidersAnalysis() {
         CrmProvider provider = new CrmProvider();
-        AnalysisTopic topic = new AnalysisTopic(provider, LIMITS, AUDIT);
+        AnalysisTopic topic = new AnalysisTopic(provider, access(), LIMITS, AUDIT);
 
         topic.checkAccess("acme", "pipeline-1");
         AnalysisTools tools = (AnalysisTools) topic.tools(new TopicContext("acme", "ada-subject", "Ada", "pipeline-1")).callbacks();
@@ -132,7 +155,7 @@ class AnalysisTopicTest {
         when(access.principal()).thenReturn("Ada");
         TopicAssistant assistant = new TopicAssistant(organization -> ChatClient.create(model), access, AUDIT,
             new InMemoryAssistantQuota(Clock.systemUTC(), 100, 1_000_000), sessions,
-            List.of(new AnalysisTopic(new RaceProvider(), LIMITS, AUDIT), new AnalysisTopic(new CrmProvider(), LIMITS, AUDIT)));
+            List.of(new AnalysisTopic(new RaceProvider(), access, LIMITS, AUDIT), new AnalysisTopic(new CrmProvider(), access, LIMITS, AUDIT)));
 
         String reply = assistant.respond(UUID.randomUUID(), "crm-pipeline-review", "pipeline-1", "What is stuck?", delta -> { });
 
@@ -155,7 +178,7 @@ class AnalysisTopicTest {
         when(access.currentOrganization()).thenReturn("acme");
         TopicAssistant assistant = new TopicAssistant(organization -> ChatClient.create(model), access, AUDIT,
             new InMemoryAssistantQuota(Clock.systemUTC(), 100, 1_000_000), mock(AssistantSessions.class),
-            List.of(new AnalysisTopic(provider, LIMITS, AUDIT)));
+            List.of(new AnalysisTopic(provider, access, LIMITS, AUDIT)));
 
         assertThatThrownBy(() -> assistant.respond(UUID.randomUUID(), "crm-pipeline-review", "p", "Hi", delta -> { }))
             .isInstanceOf(TopicAccessDeniedException.class);

@@ -41,7 +41,7 @@ class AnalysisToolsTest {
             }
 
             @Override
-            public void checkAccess(String organization, String target) {
+            public void checkAccess(AnalysisRequest request) {
                 // Everyone may, in this test.
             }
 

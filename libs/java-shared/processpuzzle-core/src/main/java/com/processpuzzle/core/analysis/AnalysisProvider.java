@@ -28,13 +28,12 @@ public interface AnalysisProvider {
     String guide();
 
     /**
-     * Refuses the caller before any model call.
+     * Refuses the caller before any model call. The request says who is asking and what about, so a provider can
+     * refuse a person who has no business with the target; it is the same kind of request {@link #analyze} later gets.
      *
-     * @param organization the caller's organization
-     * @param target       what is analysed (a race, a customer segment), as this provider reads it; may be {@code null}
      * @throws com.processpuzzle.core.assist.TopicAccessDeniedException when the caller may not discuss this target
      */
-    void checkAccess(String organization, String target);
+    void checkAccess(AnalysisRequest request);
 
     /**
      * Runs the analysis, pre-processing included. Called at most once per turn; a provider that finds it expensive

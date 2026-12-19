@@ -1,5 +1,6 @@
 package com.processpuzzle.ai.analysis;
 
+import com.processpuzzle.ai.assistant.AssistantAccess;
 import com.processpuzzle.ai.assistant.AssistantAuditLog;
 import com.processpuzzle.ai.assistant.AssistantLimits;
 import com.processpuzzle.core.analysis.AnalysisProvider;
@@ -27,11 +28,13 @@ public class AnalysisTopic implements AssistantTopic {
         """;
 
     private final AnalysisProvider provider;
+    private final AssistantAccess access;
     private final AssistantLimits limits;
     private final AssistantAuditLog audit;
 
-    public AnalysisTopic(AnalysisProvider provider, AssistantLimits limits, AssistantAuditLog audit) {
+    public AnalysisTopic(AnalysisProvider provider, AssistantAccess access, AssistantLimits limits, AssistantAuditLog audit) {
         this.provider = provider;
+        this.access = access;
         this.limits = limits;
         this.audit = audit;
     }
@@ -48,7 +51,7 @@ public class AnalysisTopic implements AssistantTopic {
 
     @Override
     public void checkAccess(String organization, String target) {
-        provider.checkAccess(organization, target);
+        provider.checkAccess(new AnalysisRequest(organization, access.subject(), access.principal(), target));
     }
 
     @Override

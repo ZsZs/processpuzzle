@@ -134,7 +134,7 @@ public class AiConfiguration {
         AiProperties.Assistant assistant = properties.getAssistant();
         AssistantLimits limits = new AssistantLimits(assistant.getMaxToolCalls(), assistant.getMaxRepairRounds());
         List<AssistantTopic> all = new ArrayList<>(topics.orderedStream().toList());
-        analyses.orderedStream().forEach(provider -> all.add(new AnalysisTopic(provider, limits, audit)));
+        analyses.orderedStream().forEach(provider -> all.add(new AnalysisTopic(provider, access, limits, audit)));
         return new TopicAssistant(models, access, audit, quota, sessions, all);
     }
 
