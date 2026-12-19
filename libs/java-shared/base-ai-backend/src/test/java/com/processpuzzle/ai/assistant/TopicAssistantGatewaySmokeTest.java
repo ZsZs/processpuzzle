@@ -28,7 +28,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
  */
 @EnabledIfEnvironmentVariable(named = "PP_LLM_GATEWAY_URL", matches = ".+")
 @Timeout(value = 3, unit = TimeUnit.MINUTES)
-class DesignAssistantGatewaySmokeTest {
+class TopicAssistantGatewaySmokeTest {
 
     /** The shape of the real entity participant's input, cut down: enough for the model to write a draft that fits. */
     private static final String ENTITY_SCHEMA = """
@@ -51,11 +51,11 @@ class DesignAssistantGatewaySmokeTest {
                 .build())
             .build();
         AssistantSessions sessions = Mockito.mock(AssistantSessions.class);
-        DesignAssistant assistant = new DesignAssistant(organization -> ChatClient.create(model),
-            new DefinitionDrafts(List.of(entities)),
-            new SecurityContextAssistantAccess(new CurrentPrincipal(new SecurityProperties())),
-            new AssistantLimits(5, 3), new LoggingAssistantAuditLog(),
-            new InMemoryAssistantQuota(Clock.systemUTC(), 100, 1_000_000), sessions);
+        SecurityContextAssistantAccess access = new SecurityContextAssistantAccess(new CurrentPrincipal(new SecurityProperties()));
+        LoggingAssistantAuditLog audit = new LoggingAssistantAuditLog();
+        DesignTopic design = new DesignTopic(new DefinitionDrafts(List.of(entities)), access, new AssistantLimits(5, 3), audit);
+        TopicAssistant assistant = new TopicAssistant(organization -> ChatClient.create(model), access, audit,
+            new InMemoryAssistantQuota(Clock.systemUTC(), 100, 1_000_000), sessions, List.of(design));
         signInAsAcmeDesigner();
 
         String reply = assistant.respond(UUID.randomUUID(), "Define the entity with code invoice and name Invoice, with no attributes. "

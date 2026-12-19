@@ -5,7 +5,7 @@ import static org.mockito.Mockito.mock;
 
 import com.processpuzzle.ai.assist.AuthoringAssist;
 import com.processpuzzle.ai.assistant.AssistantAccess;
-import com.processpuzzle.ai.assistant.DesignAssistant;
+import com.processpuzzle.ai.assistant.TopicAssistant;
 import com.processpuzzle.ai.domain.AssistantSessionRepository;
 import com.processpuzzle.ai.domain.OrganizationAiSubscriptionRepository;
 import com.processpuzzle.ai.assistant.SecurityContextAssistantAccess;
@@ -46,7 +46,7 @@ class AssistantConfigurationTest {
 
     @Test
     void theAssistantIsNotBuiltWhileItIsDisabled() {
-        runner.run(context -> assertThat(context).doesNotHaveBean(DesignAssistant.class)
+        runner.run(context -> assertThat(context).doesNotHaveBean(TopicAssistant.class)
             .doesNotHaveBean(AuthoringAssist.class));
     }
 
@@ -63,7 +63,7 @@ class AssistantConfigurationTest {
         runner.withPropertyValues(
                 "processpuzzle.ai.assistant.enabled=true",
                 "processpuzzle.ai.assistant.secret-key=" + SECRET)
-            .run(context -> assertThat(context).hasSingleBean(DesignAssistant.class));
+            .run(context -> assertThat(context).hasSingleBean(TopicAssistant.class));
     }
 
     @Test

@@ -52,7 +52,7 @@ servers:
 
 tags:
   - name: Assistant
-    description: Designer turns with the design assistant
+    description: Turns with the assistant, by topic
 
 paths:
   /organizations/{orgKey}/assistant/turns:
@@ -60,7 +60,7 @@ paths:
       - $ref: "#/components/parameters/OrgKeyParam"
     post:
       operationId: createAssistantTurn
-      summary: Run one designer turn and stream the assistant's answer
+      summary: Run one turn of a conversation and stream the assistant's answer
       tags: [ Assistant ]
       requestBody:
         required: true
@@ -78,13 +78,15 @@ paths:
               schema:
                 type: string
         "400":
-          description: The message is empty or longer than 4000 characters
+          description: The message is empty or longer than 4000 characters, or the topic or target is too long
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
-          description: The conversation is not one this designer opened in this organization
+          description: >-
+            The conversation is not one this user opened in this organization for this topic and target, or no topic has
+            this name
           content:
             application/json:
               schema:
@@ -96,7 +98,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
-          description: The caller may not design in this organization
+          description: >-
+            The organization is not the caller's, or the topic refuses the caller (for `design`: the caller may not
+            design in this organization)
           content:
             application/json:
               schema:
@@ -214,11 +218,23 @@ components:
           type: string
           minLength: 1
           maxLength: 4000
-          description: The designer's message for this turn
+          description: The user's message for this turn
         sessionId:
           type: string
           format: uuid
           description: The conversation to continue; omitted to open a new one
+        topic:
+          type: string
+          maxLength: 63
+          description: >-
+            What the conversation is about; `design` when omitted. Fixed when the conversation is opened: a turn in an
+            existing conversation must name the same topic, or the conversation is not found.
+        target:
+          type: string
+          maxLength: 200
+          description: >-
+            What the topic's conversation is about (for example the one race to debrief), as the topic reads it; none
+            when omitted. Fixed with the topic.
 
     AssistTasks:
       type: object
