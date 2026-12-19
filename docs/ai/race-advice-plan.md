@@ -1,6 +1,6 @@
 # Race advice – post-race AI debrief (plan)
 
-2026-12-19 · status: phases 1 and 2a built, 2b blocked on §8.6, 3–5 not started · open decisions in §8
+2026-12-19 · status: phases 1, 2a and 2b built; 3–5 not started · open decisions in §8
 
 After a race is closed, a sailor asks the AI: what mistakes did I make, where did I lose most time, what should I do
 next time. The data is the track records of the whole fleet. The goal is to reuse the existing assistant
@@ -98,22 +98,42 @@ flowchart LR
 - Tests: `AnalysisTest` (core model), `AnalysisToolsTest`, `AnalysisTopicTest` (a race and a CRM provider side by side
   through one `TopicAssistant`, each with its own guide).
 
-### 4.1 The race provider (business repo, phase 2b)
+### 4.1 The race provider — built 2026-12-19, phase 2b
 
-An `AnalysisProvider` with id `race-advice`, in `processpuzzle-biz` (a new `libs/sailrc-analysis/backend` library,
-beside `platform-admin`), registered as a bean by `processpuzzle-biz-backend`.
+`RaceAdviceProvider` (id `race-advice`) is in `processpuzzle-biz`, `libs/sailrc-analysis/backend`
+(`sailrc-analysis-backend`, branch `feature/sailrc/race-analysis`). It depends on `processpuzzle-core` only.
 
-- **Access (`checkAccess`):** race is closed (§8.4), and the caller is a registered participant or a race official.
-- **Its own pipeline,** each stage an interface so a deployment can swap one: `TrackSource` (reads `BoatTrack`
-  objects of the race through base-entity, or another format), `TrackCleaner` (drops spikes and duplicates, fills small
-  gaps, flags large ones), `LegSegmenter` (splits a track at the course marks), `Detector`s (below), and the ranking
-  by `secondsLost` against a reference (leader, median or a chosen rival).
-- **Detectors:** leg split, start, tack/gybe, layline, rounding, wind side (the table in §4.2).
-- **Limitations it reports itself:** gaps in the track, a coarse sampling interval, no wind series (the wind-side
-  and layline detectors are then omitted, not guessed).
-- Tested on synthetic races with known mistakes, no model involved.
-- **Blocked on a decision:** the starter has no `BoatTrack` or `WindReading` entity yet (race.yaml models the race,
-  laps and marks only). The track record's storage shape has to be agreed first (§8.6).
+- **Data (starter, common 0.1.34):** `sailrc-boat-track` (race, registration, `format`, `recordedFrom/To`, `pointCount`,
+  `sampleIntervalSeconds`, and the track as an **ARTIFACT file**) and `sailrc-race-wind-reading` (race, time, direction
+  it blows from, speed). The track is a file because the platform has no array value kind and a 3 h race at 1 Hz is
+  ~11 000 points per boat; this replaces the "columnar `points` attribute" default of §8.6. Both are shared like the
+  registration (written by the entering club, readable by every SailRC organization). The race's `state` is
+  `FINISHED` when closed (§8.4).
+- **Ports** (the composition root implements them over base-entity, phase 3): `RaceDirectory` (race with laps, marks,
+  entrants, wind; who took part, who is an official) and `TrackSource` (the track files).
+- **Pipeline, each stage an interface:** `TrackParser` (columnar JSON, CSV, GPX; selected by the entity's `format`) →
+  `TrackCleaner` (drops invalid, duplicate and impossible points; counts gaps; measures the sampling interval) →
+  `MarkClassifier` (reads a mark's role from its kind's name; the order of the rounding marks is the order the organiser
+  entered them) → `LapSegmenter` (last start-line crossing before the first mark, nearest approach to each mark within
+  60 m, finish-line crossing) → `ManeuverFinder` (heading change of 60° within 8 s on a 1 Hz grid; cost = progress toward
+  the next mark given up, in seconds at the boat's own pace) → `Detector`s → ranking by seconds lost.
+- **Detectors built:** `StartDetector` (over the line before the gun; later than the median boat, with distance behind the
+  line and speed at the gun as the cause), `LegSplitDetector` (leg slower than the fleet's median by ≥ 3 s and ≥ 3 %),
+  `ManeuverDetector` (tack or gybe costing ≥ 3 s more than the fleet's median). Not yet: marks rounded wide or slow,
+  layline and favoured-side findings (they need the wind series, which is modelled and carried but not used).
+- **Fleet figures** (medians, bests, ranks) are offered only when ≥ 3 boats contribute; otherwise the comparison is left
+  out and the analysis says so. The result names no other boat. Place is by finish time after the gun.
+- **Target and access:** the target is the race id; `raceId#registrationId` names a boat. A person who sails in the race
+  analyses their own boat only (one boat: implicit; several: they must name one); an official may analyse any. Checked in
+  `checkAccess`, before any model call, and again in `analyze`. The race must be closed.
+- **Limits it reports itself:** laps it could not read (no start line, no marks), a track with gaps, discarded points or
+  a coarse sampling interval, unreadable files, boats without a track, too small a fleet, and always "wind is not used".
+- Tested on a simulated windward-leeward race (`SyntheticRace`, 1 Hz, deterministic): a boat that starts 28 s late and
+  tacks slowly gets exactly the start, leg-1 and tack findings, in rank order, and a boat sailed like the fleet gets
+  nothing above 8 s.
+- **Needs before it runs in an application:** a core and base-ai release containing `core.analysis` (the library
+  compiles against `processpuzzle-core` 1.24.2 *with* that package, which the published 1.24.2 does not have), the two
+  adapters, and the bean in `processpuzzle-biz-backend` (phase 3).
 
 ### 4.2 Race findings
 
@@ -126,7 +146,7 @@ beside `platform-admin`), registered as a bean by `processpuzzle-biz-backend`.
 | Rounding | Speed through the rounding, gap change |
 | Wind side | Whether the favoured side was taken, against the wind series |
 
-Each has an id, a leg, a time range, `secondsLost` as the impact and a short cause. The model's debrief puts the
+Layline, rounding and wind side are **not built yet**. Each built finding has an id, a leg, a time range, `secondsLost` as the impact and a short cause. The model's debrief puts the
 largest losses first, gives the cause of each and one suggestion for next time, and ends with "what the data cannot
 tell"; the eval set (phase 5) checks that it names the seeded top loss.
 
@@ -154,8 +174,8 @@ tell"; the eval set (phase 5) checks that it names the seeded top loss.
 | --- | --- | --- |
 | 1 | Topic port; `DesignAssistant` → runner + `DesignTopic`; endpoint and session fields; audit field | **Built** (PR #1921) |
 | 2a | `AnalysisProvider` SPI and result model in core; generic `AnalysisTopic` and tools in base-ai | **Built**: two unrelated providers run through one assistant; no domain code in the framework |
-| 2b | Race provider in the business repo: pipeline stages, detectors, ranking, on synthetic races (no model) | Each seeded mistake produces the expected finding and rank. Blocked on §8.6 |
-| 3 | Wire the race provider: bean in `processpuzzle-biz-backend`, access rule, guide text; stubbed-model integration test | A non-participant is refused before any model call; another boat's data is unreachable |
+| 2b | Race provider in the business repo: pipeline stages, detectors, ranking, on synthetic races (no model) | **Built** (start, leg split, maneuvers; layline and wind side pending the wind series) |
+| 3 | Wire the race provider: core and base-ai release, the `RaceDirectory` and `TrackSource` adapters over base-entity and the artifact store, bean in `processpuzzle-biz-backend`; stubbed-model integration test | A non-participant is refused before any model call; another boat's data is unreachable |
 | 4 | Frontend: topic input, chips, `[finding:ID]` citations, replay seek | Component specs; checked in a browser against json-server |
 | 5 | Eval set: a handful of synthetic races with known mistakes, real model | The advice names the seeded top loss in each case; thresholds recorded here |
 
@@ -167,13 +187,14 @@ tell"; the eval set (phase 5) checks that it names the seeded top loss.
    participants about their own boat; officials about any.
 3. **Fleet privacy.** May the advice name rivals and show their tracks, or only anonymized ("the leader gained 12 s
    here")? Default: anonymized unless the race publishes its tracks (the replay already shows them).
-4. **Trigger.** "Closed" = race `state = completed`? Advice on demand only, or also generated once at close?
-   Default: completed, on demand.
+4. **Trigger.** "Closed" = race `state = FINISHED` (the race lifecycle's states are DRAFT, ANNOUNCED, STARTED, FINISHED,
+   CANCELED). Advice on demand only, or also generated once at close? Default: FINISHED, on demand.
 5. **Persistence.** Chat only, or also saved on the race as a document the sailor keeps? Default: chat only; saving
    is a later step (a report template, see [report templates](../document-vs-report-template.md)).
-6. **Track storage shape (blocks 2b).** Where do track records live? Options: a `BoatTrack` entity per boat and race
-   with a columnar `points` attribute (what the replay widget already reads, ~20 MB per race), or a separate track
-   store behind `TrackSource`. Default: the entity, since the replay uses it and the `TrackSource` stage hides the choice.
+6. **Track storage shape — decided 2026-12-19:** a `sailrc-boat-track` entity per boat and race whose track is an
+   ARTIFACT file (columnar JSON, CSV or GPX). Reason: there is no array value kind, and the points do not belong in a
+   payload column. The replay widget will need a loader that reads the file (it reads an attribute today); a separate track
+   store stays possible behind `TrackSource`.
 
 ## 9. Risks
 
