@@ -1,6 +1,6 @@
 # Race advice – post-race AI debrief (plan)
 
-2026-12-19 · status: phase 1 built (uncommitted), phases 2–5 not started · open decisions in §8
+2026-12-19 · status: phases 1 and 2a built, 2b blocked on §8.6, 3–5 not started · open decisions in §8
 
 After a race is closed, a sailor asks the AI: what mistakes did I make, where did I lose most time, what should I do
 next time. The data is the track records of the whole fleet. The goal is to reuse the existing assistant
@@ -15,6 +15,7 @@ next time. The data is the track records of the whole fleet. The goal is to reus
 | D3 | base-ai knows topics **by name only** | Same principle as [recognition refinement](boat-recognition-design.md): base-ai knows nothing about its usage |
 | D4 | The port is in `processpuzzle-core`; the sailing topic and analyzer live in the **SailRC business repo** | Sailing words stay out of core, as for [base-replay](../replay/track-replay-plan.md) §2 |
 | D5 | The sailor's identity comes from the session, **never from a model argument** | A prompt injection must not be able to read another boat's data |
+| D7 | **Pre-processing is pluggable, per domain.** The platform fixes only the *result* (`Analysis`), not the pipeline; the generic topic serves race, CRM or anything else | A CRM starter's pre-processing shares nothing with GPS track handling |
 | D6 | Findings are emitted as **replay events**, so a chat citation can seek the replay | `base-replay` already has `events` with severity and a `seekTo` input |
 
 ## 2. Today
@@ -59,18 +60,62 @@ record TopicContext(String organization, String subject, String principal, Strin
 - Tests: `TopicAssistantTest` (prompt per topic, access before any model call, unknown topic, audit topic, session
   open), `DesignTopicTest`, `AssistantSessionsTest` (topic/target isolation), `AssistantEndpointTest`.
 
-## 4. Race-advice topic (business repo)
+## 4. Analysis topic: pluggable pre-processing — built 2026-12-19, phase 2a
 
-### Access (`checkAccess`)
+Decision D7 (2026-12-19, user): **the pre-processing is pluggable too.** A CRM starter needs nothing that a race needs:
+no tracks to clean, resample and segment, but records to deduplicate, join and bucket. So the platform does not
+prescribe a pipeline; it prescribes where the pipeline ends.
 
-- The race is closed (open point: §8.4).
-- The caller is a registered participant (skipper or crew) of the race, or holds a race-official role.
-- Unlike design, there is no draft and nothing is written: every tool is read-only.
+```mermaid
+flowchart LR
+  subgraph provider["AnalysisProvider (one per domain; starter / business repo)"]
+    S[sources: base-entity, files, APIs] --> P[pre-processing: its own stages]
+    P --> D[detectors / rules]
+    D --> R[rank by impact]
+  end
+  R --> A["Analysis: summary, findings, limitations"]
+  A --> T[AnalysisTopic: 3 read-only tools]
+  T --> M[model]
+```
 
-### Deterministic analyzer
+- **Core, `core.analysis`:** `AnalysisProvider` (`id`, `guide`, `checkAccess`, `analyze(AnalysisRequest)`) and the
+  domain-neutral result: `Analysis(summary, findings, limitations)` and `Finding(id, category, severity, title, cause,
+  impact{value, unit}, from, to, subjectIds, detail)`. The provider's `analyze` is the plug point: everything before it
+  is the provider's own business, and a provider may make its stages pluggable in turn (a track format, a detector).
+- **base-ai, `ai.analysis`:** `AnalysisTopic` turns any provider into an assistant topic named by `provider.id()`;
+  `AiConfiguration` registers one for every `AnalysisProvider` bean. The generic instructions are fixed (use only tool
+  results, cite `[finding:ID]`, say what the data cannot tell); the provider's `guide()` is appended.
+- **Tools** (`AnalysisTools`, read-only, built per turn): `get_summary`, `list_findings(category?, limit?)` (default
+  10, at most 20, provider's order), `get_finding(id)`. The analysis runs on the first call and is kept for the turn.
+  Calls are capped by `maxToolCalls` and audited as `<providerId>.<tool>` with an argument hash.
+- **Who is analysed is never an argument:** the provider gets the `AnalysisRequest` the turn started with.
+  Provider text taken from user data is flattened to one line and clipped to 300 characters before the model reads it.
+- **Replaces** the plan's `compare_with` tool: comparing with a rival is a provider concern (privacy decision §8.3)
+  and, when wanted, appears as findings. It can be added as an optional provider capability without touching this.
+- **Impact is a plain number with a unit** (`s`, `m`, `EUR`), so findings from any domain rank and read the same way.
+- Not done: caching an analysis across turns (a provider may cache itself); localized finding text (providers write
+  in one language today, and the model answers in the user's).
+- Tests: `AnalysisTest` (core model), `AnalysisToolsTest`, `AnalysisTopicTest` (a race and a CRM provider side by side
+  through one `TopicAssistant`, each with its own guide).
 
-A plain Java service over the base-entity objects (`BoatTrack`, `Course`, `Mark`, `WindReading`), unit-tested on
-synthetic races with known mistakes. For one boat against a reference (fleet leader, fleet median, or a chosen rival):
+### 4.1 The race provider (business repo, phase 2b)
+
+An `AnalysisProvider` with id `race-advice`, in `processpuzzle-biz` (a new `libs/sailrc-analysis/backend` library,
+beside `platform-admin`), registered as a bean by `processpuzzle-biz-backend`.
+
+- **Access (`checkAccess`):** race is closed (§8.4), and the caller is a registered participant or a race official.
+- **Its own pipeline,** each stage an interface so a deployment can swap one: `TrackSource` (reads `BoatTrack`
+  objects of the race through base-entity, or another format), `TrackCleaner` (drops spikes and duplicates, fills small
+  gaps, flags large ones), `LegSegmenter` (splits a track at the course marks), `Detector`s (below), and the ranking
+  by `secondsLost` against a reference (leader, median or a chosen rival).
+- **Detectors:** leg split, start, tack/gybe, layline, rounding, wind side (the table in §4.2).
+- **Limitations it reports itself:** gaps in the track, a coarse sampling interval, no wind series (the wind-side
+  and layline detectors are then omitted, not guessed).
+- Tested on synthetic races with known mistakes, no model involved.
+- **Blocked on a decision:** the starter has no `BoatTrack` or `WindReading` entity yet (race.yaml models the race,
+  laps and marks only). The track record's storage shape has to be agreed first (§8.6).
+
+### 4.2 Race findings
 
 | Finding | Measure |
 | --- | --- |
@@ -81,27 +126,9 @@ synthetic races with known mistakes. For one boat against a reference (fleet lea
 | Rounding | Speed through the rounding, gap change |
 | Wind side | Whether the favoured side was taken, against the wind series |
 
-Each finding has an id, a leg, a time range, `secondsLost` and a short machine-readable cause. They are ranked by
-`secondsLost`. The analyzer states its own limits (a gap in the track, too coarse a sampling interval) as findings
-of severity `info`, so the model can say what the data cannot tell.
-
-### Tools (per turn, built with the caller's boat)
-
-| Tool | Returns |
-| --- | --- |
-| `get_race_summary` | Result, legs, wind and course, fleet size |
-| `list_findings(sortBy, limit)` | Ranked findings of the caller's boat |
-| `get_finding_detail(id)` | The numbers behind one finding |
-| `get_leg_comparison(leg, vsBoat?)` | Leg splits against the leader, median or a chosen rival |
-| `compare_with(boat)` | Side-by-side summary; subject to the privacy rule (§8.3) |
-
-Results are compact (a few hundred tokens). The boat is fixed from the session; a tool never accepts "which sailor".
-
-### Prompt
-
-The model writes a short debrief: the largest losses first, the cause of each, one suggestion for next time, and a
-final "what the data cannot tell". It must cite finding ids and use only numbers a tool returned. It asks a question
-when the request is ambiguous (which leg, which rival). The prompt is covered by the eval set (§6).
+Each has an id, a leg, a time range, `secondsLost` as the impact and a short cause. The model's debrief puts the
+largest losses first, gives the cause of each and one suggestion for next time, and ends with "what the data cannot
+tell"; the eval set (phase 5) checks that it names the seeded top loss.
 
 ## 5. Link with the replay
 
@@ -125,13 +152,12 @@ when the request is ambiguous (which leg, which rival). The prompt is covered by
 
 | Phase | Content | Done when |
 | --- | --- | --- |
-| 1 | Topic port; `DesignAssistant` → runner + `DesignTopic`; endpoint and session fields; audit field | Existing design tests unchanged and green; a test topic is reachable through the endpoint |
-| 2 | Analyzer + findings on synthetic races (no model) | Each seeded mistake produces the expected finding and rank |
-| 3 | Race topic: access, tools, prompt; stubbed-model integration test | A non-participant is refused before any model call; tools cannot read another boat |
-| 4 | Frontend: topic input, chips, citations, replay seek | Component specs; checked in a browser against json-server |
-| 5 | Eval set: a handful of synthetic races with known mistakes, real model | The advice names the seeded top loss in each case; thresholds recorded in the doc |
-
-Phase 1 is the only one that touches core; it is shippable alone. Phases 2–3 are in the business repo.
+| 1 | Topic port; `DesignAssistant` → runner + `DesignTopic`; endpoint and session fields; audit field | **Built** (PR #1921) |
+| 2a | `AnalysisProvider` SPI and result model in core; generic `AnalysisTopic` and tools in base-ai | **Built**: two unrelated providers run through one assistant; no domain code in the framework |
+| 2b | Race provider in the business repo: pipeline stages, detectors, ranking, on synthetic races (no model) | Each seeded mistake produces the expected finding and rank. Blocked on §8.6 |
+| 3 | Wire the race provider: bean in `processpuzzle-biz-backend`, access rule, guide text; stubbed-model integration test | A non-participant is refused before any model call; another boat's data is unreachable |
+| 4 | Frontend: topic input, chips, `[finding:ID]` citations, replay seek | Component specs; checked in a browser against json-server |
+| 5 | Eval set: a handful of synthetic races with known mistakes, real model | The advice names the seeded top loss in each case; thresholds recorded here |
 
 ## 8. Open decisions
 
@@ -145,6 +171,9 @@ Phase 1 is the only one that touches core; it is shippable alone. Phases 2–3 a
    Default: completed, on demand.
 5. **Persistence.** Chat only, or also saved on the race as a document the sailor keeps? Default: chat only; saving
    is a later step (a report template, see [report templates](../document-vs-report-template.md)).
+6. **Track storage shape (blocks 2b).** Where do track records live? Options: a `BoatTrack` entity per boat and race
+   with a columnar `points` attribute (what the replay widget already reads, ~20 MB per race), or a separate track
+   store behind `TrackSource`. Default: the entity, since the replay uses it and the `TrackSource` stage hides the choice.
 
 ## 9. Risks
 
