@@ -1,6 +1,7 @@
 package com.processpuzzle.ai;
 
 import com.processpuzzle.ai.adapter.outbound.HttpVisionServer;
+import com.processpuzzle.ai.analysis.AnalysisTopic;
 import com.processpuzzle.ai.assist.AuthoringAssist;
 import com.processpuzzle.ai.assistant.AiSecretCipher;
 import com.processpuzzle.ai.assistant.AssistantAccess;
@@ -22,11 +23,14 @@ import com.processpuzzle.ai.assistant.SecurityContextAssistantAccess;
 import com.processpuzzle.ai.assistant.TopicAssistant;
 import com.processpuzzle.ai.usecase.port.UnavailableVisionServer;
 import com.processpuzzle.ai.usecase.port.VisionServer;
+import com.processpuzzle.core.analysis.AnalysisProvider;
 import com.processpuzzle.core.assist.AssistantTopic;
 import com.processpuzzle.core.assist.AuthoringAssistParticipant;
 import com.processpuzzle.core.definition.DefinitionAuthoringParticipant;
 import com.processpuzzle.core.security.CurrentPrincipal;
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -116,17 +120,22 @@ public class AiConfiguration {
     }
 
     /**
-     * The assistant, built only when enabled, over every {@code AssistantTopic} bean: the design topic, and whatever
-     * the features and the application contribute. Each turn reaches the model its organization subscribed to, with
+     * The assistant, built only when enabled, over every {@code AssistantTopic} bean (the design topic, and whatever
+     * the features and the application contribute) and one {@link AnalysisTopic} for every {@code AnalysisProvider}. Each turn reaches the model its organization subscribed to, with
      * that organization's key. Authorization comes from the application's {@link AssistantAccess} bean, or the default,
      * and from each topic's own access check.
      */
     @Bean
     @ConditionalOnProperty(prefix = "processpuzzle.ai.assistant", name = "enabled", havingValue = "true")
-    public TopicAssistant topicAssistant(AssistantModels models, AssistantAccess access, AssistantAuditLog audit,
-                                         AssistantQuota quota, AssistantSessions sessions,
-                                         ObjectProvider<AssistantTopic> topics) {
-        return new TopicAssistant(models, access, audit, quota, sessions, topics.orderedStream().toList());
+    public TopicAssistant topicAssistant(AiProperties properties, AssistantModels models, AssistantAccess access,
+                                         AssistantAuditLog audit, AssistantQuota quota, AssistantSessions sessions,
+                                         ObjectProvider<AssistantTopic> topics,
+                                         ObjectProvider<AnalysisProvider> analyses) {
+        AiProperties.Assistant assistant = properties.getAssistant();
+        AssistantLimits limits = new AssistantLimits(assistant.getMaxToolCalls(), assistant.getMaxRepairRounds());
+        List<AssistantTopic> all = new ArrayList<>(topics.orderedStream().toList());
+        analyses.orderedStream().forEach(provider -> all.add(new AnalysisTopic(provider, access, limits, audit)));
+        return new TopicAssistant(models, access, audit, quota, sessions, all);
     }
 
     /**
