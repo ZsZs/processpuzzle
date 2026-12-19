@@ -24,6 +24,7 @@ import com.processpuzzle.core.assist.TopicContext;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -101,6 +102,7 @@ class AnalysisTopicTest {
         AssistantAccess access = mock(AssistantAccess.class);
         when(access.subject()).thenReturn("ada-subject");
         when(access.principal()).thenReturn("Ada");
+        when(access.roles()).thenReturn(Set.of("race-official"));
         return access;
     }
 
@@ -116,7 +118,8 @@ class AnalysisTopicTest {
 
         new AnalysisTopic(spy, access(), LIMITS, AUDIT).checkAccess("acme", "pipeline-1");
 
-        assertThat(seen.get()).isEqualTo(new AnalysisRequest("acme", "ada-subject", "Ada", "pipeline-1"));
+        assertThat(seen.get()).isEqualTo(new AnalysisRequest("acme", "ada-subject", "Ada", Set.of("race-official"), "pipeline-1"));
+        assertThat(seen.get().hasRole("race-official")).isTrue();
     }
 
     @Test
