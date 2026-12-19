@@ -51,12 +51,12 @@ public class AnalysisTopic implements AssistantTopic {
 
     @Override
     public void checkAccess(String organization, String target) {
-        provider.checkAccess(new AnalysisRequest(organization, access.subject(), access.principal(), target));
+        provider.checkAccess(new AnalysisRequest(organization, access.subject(), access.principal(), access.roles(), target));
     }
 
     @Override
     public TopicTools tools(TopicContext context) {
-        AnalysisRequest request = new AnalysisRequest(context.organization(), context.subject(), context.principal(), context.target());
+        AnalysisRequest request = new AnalysisRequest(context.organization(), context.subject(), context.principal(), access.roles(), context.target());
         AnalysisTools tools = new AnalysisTools(provider, request, limits.maxToolCalls(), audit);
         return new TopicTools(tools, tools::toolCalls);
     }

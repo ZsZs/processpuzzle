@@ -34,6 +34,13 @@ class SecurityContextAssistantAccessTest {
     }
 
     @Test
+    void theRolesAreTheTokensAuthorities() {
+        signIn("acme", "race-official", "reviewer");
+
+        assertThat(access.roles()).containsExactlyInAnyOrder("race-official", "reviewer");
+    }
+
+    @Test
     void aMemberWithoutTheDesignerRoleMayNotDesign() {
         signIn("acme", "reviewer");
 

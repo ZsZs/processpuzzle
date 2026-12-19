@@ -110,7 +110,7 @@ flowchart LR
   registration (written by the entering club, readable by every SailRC organization). The race's `state` is
   `FINISHED` when closed (§8.4).
 - **Ports** (the composition root implements them over base-entity, phase 3): `RaceDirectory` (race with laps, marks,
-  entrants, wind; who took part, who is an official) and `TrackSource` (the track files).
+  entrants, wind; the asker's own registrations in a race) and `TrackSource` (the track files).
 - **Pipeline, each stage an interface:** `TrackParser` (columnar JSON, CSV, GPX; selected by the entity's `format`) →
   `TrackCleaner` (drops invalid, duplicate and impossible points; counts gaps; measures the sampling interval) →
   `MarkClassifier` (reads a mark's role from its kind's name; the order of the rounding marks is the order the organiser
@@ -131,9 +131,11 @@ flowchart LR
 - Tested on a simulated windward-leeward race (`SyntheticRace`, 1 Hz, deterministic): a boat that starts 28 s late and
   tacks slowly gets exactly the start, leg-1 and tack findings, in rank order, and a boat sailed like the fleet gets
   nothing above 8 s.
-- **Needs before it runs in an application:** a core and base-ai release containing `core.analysis` (the library
-  compiles against `processpuzzle-core` 1.24.2 *with* that package, which the published 1.24.2 does not have), the two
-  adapters, and the bean in `processpuzzle-biz-backend` (phase 3).
+- **Wired (phase 3, built 2026-12-19):** `EntityRaceDirectory` and `ArtifactTrackSource` in
+  `processpuzzle-custom-backend` (`com.processpuzzle.custom.sailrc`), and the `AnalysisProvider` bean. **Needs before it
+  runs in an application:** a core and base-ai release containing `core.analysis` and the `roles` on `AnalysisRequest`
+  (the biz library compiles against `processpuzzle-core` 1.24.2 *with* that package, which the published 1.24.2 lacks).
+  The payload shapes of embedded laps and marks are read defensively and are unverified against a real database.
 
 ### 4.2 Race findings
 
@@ -175,7 +177,7 @@ tell"; the eval set (phase 5) checks that it names the seeded top loss.
 | 1 | Topic port; `DesignAssistant` → runner + `DesignTopic`; endpoint and session fields; audit field | **Built** (PR #1921) |
 | 2a | `AnalysisProvider` SPI and result model in core; generic `AnalysisTopic` and tools in base-ai | **Built**: two unrelated providers run through one assistant; no domain code in the framework |
 | 2b | Race provider in the business repo: pipeline stages, detectors, ranking, on synthetic races (no model) | **Built** (start, leg split, maneuvers; layline and wind side pending the wind series) |
-| 3 | Wire the race provider: core and base-ai release, the `RaceDirectory` and `TrackSource` adapters over base-entity and the artifact store, bean in `processpuzzle-biz-backend`; stubbed-model integration test | A non-participant is refused before any model call; another boat's data is unreachable |
+| 3 | Wire the race provider: the `RaceDirectory` and `TrackSource` adapters over base-entity and the artifact store, bean in `processpuzzle-custom-backend`; stubbed-model integration test | A non-participant is refused before any model call; another boat's data is unreachable |
 | 4 | Frontend: topic input, chips, `[finding:ID]` citations, replay seek | Component specs; checked in a browser against json-server |
 | 5 | Eval set: a handful of synthetic races with known mistakes, real model | The advice names the seeded top loss in each case; thresholds recorded here |
 
@@ -183,8 +185,10 @@ tell"; the eval set (phase 5) checks that it names the seeded top loss.
 
 1. **Analyzer location.** Business repo only, or a generic "compare a track against a fleet" analyzer in core?
    Default: business repo.
-2. **Who may ask.** Participants about their own boat only, or coaches and officials about any boat? Default:
-   participants about their own boat; officials about any.
+2. **Who may ask — decided 2026-12-19:** participants about their own boat only; officials about any boat. Participant
+   link: the sailor's `account` attribute (the sign-in subject) on `sailrc-club-sailor`, matched to the registration's
+   skipper. Official: the realm role `race-official` on the asker's token, carried into `AnalysisRequest.roles` at turn
+   start, since tools run off the request thread. Both are checked before any model call.
 3. **Fleet privacy.** May the advice name rivals and show their tracks, or only anonymized ("the leader gained 12 s
    here")? Default: anonymized unless the race publishes its tracks (the replay already shows them).
 4. **Trigger.** "Closed" = race `state = FINISHED` (the race lifecycle's states are DRAFT, ANNOUNCED, STARTED, FINISHED,
