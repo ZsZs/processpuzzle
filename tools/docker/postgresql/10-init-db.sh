@@ -17,9 +17,10 @@
 # database is pooled across customer backends; each deployment is isolated by its authenticated
 # organization key. These databases, like realms and bucket prefixes, are shared infrastructure even
 # when their application images are built in the private repository. The identifiers are unquoted, so
-# PostgreSQL folds them to lower case: `processpuzzle_testbed`, `processpuzzle_admin`, and
-# `processpuzzle_custom` ARE the databases the design document names in upper case. Quoting them
-# instead would force quoting at every connection site forever.
+# PostgreSQL folds them to lower case: `processpuzzle_testbed`, `processpuzzle_admin`,
+# `processpuzzle_custom`, and `processpuzzle_custom_test`. The last is dedicated to Custom backend
+# integration tests, whose create-drop schema must never touch tenant data. Quoting them instead
+# would force quoting at every connection site forever.
 set -e
 
 # NO fallback on the password, and the `:?` is load-bearing. Two reasons this one is different
@@ -57,7 +58,7 @@ fi
 # every role. Without this, ddl-auto: update fails with "permission denied for schema public" —
 # a failure that looks like a connection problem and is not one. One connection per database, since
 # the grants are per-database objects.
-for DATABASE in processpuzzle_testbed processpuzzle_admin processpuzzle_custom; do
+for DATABASE in processpuzzle_testbed processpuzzle_admin processpuzzle_custom processpuzzle_custom_test; do
 	if ! psql --username "${POSTGRES_USER}" --dbname "${POSTGRES_DB}" --tuples-only --no-align \
 		-c "SELECT 1 FROM pg_database WHERE datname = '${DATABASE}'" | grep -qx "1"; then
 		psql -v ON_ERROR_STOP=1 --username "${POSTGRES_USER}" --dbname "${POSTGRES_DB}" \
