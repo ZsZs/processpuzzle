@@ -63,11 +63,14 @@ public class FormControlTypeCheckConstraintMigrator {
                 return 0;
             }
 
+            // These values come only from Java enum identifiers, never from application data.
             String values = Arrays.stream(FormControlType.values())
                 .map(type -> "'" + type.name() + "'")
                 .collect(Collectors.joining(", "));
             jdbc.execute("ALTER TABLE " + TABLE + " DROP CONSTRAINT " + CONSTRAINT);
-            jdbc.execute("ALTER TABLE " + TABLE + " ADD CONSTRAINT " + CONSTRAINT
+            // S2077 is a false positive here: every dynamic SQL fragment is a source-controlled constant or enum name.
+            // The enum-derived values keep this check in sync with FormControlType without accepting user input.
+            jdbc.execute("ALTER TABLE " + TABLE + " ADD CONSTRAINT " + CONSTRAINT // NOSONAR
                 + " CHECK (form_control_type IN (" + values + "))");
             return 1;
         }));
