@@ -152,6 +152,31 @@ class EntityCreateInitializersTest {
         assertThat(firstLap(result)).containsEntry("participants", List.of(Map.of("registration", REGISTRATION_ID.toString(), "boat", "Blue Moon")));
     }
 
+    @Test
+    void aMapCopiesAValueFromAReferencedRecordSnapshot() {
+        UUID boatId = UUID.randomUUID();
+        when(definitions.onCreateInitializations(ORG, "lap")).thenReturn(List.of(new CreateInitializationView("inverse:registration.race",
+            "participants", Map.of("registration", "$id", "sailNumber", "boat.sailNumber"))));
+        when(definitions.findByCode(ORG, "participant")).thenReturn(Optional.of(new EntityDefinitionView("participant", true, List.of(
+            reference("registration", false, "registration", false),
+            new EntityAttributeView("sailNumber", ValueKindView.TEXT, false, false, null, false)))));
+        when(definitions.findByCode(ORG, "registration")).thenReturn(Optional.of(new EntityDefinitionView("registration", false, List.of(
+            reference("race", false, "race", false),
+            reference("boat", false, "boat", false)))));
+        when(definitions.findByCode(ORG, "boat")).thenReturn(Optional.of(new EntityDefinitionView("boat", false, List.of(
+            new EntityAttributeView("sailNumber", ValueKindView.TEXT, false, false, null, false)))));
+        when(scope.findAll(ORG, "registration")).thenReturn(List.of(
+            EntityObject.builder().id(REGISTRATION_ID).payload(Map.of("race", RACE_ID.toString())).build()));
+        when(scope.find(ORG, "registration", REGISTRATION_ID)).thenReturn(Optional.of(
+            EntityObject.builder().id(REGISTRATION_ID).payload(Map.of("race", RACE_ID.toString(), "boat", boatId.toString(),
+                "boat$snapshot", Map.of("sailNumber", "USA 42"))).build()));
+        Map<String, Object> race = Map.of("laps", List.of(Map.of("index", 1)));
+
+        Map<String, Object> result = EntityCreateInitializers.apply(ORG, "race", RACE_ID, race, Map.of(), definitions, scope);
+
+        assertThat(firstLap(result)).containsEntry("participants", List.of(Map.of("registration", REGISTRATION_ID.toString(), "sailNumber", "USA 42")));
+    }
+
     @SuppressWarnings("unchecked")
     private static Map<String, Object> firstLap(Map<String, Object> result) {
         return (Map<String, Object>) ((List<?>) result.get("laps")).get(0);

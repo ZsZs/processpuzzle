@@ -31,6 +31,7 @@ final class EntityCreateInitializers {
     static final String INVERSE = "inverse:";
     /** The record's own id, as a value of a {@link CreateInitializationView#map()}. */
     static final String ID = "$id";
+    private static final String MAP_PATH = "[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,4}";
 
     /**
      * @param rootId the id of the root record; null when it is being created, as nothing can reference it yet
@@ -262,7 +263,8 @@ final class EntityCreateInitializers {
                     .formatted(target.code(), recordId, recordType)));
             Map<String, Object> itemPayload = new LinkedHashMap<>();
             map.forEach((itemAttribute, recordAttribute) -> {
-                Object value = ID.equals(recordAttribute) ? recordId.toString() : object.getPayload().get(recordAttribute);
+                Object value = ID.equals(recordAttribute) ? recordId.toString()
+                    : resolveMappedValue(source, recordType, object.getPayload(), recordAttribute);
                 if (value != null) {
                     itemPayload.put(itemAttribute, copyValue(value));
                 }
@@ -272,10 +274,10 @@ final class EntityCreateInitializers {
         return items;
     }
 
-    /** Every key an attribute of the item, every value {@code $id} or an attribute of the record, of the same kind. */
+    /** Every key an item attribute, every value {@code $id} or a same-kind path on the record. */
     private static void checkMap(Source source, EntityAttributeView target, EntityDefinitionView item, String recordType,
                                  Map<String, String> map) {
-        EntityDefinitionView recordDefinition = source.definitions().findByCode(source.orgKey(), recordType)
+        source.definitions().findByCode(source.orgKey(), recordType)
             .orElseThrow(() -> new ConflictException("Cannot initialize '%s': its record type '%s' was not found."
                 .formatted(target.code(), recordType)));
         map.forEach((itemAttribute, recordAttribute) -> {
@@ -290,15 +292,75 @@ final class EntityCreateInitializers {
                 }
                 return;
             }
-            EntityAttributeView from = recordDefinition.attribute(recordAttribute);
-            if (from == null) {
-                throw new ConflictException("'%s' maps from '%s', which '%s' does not have.".formatted(itemAttribute, recordAttribute, recordType));
-            }
+            EntityAttributeView from = mappedAttribute(source, itemAttribute, recordType, recordAttribute);
             if (!sameKind(from, to)) {
                 throw new ConflictException("'%s' of '%s' and '%s' of '%s' do not hold the same kind of value."
                     .formatted(recordAttribute, recordType, itemAttribute, item.code()));
             }
         });
+    }
+
+    private static EntityAttributeView mappedAttribute(Source source, String itemAttribute, String recordType, String path) {
+        if (path == null || !path.matches(MAP_PATH)) {
+            throw new ConflictException("'%s' maps from '%s', which is not a valid attribute path.".formatted(itemAttribute, path));
+        }
+        String[] segments = path.split("\\.");
+        String currentType = recordType;
+        for (int index = 0; index < segments.length; index++) {
+            String type = currentType;
+            EntityDefinitionView definition = source.definitions().findByCode(source.orgKey(), type)
+                .orElseThrow(() -> new ConflictException("Cannot initialize '%s': record type '%s' was not found."
+                    .formatted(itemAttribute, type)));
+            EntityAttributeView attribute = definition.attribute(segments[index]);
+            if (attribute == null) {
+                throw new ConflictException("'%s' maps from '%s', which '%s' does not have."
+                    .formatted(itemAttribute, path, recordType));
+            }
+            if (index == segments.length - 1) {
+                return attribute;
+            }
+            if (ValueKindView.REFERENCE != attribute.valueKind() || attribute.linkedEntityType() == null || attribute.multiValued()) {
+                throw new ConflictException("'%s' maps through '%s', which must be a single-valued reference."
+                    .formatted(itemAttribute, segments[index]));
+            }
+            currentType = attribute.linkedEntityType();
+        }
+        throw new ConflictException("'%s' maps from '%s', which is not a valid attribute path.".formatted(itemAttribute, path));
+    }
+
+    private static Object resolveMappedValue(Source source, String recordType, Map<String, Object> recordPayload, String path) {
+        String[] segments = path.split("\\.");
+        String currentType = recordType;
+        Map<String, Object> currentPayload = recordPayload;
+        for (int index = 0; index < segments.length; index++) {
+            String segment = segments[index];
+            Object value = currentPayload.get(segment);
+            if (index == segments.length - 1 || value == null) {
+                return value;
+            }
+            String type = currentType;
+            EntityDefinitionView definition = source.definitions().findByCode(source.orgKey(), currentType)
+                .orElseThrow(() -> new ConflictException("Cannot resolve lifecycle map '%s': entity type '%s' was not found."
+                    .formatted(path, type)));
+            EntityAttributeView attribute = definition.attribute(segment);
+            if (attribute == null || ValueKindView.REFERENCE != attribute.valueKind() || attribute.linkedEntityType() == null || attribute.multiValued()) {
+                throw new ConflictException("Cannot resolve lifecycle map '%s': '%s' must be a single-valued reference."
+                    .formatted(path, segment));
+            }
+            String nextSegment = segments[index + 1];
+            Object snapshot = currentPayload.get(segment + EntitySnapshots.SUFFIX);
+            if (snapshot instanceof Map<?, ?> snapshotPayload && snapshotPayload.containsKey(nextSegment)) {
+                currentPayload = copy(snapshotPayload);
+            } else {
+                UUID id = uuid(value, path);
+                currentPayload = source.scope().find(source.orgKey(), attribute.linkedEntityType(), id)
+                    .map(EntityObject::getPayload)
+                    .orElseThrow(() -> new ConflictException("Cannot resolve lifecycle map '%s': referenced '%s' of type '%s' was not found."
+                        .formatted(path, id, attribute.linkedEntityType())));
+            }
+            currentType = attribute.linkedEntityType();
+        }
+        return null;
     }
 
     private static boolean sameKind(EntityAttributeView from, EntityAttributeView to) {
