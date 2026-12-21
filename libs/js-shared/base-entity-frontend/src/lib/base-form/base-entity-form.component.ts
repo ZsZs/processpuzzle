@@ -124,9 +124,10 @@ export class BaseEntityFormComponent<Entity extends BaseEntity> implements OnIni
   }
 
   ngOnDestroy(): void {
-    // Left without Save — by Cancel, or by navigating elsewhere. A Save that succeeded has already cleared the mark.
+    // A picker round trip temporarily destroys this form; keep staged changes for the form that will be restored on return.
+    // Otherwise, leaving without Save discards staged changes by re-reading the entity.
     this.unregisterUnsavedChanges?.();
-    void this.discardStagedChanges();
+    if (!this.formNavigator.hasRoundTrip()) void this.discardStagedChanges();
     this.ruleSubscription?.unsubscribe();
     this.ruleLoad$.complete();
     this.clearFieldRuleErrors();
