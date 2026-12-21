@@ -543,6 +543,18 @@ describe('GenericEntityFormComponent', () => {
       expect(formNavigator.popFormSnapshot(component.entityDescriptor().entityName)).toBeDefined();
     });
 
+    it('does not discard staged changes when a form is destroyed during a round trip', async () => {
+      const { fixture, component, formNavigator, store } = await setupFormComponentTest([labelConfig, checkboxConfig], testEntity);
+      vi.spyOn(store, 'hasStagedChanges').mockReturnValue(true);
+      const reload = vi.spyOn(store, 'reload').mockResolvedValue(testEntity);
+      formNavigator.beginRoundTrip();
+
+      expect(await component.confirmLeave()).toBe(true);
+      fixture.destroy();
+
+      expect(reload).not.toHaveBeenCalled();
+    });
+
     it('does not ask after Cancel, which discards on purpose', async () => {
       const { component, formNavigator } = await setupFormComponentTest([labelConfig, checkboxConfig], testEntity);
       vi.spyOn(formNavigator, 'navigateBack').mockResolvedValue(undefined);
