@@ -13,6 +13,8 @@ import java.util.Map;
  */
 public interface EntityRulesPort {
 
+    String PREVIOUS_PAYLOAD_KEY = "$previous";
+
     EntityRulesPort NONE = (orgKey, entityName, payload) -> List.of();
 
     /**
@@ -20,4 +22,13 @@ public interface EntityRulesPort {
      * @return the messages of the blocking violations; empty when the object may be saved
      */
     List<String> blockingViolationsOf(String orgKey, String entityName, Map<String, Object> payload);
+
+    /**
+     * The submitted payload and, on update, the persisted payload before the write. Implementations that evaluate
+     * rules against both may expose the latter to expressions as {@link #PREVIOUS_PAYLOAD_KEY}.
+     */
+    default List<String> blockingViolationsOf(String orgKey, String entityName, Map<String, Object> payload,
+                                              Map<String, Object> previousPayload) {
+        return blockingViolationsOf(orgKey, entityName, payload);
+    }
 }

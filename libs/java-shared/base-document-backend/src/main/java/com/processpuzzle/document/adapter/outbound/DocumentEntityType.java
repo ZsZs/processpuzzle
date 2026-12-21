@@ -34,7 +34,8 @@ public class DocumentEntityType implements HostEntityTypes {
             return Optional.empty();
         }
         try {
-            return Optional.of(Map.of("title", findDocument.execute(orgKey, id.toString(), null, false).document().getTitle()));
+            var document = findDocument.execute(orgKey, id.toString(), null, false).document();
+            return Optional.of(Map.of("title", document.getTitle(), "published", document.isPublished()));
         } catch (DocumentNotFoundException notVisible) {
             return Optional.empty();
         }

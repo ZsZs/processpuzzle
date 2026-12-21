@@ -3,6 +3,8 @@ import { Observable } from 'rxjs';
 
 export type RuleSeverity = 'ERROR' | 'WARNING' | 'INFO';
 
+export const PREVIOUS_PAYLOAD_KEY = '$previous';
+
 export interface EvaluatableRule {
   id: string;
   expression: string;

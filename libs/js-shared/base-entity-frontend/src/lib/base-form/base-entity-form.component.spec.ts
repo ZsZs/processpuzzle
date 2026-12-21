@@ -4,7 +4,7 @@ import { of, throwError } from 'rxjs';
 import { TestEntity } from '../test-entity';
 import { FormControlType } from '../base-entity/abstact-attr.descriptor';
 import { BaseEntityAttrDescriptor } from '../base-entity/base-entity-attr.descriptor';
-import { RULE_ENGINE, RuleEngine, RuleEvaluationResult } from '../rule-engine/rule-engine';
+import { PREVIOUS_PAYLOAD_KEY, RULE_ENGINE, RuleEngine, RuleEvaluationResult } from '../rule-engine/rule-engine';
 import { RuleViolationsSingletonStore } from '../rule-engine/rule-violations.store';
 import { setupFormComponentTest } from '../../test-setup';
 import { describe, expect, it, vi } from 'vitest';
@@ -611,6 +611,32 @@ describe('GenericEntityFormComponent', () => {
       const control = component.baseEntityForm.get('description');
       expect(control?.errors?.['ruleViolation']).toEqual({ message: 'Description required', severity: 'ERROR' });
       expect(control?.touched).toBe(true);
+    });
+
+    it('evaluates existing entities with their saved payload without adding it to the submitted payload', async () => {
+      const evaluate = vi.fn<RuleEngine['evaluate']>().mockImplementation((_entity, rule) => ({ ruleId: rule.id, passed: true, severity: rule.severity }));
+      const ruleEngine: RuleEngine = { loadRulesFor: vi.fn().mockReturnValue(of([{ id: 'r1', expression: 'true', severity: 'ERROR' }])), evaluate };
+      const { component, store } = await setupFormComponentTest([labelConfig, checkboxConfig], testEntity, false, [{ provide: RULE_ENGINE, useValue: ruleEngine }]);
+      const updateSpy = vi.spyOn(store, 'update');
+      component.baseEntityForm.markAsDirty();
+
+      component.onFieldBlur();
+      await component.onSubmit();
+
+      const evaluatedEntity = evaluate.mock.calls[0][0] as Record<string, unknown>;
+      expect(evaluatedEntity[PREVIOUS_PAYLOAD_KEY]).toEqual(testEntity);
+      expect(updateSpy).toHaveBeenCalledWith({ ...testEntity, ...component.baseEntityForm.value });
+    });
+
+    it('does not attach a previous payload when evaluating a new entity', async () => {
+      const evaluate = vi.fn<RuleEngine['evaluate']>().mockImplementation((_entity, rule) => ({ ruleId: rule.id, passed: true, severity: rule.severity }));
+      const ruleEngine: RuleEngine = { loadRulesFor: vi.fn().mockReturnValue(of([{ id: 'r1', expression: 'true', severity: 'ERROR' }])), evaluate };
+      const { component } = await setupFormComponentTest([labelConfig, checkboxConfig], undefined, true, [{ provide: RULE_ENGINE, useValue: ruleEngine }]);
+
+      component.onFieldBlur();
+
+      const evaluatedEntity = evaluate.mock.calls[0][0] as Record<string, unknown>;
+      expect(evaluatedEntity).not.toHaveProperty(PREVIOUS_PAYLOAD_KEY);
     });
 
     it('re-evaluating rules clears previously applied violations from unrelated controls', async () => {

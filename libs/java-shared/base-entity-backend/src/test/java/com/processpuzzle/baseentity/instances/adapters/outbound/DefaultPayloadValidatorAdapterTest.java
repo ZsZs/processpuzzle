@@ -10,6 +10,7 @@ import com.processpuzzle.baseentity.port.EntityRulesPort;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -49,6 +50,31 @@ class DefaultPayloadValidatorAdapterTest {
         Map<String, Object> payload = Map.of("name", "ACME Corp");
 
         validator.validate(ORG, def, payload);
+    }
+
+    @Test
+    void validate_updatePassesTheStoredPayloadToEntityRules() {
+        AtomicReference<Map<String, Object>> previousPayloadSeenByRules = new AtomicReference<>();
+        EntityRulesPort rules = new EntityRulesPort() {
+            @Override
+            public List<String> blockingViolationsOf(String orgKey, String entityName, Map<String, Object> payload) {
+                return List.of();
+            }
+
+            @Override
+            public List<String> blockingViolationsOf(String orgKey, String entityName, Map<String, Object> payload,
+                                                     Map<String, Object> previousPayload) {
+                previousPayloadSeenByRules.set(previousPayload);
+                return List.of();
+            }
+        };
+        DefaultPayloadValidatorAdapter updateValidator = new DefaultPayloadValidatorAdapter(definitionLookupPort, rules);
+        Map<String, Object> previousPayload = Map.of("state", "ANNOUNCED", "noticeOfRace", "document-1");
+
+        updateValidator.validate(ORG, new EntityDefinitionView("race", false, List.of()),
+                Map.of("state", "ANNOUNCED", "noticeOfRace", "document-2"), previousPayload);
+
+        assertThat(previousPayloadSeenByRules.get()).isEqualTo(previousPayload);
     }
 
     @Test

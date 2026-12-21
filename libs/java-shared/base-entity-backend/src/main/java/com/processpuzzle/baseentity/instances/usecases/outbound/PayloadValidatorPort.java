@@ -10,4 +10,10 @@ import java.util.Map;
 public interface PayloadValidatorPort {
 
     void validate(String orgKey, EntityDefinitionView definition, Map<String, Object> payload);
+
+    /** Validates an update with the persisted payload that preceded it. */
+    default void validate(String orgKey, EntityDefinitionView definition, Map<String, Object> payload,
+                          Map<String, Object> previousPayload) {
+        validate(orgKey, definition, payload);
+    }
 }

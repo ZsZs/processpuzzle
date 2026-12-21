@@ -128,11 +128,12 @@ class InstancesUseCasesTest {
     @Test
     void updateEntityInstance_success() {
         UUID id = UUID.randomUUID();
+        Map<String, Object> storedPayload = Map.of("name", "Old");
         EntityObject existing = EntityObject.builder()
                 .id(id)
                 .entityDefinitionCode("partner")
                 .version(1L)
-                .payload(Map.of("name", "Old"))
+                .payload(storedPayload)
                 .build();
         EntityDefinitionView defView = new EntityDefinitionView("partner", false, List.of());
 
@@ -144,18 +145,19 @@ class InstancesUseCasesTest {
         EntityObject result = updateUseCase.update(ORG, "partner", id, 1L, newPayload);
 
         assertThat(result.getPayload()).isEqualTo(newPayload);
-        verify(payloadValidatorPort).validate(ORG, defView, newPayload);
+        verify(payloadValidatorPort).validate(ORG, defView, newPayload, storedPayload);
         verify(repository).saveAndFlush(existing);
     }
 
     @Test
     void updateEntityInstance_keepsTheStoredValueOfAManagedAttribute() {
         UUID id = UUID.randomUUID();
+        Map<String, Object> storedPayload = Map.of("name", "Old", "status", "DRAFT");
         EntityObject existing = EntityObject.builder()
                 .id(id)
                 .entityDefinitionCode("order")
                 .version(1L)
-                .payload(Map.of("name", "Old", "status", "DRAFT"))
+                .payload(storedPayload)
                 .build();
         EntityDefinitionView defView = new EntityDefinitionView("order", false, List.of());
         UpdateEntityInstanceUseCase guarded = new UpdateEntityInstanceUseCase(repository, new EntityObjectScope(repository),
@@ -169,7 +171,7 @@ class InstancesUseCasesTest {
 
         Map<String, Object> expected = Map.of("name", "New", "status", "DRAFT");
         assertThat(result.getPayload()).isEqualTo(expected);
-        verify(payloadValidatorPort).validate(ORG, defView, expected);
+        verify(payloadValidatorPort).validate(ORG, defView, expected, storedPayload);
     }
 
     private static final EntityDefinitionView ITEM_DEF = new EntityDefinitionView("item", false, List.of(
@@ -253,14 +255,14 @@ class InstancesUseCasesTest {
     @Test
     void updateEntityInstance_omittingTheComments_keepsTheStoredHistory() {
         UUID id = UUID.randomUUID();
-        storedNote(id, List.of(FIRST, SECOND));
+        Map<String, Object> storedPayload = storedNote(id, List.of(FIRST, SECOND)).getPayload();
         when(repository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         EntityObject result = updateUseCase.update(ORG, "note", id, 1L, Map.of("title", "New"));
 
         Map<String, Object> expected = Map.of("title", "New", "comments", List.of(FIRST, SECOND));
         assertThat(result.getPayload()).isEqualTo(expected);
-        verify(payloadValidatorPort).validate(ORG, NOTE_DEF, expected);
+        verify(payloadValidatorPort).validate(ORG, NOTE_DEF, expected, storedPayload);
     }
 
     @Test
