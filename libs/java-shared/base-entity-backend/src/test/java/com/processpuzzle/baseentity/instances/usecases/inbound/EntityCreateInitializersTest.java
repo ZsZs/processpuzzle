@@ -177,6 +177,78 @@ class EntityCreateInitializersTest {
         assertThat(firstLap(result)).containsEntry("participants", List.of(Map.of("registration", REGISTRATION_ID.toString(), "sailNumber", "USA 42")));
     }
 
+    @Test
+    void aMapFallsBackToTheReferencedRecordWhenItsSnapshotOmitsTheValue() {
+        UUID boatId = UUID.randomUUID();
+        configureSailNumberMapping(Map.of("race", RACE_ID.toString(), "boat", boatId.toString(), "boat$snapshot", Map.of("name", "Blue Moon")));
+        when(scope.find(ORG, "boat", boatId)).thenReturn(Optional.of(
+            EntityObject.builder().id(boatId).payload(Map.of("sailNumber", "USA 42")).build()));
+        Map<String, Object> race = Map.of("laps", List.of(Map.of("index", 1)));
+
+        Map<String, Object> result = EntityCreateInitializers.apply(ORG, "race", RACE_ID, race, Map.of(), definitions, scope);
+
+        assertThat(firstLap(result)).containsEntry("participants", List.of(Map.of("registration", REGISTRATION_ID.toString(), "sailNumber", "USA 42")));
+    }
+
+    @Test
+    void aMapLeavesOutAValueWhenItsIntermediateReferenceIsNull() {
+        configureSailNumberMapping(Map.of("race", RACE_ID.toString()));
+        Map<String, Object> race = Map.of("laps", List.of(Map.of("index", 1)));
+
+        Map<String, Object> result = EntityCreateInitializers.apply(ORG, "race", RACE_ID, race, Map.of(), definitions, scope);
+
+        assertThat(firstLap(result)).containsEntry("participants", List.of(Map.of("registration", REGISTRATION_ID.toString())));
+    }
+
+    @Test
+    void aMapRejectsAReferencedRecordThatCannotBeResolved() {
+        UUID boatId = UUID.randomUUID();
+        configureSailNumberMapping(Map.of("race", RACE_ID.toString(), "boat", boatId.toString()));
+        when(scope.find(ORG, "boat", boatId)).thenReturn(Optional.empty());
+        Map<String, Object> race = Map.of("laps", List.of(Map.of("index", 1)));
+
+        assertThatThrownBy(() -> EntityCreateInitializers.apply(ORG, "race", RACE_ID, race, Map.of(), definitions, scope))
+            .isInstanceOf(ConflictException.class)
+            .hasMessageContaining("referenced '%s' of type 'boat' was not found".formatted(boatId));
+    }
+
+    @Test
+    void aMapCannotTraverseAMultiValuedReference() {
+        when(definitions.onCreateInitializations(ORG, "lap")).thenReturn(List.of(new CreateInitializationView("inverse:registration.race",
+            "participants", Map.of("boat", "boats.sailNumber"))));
+        when(definitions.findByCode(ORG, "registration")).thenReturn(Optional.of(new EntityDefinitionView("registration", false, List.of(
+            reference("race", false, "race", false),
+            reference("boats", true, "boat", false)))));
+        when(scope.findAll(ORG, "registration")).thenReturn(List.of(
+            EntityObject.builder().id(REGISTRATION_ID).payload(Map.of("race", RACE_ID.toString())).build()));
+        Map<String, Object> race = Map.of("laps", List.of(Map.of("index", 1)));
+
+        assertThatThrownBy(() -> EntityCreateInitializers.apply(ORG, "race", RACE_ID, race, Map.of(), definitions, scope))
+            .isInstanceOf(ConflictException.class)
+            .hasMessageContaining("must be a single-valued reference");
+    }
+
+    @Test
+    void aNewEmbeddedItemIsInitializedWhenItsIdIsNotInTheStoredCollection() {
+        Map<String, Object> race = Map.of("registrations", List.of(REGISTRATION_ID.toString()),
+            "laps", List.of(Map.of("id", "new-lap", "index", 1)));
+        Map<String, Object> stored = Map.of("laps", List.of("not an item", Map.of("id", "old-lap", "index", 1,
+            "participants", List.of(Map.of("registration", REGISTRATION_ID.toString())))));
+
+        Map<String, Object> result = EntityCreateInitializers.apply(ORG, "race", null, race, stored, definitions, scope);
+
+        assertThat(firstLap(result)).containsEntry("participants", List.of(Map.of("registration", REGISTRATION_ID.toString())));
+    }
+
+    @Test
+    void nonObjectEmbeddedItemsArePreserved() {
+        Map<String, Object> race = Map.of("laps", List.of("unexpected item"));
+
+        Map<String, Object> result = EntityCreateInitializers.apply(ORG, "race", null, race, null, definitions, scope);
+
+        assertThat(result).containsEntry("laps", List.of("unexpected item"));
+    }
+
     @SuppressWarnings("unchecked")
     private static Map<String, Object> firstLap(Map<String, Object> result) {
         return (Map<String, Object>) ((List<?>) result.get("laps")).get(0);
@@ -185,8 +257,11 @@ class EntityCreateInitializersTest {
     static Stream<Arguments> mapsThatDoNotFit() {
         return Stream.of(
             Arguments.of(Map.of("boat", "$id"), "takes the id"),
+            Arguments.of(Map.of("coach", "$id"), "takes the id"),
             Arguments.of(Map.of("coach", "race"), "same kind of value"),
             Arguments.of(Map.of("boat", "race"), "same kind of value"),
+            Arguments.of(Map.of("boat", "boat..sailNumber"), "valid attribute path"),
+            Arguments.of(Map.of("boat", "boat.sailNumber"), "single-valued reference"),
             Arguments.of(Map.of("boat", "sail"), "maps from"),
             Arguments.of(Map.of("sail", "boat"), "does not have"));
     }
@@ -322,5 +397,22 @@ class EntityCreateInitializersTest {
 
     private static EntityAttributeView reference(String code, boolean multi, String linkedType, boolean embedded) {
         return new EntityAttributeView(code, ValueKindView.REFERENCE, multi, embedded, linkedType, false);
+    }
+
+    private void configureSailNumberMapping(Map<String, Object> registrationPayload) {
+        when(definitions.onCreateInitializations(ORG, "lap")).thenReturn(List.of(new CreateInitializationView("inverse:registration.race",
+            "participants", Map.of("registration", "$id", "sailNumber", "boat.sailNumber"))));
+        when(definitions.findByCode(ORG, "participant")).thenReturn(Optional.of(new EntityDefinitionView("participant", true, List.of(
+            reference("registration", false, "registration", false),
+            new EntityAttributeView("sailNumber", ValueKindView.TEXT, false, false, null, false)))));
+        when(definitions.findByCode(ORG, "registration")).thenReturn(Optional.of(new EntityDefinitionView("registration", false, List.of(
+            reference("race", false, "race", false),
+            reference("boat", false, "boat", false)))));
+        when(definitions.findByCode(ORG, "boat")).thenReturn(Optional.of(new EntityDefinitionView("boat", false, List.of(
+            new EntityAttributeView("sailNumber", ValueKindView.TEXT, false, false, null, false)))));
+        when(scope.findAll(ORG, "registration")).thenReturn(List.of(
+            EntityObject.builder().id(REGISTRATION_ID).payload(Map.of("race", RACE_ID.toString())).build()));
+        when(scope.find(ORG, "registration", REGISTRATION_ID)).thenReturn(Optional.of(
+            EntityObject.builder().id(REGISTRATION_ID).payload(registrationPayload).build()));
     }
 }
