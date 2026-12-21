@@ -47,8 +47,8 @@ source's type; otherwise the save is rejected. Snapshot fields of created items 
 ## Mapping the records of a collection
 
 When the target is a multi-valued embedded collection filled from records, `map` says which attribute of each
-record fills which attribute of the new item. Its keys are attributes of the item; its values are attributes of the
-record, or `$id` for the record's own id:
+record fills which attribute of the new item. Its keys are attributes of the item; its values are attribute paths on
+the record, or `$id` for the record's own id. Paths may follow single-valued references:
 
 ```yaml
 lifecycle:
@@ -57,11 +57,15 @@ lifecycle:
       target: participants
       map:
         registration: $id
+        sailNumber: boat.sailNumber
 ```
 
-Each key must exist on the item, each value on the record, and both must hold the same kind of value (a reference
-takes a reference to the same type, or `$id`). A map on a single-valued or non-embedded target is rejected. Unmapped
-attributes stay empty, and a null source value is skipped. Without a map, each item only references its record.
+Each key must exist on the item, each path segment must exist on the current type, and intermediate segments must be
+single-valued references. The path's final value and target must hold the same kind of value (a reference takes a
+reference to the same type, or `$id`). Reference snapshots are used when they contain the next path segment; otherwise
+the referenced record is resolved in the normal organization scope. A map on a single-valued or non-embedded target is
+rejected. Unmapped attributes stay empty, and a null source value is skipped. Without a map, each item only references
+its record.
 
 ## Scope and safety
 
