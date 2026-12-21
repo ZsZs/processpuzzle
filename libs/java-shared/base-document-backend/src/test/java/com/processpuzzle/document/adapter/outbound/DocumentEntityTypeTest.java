@@ -28,12 +28,24 @@ class DocumentEntityTypeTest {
     }
 
     @Test
-    void exposesTheTitleOfAVisibleDocumentForAReferenceSnapshot() {
+    void exposesTheTitleAndPublicationStatusOfAVisibleDocumentForAReferenceSnapshot() {
         Document document = new Document(ORG, ID.toString(), "notice-of-race", "Notice of Race", "en", "race-admin");
         when(findDocument.execute(ORG, ID.toString(), null, false)).thenReturn(new DocumentDetails(document, null, List.of()));
 
         assertThat(entityType.findVisiblePayload(ORG, DocumentEntityType.NAME, ID))
-            .contains(Map.of("title", "Notice of Race"));
+            .contains(Map.of("title", "Notice of Race", "published", false));
+        verify(findDocument).execute(ORG, ID.toString(), null, false);
+    }
+
+    @Test
+    void exposesPublishedDocumentsAsPublishedForAReferenceSnapshot() {
+        Document document = mock(Document.class);
+        when(document.getTitle()).thenReturn("Notice of Race");
+        when(document.isPublished()).thenReturn(true);
+        when(findDocument.execute(ORG, ID.toString(), null, false)).thenReturn(new DocumentDetails(document, null, List.of()));
+
+        assertThat(entityType.findVisiblePayload(ORG, DocumentEntityType.NAME, ID))
+            .contains(Map.of("title", "Notice of Race", "published", true));
         verify(findDocument).execute(ORG, ID.toString(), null, false);
     }
 

@@ -18,7 +18,7 @@ import { BaseEntityFormBuilder } from './base-entity-form.builder';
 import { NGXLogger } from '@processpuzzle/util';
 import { BaseFormNavigatorSingletonStore } from '../base-form-navigator/base-form-navigator.store';
 import { BaseEntityStoreApi } from '../base-entity-store/base-entity.store';
-import { EvaluatableRule, RULE_ENGINE, RuleEvaluationResult } from '../rule-engine/rule-engine';
+import { EvaluatableRule, PREVIOUS_PAYLOAD_KEY, RULE_ENGINE, RuleEvaluationResult } from '../rule-engine/rule-engine';
 import { RuleViolationsSingletonStore } from '../rule-engine/rule-violations.store';
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom, Subject, Subscription } from 'rxjs';
@@ -286,7 +286,8 @@ export class BaseEntityFormComponent<Entity extends BaseEntity> implements OnIni
   private evaluateRules(candidate?: Entity | Record<string, unknown>): void {
     const ruleEngine = this.ruleEngine;
     if (!ruleEngine || this.rules.length === 0) return;
-    const target = candidate ?? { ...this.entity(), ...this.baseEntityForm.value };
+    const target: Record<string, unknown> = { ...(candidate ?? { ...this.entity(), ...this.baseEntityForm.value }) };
+    if (!this.isNewObject()) target[PREVIOUS_PAYLOAD_KEY] = this.entity();
     const results = this.rules.map((rule) => ruleEngine.evaluate(target, rule));
     const failing = results.filter((r) => !r.passed);
     this.violations.set(failing);

@@ -108,7 +108,7 @@ class EmbeddedCollectionUseCaseTest {
         assertThat(result.itemVersion()).isEqualTo(1L);
         assertThat(storedRounds()).hasSize(2);
         assertThat(race.getPayload()).containsEntry("name", "Spring Cup");
-        verify(payloadValidatorPort).validate(any(), any(), any());
+        verify(payloadValidatorPort).validate(any(), any(), any(), any());
     }
 
     @Test
