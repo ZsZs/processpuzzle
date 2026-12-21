@@ -14,11 +14,14 @@ import org.junit.jupiter.api.Test;
 class EntitySnapshotsTest {
 
     private static final UUID BOAT = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    private static final UUID DOCUMENT = UUID.fromString("00000000-0000-0000-0000-000000000002");
     private static final Map<String, SnapshotView> BOAT_SNAPSHOT = Map.of("boat", new SnapshotView("sailrc-boat", List.of("sailNumber", "name")));
     private static final Map<String, Map<String, Object>> RECORDS = Map.of(BOAT.toString(), Map.of("sailNumber", "G 470", "name", "Blue", "secret", "x"));
 
     private static Optional<Map<String, Object>> lookup(String type, UUID id) {
-        return "sailrc-boat".equals(type) ? Optional.ofNullable(RECORDS.get(id.toString())) : Optional.empty();
+        if ("sailrc-boat".equals(type)) return Optional.ofNullable(RECORDS.get(id.toString()));
+        if ("Document".equals(type) && DOCUMENT.equals(id)) return Optional.of(Map.of("title", "Updated", "published", true));
+        return Optional.empty();
     }
 
     @Test
@@ -36,6 +39,19 @@ class EntitySnapshotsTest {
         Map<String, Object> written = EntitySnapshots.withSnapshots(Map.of("boat", BOAT.toString()), BOAT_SNAPSHOT, stored, EntitySnapshotsTest::lookup);
 
         assertThat(written).containsEntry("boat$snapshot", Map.of("sailNumber", "G 1", "name", "Old"));
+    }
+
+    @Test
+    void fillsNewlyConfiguredSnapshotFieldsWithoutChangingExistingOnes() {
+        Map<String, Object> stored = Map.of(
+            "noticeOfRace", DOCUMENT.toString(),
+            "noticeOfRace$snapshot", Map.of("title", "Original title"));
+        Map<String, Object> payload = Map.of("noticeOfRace", DOCUMENT.toString());
+        Map<String, SnapshotView> snapshots = Map.of("noticeOfRace", new SnapshotView("Document", List.of("title", "published")));
+
+        Map<String, Object> written = EntitySnapshots.withSnapshots(payload, snapshots, stored, EntitySnapshotsTest::lookup);
+
+        assertThat(written).containsEntry("noticeOfRace$snapshot", Map.of("title", "Original title", "published", true));
     }
 
     @Test

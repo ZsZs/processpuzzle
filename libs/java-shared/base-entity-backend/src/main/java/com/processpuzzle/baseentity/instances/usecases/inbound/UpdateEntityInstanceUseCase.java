@@ -78,7 +78,7 @@ public class UpdateEntityInstanceUseCase {
         effectivePayload = CreationTimes.keepStored(definition, entityObject.getPayload(), effectivePayload);
         effectivePayload = EntitySnapshots.withSnapshots(effectivePayload, definitionLookupPort.snapshotsOf(orgKey, entityDefinitionCode),
             entityObject.getPayload(), (linkedType, referencedId) -> scope.findSnapshotPayload(orgKey, linkedType, referencedId));
-        payloadValidatorPort.validate(orgKey, definition, effectivePayload);
+        payloadValidatorPort.validate(orgKey, definition, effectivePayload, entityObject.getPayload());
         effectivePayload = MeasureNormalizer.withDerivedValues(definition, effectivePayload, code -> definitionLookupPort.findByCode(orgKey, code));
         scope.requireFollowedUnchanged(orgKey, entityDefinitionCode, entityObject.getPayload(), effectivePayload);
         scope.requireUniqueKeys(orgKey, entityDefinitionCode, effectivePayload, entityObject.getId());

@@ -51,19 +51,26 @@ public class DefaultPayloadValidatorAdapter implements PayloadValidatorPort {
 
     @Override
     public void validate(String orgKey, EntityDefinitionView definition, Map<String, Object> payload) {
+        validate(orgKey, definition, payload, null);
+    }
+
+    @Override
+    public void validate(String orgKey, EntityDefinitionView definition, Map<String, Object> payload,
+                         Map<String, Object> previousPayload) {
         List<Violation> violations = new ArrayList<>();
-        validateInto(orgKey, definition, payload, violations);
+        validateInto(orgKey, definition, payload, previousPayload, violations);
         if (!violations.isEmpty()) {
             throw new ValidationException(violations);
         }
     }
 
-    private void validateInto(String orgKey, EntityDefinitionView definition, Map<String, Object> payload, List<Violation> violations) {
+    private void validateInto(String orgKey, EntityDefinitionView definition, Map<String, Object> payload,
+                              Map<String, Object> previousPayload, List<Violation> violations) {
         for (EntityAttributeView attribute : definition.attributes()) {
             Object value = payload.get(attribute.code());
             validateAttributePayload(orgKey, definition, attribute, value, violations);
         }
-        entityRulesPort.blockingViolationsOf(orgKey, definition.ruleContext(), payload)
+        entityRulesPort.blockingViolationsOf(orgKey, definition.ruleContext(), payload, previousPayload)
             .forEach(message -> violations.add(new Violation(null, message)));
     }
 
@@ -133,14 +140,14 @@ public class DefaultPayloadValidatorAdapter implements PayloadValidatorPort {
             return;
         }
         for (Object row : rows) {
-            validateInto(orgKey, childDefinition, (Map<String, Object>) row, violations);
+            validateInto(orgKey, childDefinition, (Map<String, Object>) row, null, violations);
         }
     }
 
     @SuppressWarnings("unchecked")
     private void validateSingleEmbedded(String orgKey, EntityDefinitionView childDefinition, Object value, List<Violation> violations) {
         if (value instanceof Map<?, ?> mapValue) {
-            validateInto(orgKey, childDefinition, (Map<String, Object>) mapValue, violations);
+            validateInto(orgKey, childDefinition, (Map<String, Object>) mapValue, null, violations);
         }
     }
 
