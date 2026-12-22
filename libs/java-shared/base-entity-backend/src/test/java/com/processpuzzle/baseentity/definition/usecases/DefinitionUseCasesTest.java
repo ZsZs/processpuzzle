@@ -5,9 +5,11 @@ import com.processpuzzle.baseentity.common.ConflictException;
 import com.processpuzzle.baseentity.common.NotFoundException;
 import com.processpuzzle.baseentity.definition.domain.BaseEntityAttribute;
 import com.processpuzzle.baseentity.definition.domain.BaseEntityDefinition;
+import com.processpuzzle.baseentity.definition.domain.EntityCreateInitialization;
 import com.processpuzzle.baseentity.definition.domain.EntityDefinitionRepository;
 import com.processpuzzle.baseentity.definition.domain.EntityDefinitionStatus;
 import com.processpuzzle.baseentity.definition.domain.EntityDefinitionValidator;
+import com.processpuzzle.baseentity.definition.domain.EntityLifecycle;
 import com.processpuzzle.baseentity.definition.domain.FormControlType;
 import com.processpuzzle.baseentity.definition.domain.ValueKind;
 import com.processpuzzle.baseentity.definition.usecases.inbound.AddAttributeUseCase;
@@ -25,6 +27,7 @@ import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Root;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -161,6 +164,24 @@ class DefinitionUseCasesTest {
         assertThat(existingAttribute.getName()).isEqualTo("New email");
         verify(validator).validate(existing);
         verify(repository).save(existing);
+    }
+
+    @Test
+    void replaceEntityDefinition_updatesLifecycle() {
+        EntityLifecycle existingLifecycle = new EntityLifecycle(List.of(new EntityCreateInitialization(
+            "inverse:sailrc-race-registration.race", "participants", Map.of("registration", "$id"))));
+        EntityLifecycle updatedLifecycle = new EntityLifecycle(List.of(new EntityCreateInitialization(
+            "inverse:sailrc-race-registration.race", "participants",
+            Map.of("registration", "$id", "sailNumber", "boat.sailNumber"))));
+        BaseEntityDefinition existing = BaseEntityDefinition.builder().code("race-lap").lifecycle(existingLifecycle).build();
+        BaseEntityDefinition update = BaseEntityDefinition.builder().code("race-lap").lifecycle(updatedLifecycle).build();
+
+        when(repository.findByOrgKeyAndCodeAndChannel(ORG, "race-lap", Channel.DRAFT)).thenReturn(Optional.of(existing));
+        when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        BaseEntityDefinition result = replaceUseCase.replace(ORG, "race-lap", update);
+
+        assertThat(result.getLifecycle().getOnCreate()).containsExactlyElementsOf(updatedLifecycle.getOnCreate());
     }
 
     @Test
