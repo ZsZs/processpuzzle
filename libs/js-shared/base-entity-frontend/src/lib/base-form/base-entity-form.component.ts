@@ -102,14 +102,14 @@ export class BaseEntityFormComponent<Entity extends BaseEntity> implements OnIni
   constructor() {
     this.baseEntityForm = this.formBuilder.group({});
     const formEvents = toSignal(this.baseEntityForm.events, { initialValue: null });
-    this.saveDisabled = computed(() => {
-      formEvents(); // establishes the reactive dependency; child setValue()/markAsDirty() bubble value/status events to the parent group
-      return this.baseEntityForm.invalid || !this.baseEntityForm.dirty || this.isAbstract() || this.isReadOnly() || this.hasErrorViolations() || this.submitting();
-    });
     this.hasUnsavedChanges = computed(() => {
       formEvents();
       if (this.isReadOnly() || this.isAbstract()) return false;
       return this.baseEntityForm.dirty || (!this.isNewObject() && this.store().hasStagedChanges(this.entityId()));
+    });
+    this.saveDisabled = computed(() => {
+      formEvents(); // establishes the reactive dependency; child setValue()/markAsDirty() bubble value/status events to the parent group
+      return this.baseEntityForm.invalid || !this.hasUnsavedChanges() || this.isAbstract() || this.isReadOnly() || this.hasErrorViolations() || this.submitting();
     });
     this.unregisterUnsavedChanges = this.unsavedChanges.register(this.hasUnsavedChanges);
     this.registerEffects();

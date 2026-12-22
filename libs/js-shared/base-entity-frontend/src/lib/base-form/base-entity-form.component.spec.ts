@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
@@ -450,6 +451,27 @@ describe('GenericEntityFormComponent', () => {
       expect(submitButton.disabled).toBe(false);
     });
 
+    it('enables Save when an embedded child has staged changes but the parent form is pristine', async () => {
+      const { fixture, component, store } = await setupFormComponentTest([labelConfig, checkboxConfig], testEntity);
+      const stagedChanges = signal(false);
+      vi.spyOn(store, 'hasStagedChanges').mockImplementation(() => stagedChanges());
+      component.baseEntityForm.markAsDirty();
+      component.baseEntityForm.markAsPristine();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const submitButton = fixture.debugElement.query(By.css('button#submit')).nativeElement;
+      expect(component.baseEntityForm.pristine).toBe(true);
+      expect(component.hasUnsavedChanges()).toBe(false);
+      expect(submitButton.disabled).toBe(true);
+
+      stagedChanges.set(true);
+      fixture.detectChanges();
+
+      expect(component.hasUnsavedChanges()).toBe(true);
+      expect(submitButton.disabled).toBe(false);
+    });
+
     it('assigns the next sequence index to a new embedded row and enables Save', async () => {
       const indexAttribute = new BaseEntityAttrDescriptor('index', FormControlType.TEXT_BOX, 'Index');
       indexAttribute.required = true;
@@ -533,10 +555,15 @@ describe('GenericEntityFormComponent', () => {
 
     it('keeps the values of a form with only staged edits during a round trip, without asking', async () => {
       const { component, formNavigator, store } = await setupFormComponentTest([labelConfig, checkboxConfig], testEntity);
-      vi.spyOn(store, 'hasStagedChanges').mockReturnValue(true);
+      const stagedChanges = signal(false);
+      vi.spyOn(store, 'hasStagedChanges').mockImplementation(() => stagedChanges());
+      component.baseEntityForm.markAsDirty();
+      component.baseEntityForm.markAsPristine();
+      stagedChanges.set(true);
       formNavigator.beginRoundTrip();
       const open = vi.spyOn(TestBed.inject(MatDialog), 'open');
 
+      expect(component.baseEntityForm.pristine).toBe(true);
       expect(component.hasUnsavedChanges()).toBe(true);
       expect(await component.confirmLeave()).toBe(true);
       expect(open).not.toHaveBeenCalled();
