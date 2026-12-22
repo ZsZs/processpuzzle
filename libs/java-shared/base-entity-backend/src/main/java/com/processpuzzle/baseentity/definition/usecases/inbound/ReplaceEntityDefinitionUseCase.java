@@ -47,6 +47,7 @@ public class ReplaceEntityDefinitionUseCase {
         existing.setValidityTo(desiredState.getValidityTo());
         existing.setIdentifiers(desiredState.getIdentifiers());
         existing.setLayout(desiredState.getLayout());
+        existing.setLifecycle(desiredState.getLifecycle());
         existing.setOrganizationId(desiredState.getOrganizationId());
 
         replaceAttributes(existing, desiredState);
