@@ -50,12 +50,22 @@ export class BaseEntityFormComponent<Entity extends BaseEntity> implements OnIni
   /** Whether the row being shown may be changed; a new entity always may. See {@link BaseEntityDescriptorOptions.isEditable}. */
   rowEditable = computed(() => {
     const isEditable = this.entityDescriptor().isEditable;
-    return this.isNewObject() || !isEditable || isEditable(this.entity());
+    return this.isNewObject() || !isEditable || isEditable(this.rowForWriteRules());
   });
   /** Whether the row being shown may be deleted. See {@link BaseEntityDescriptorOptions.isDeletable}. */
   rowDeletable = computed(() => {
     const isDeletable = this.entityDescriptor().isDeletable;
-    return this.isNewObject() || !isDeletable || isDeletable(this.entity());
+    return this.isNewObject() || !isDeletable || isDeletable(this.rowForWriteRules());
+  });
+  /**
+   * The row as the write rules see it. An embedded row carries no `canWrite` of its own; the server reports it on
+   * the containing document, which is what is saved, so the row takes the document's.
+   */
+  private rowForWriteRules = computed<Entity>(() => {
+    const entity = this.entity();
+    if (!this.entityDescriptor().isEmbedded || (entity as { canWrite?: boolean } | undefined)?.canWrite !== undefined) return entity;
+    const owner = this.embeddedAggregateAccessor.resolve(this.entityDescriptor().entityName)?.rootPayload as { canWrite?: boolean } | undefined;
+    return { ...entity, canWrite: owner?.canWrite } as Entity;
   });
   isReadOnly = computed(() => this.entityReadOnly() || !this.rowEditable());
   isNewObject = computed(() => this.entityId() === BaseUrlSegments.NewEntity);
