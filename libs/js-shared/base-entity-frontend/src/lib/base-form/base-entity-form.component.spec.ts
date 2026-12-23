@@ -491,6 +491,32 @@ describe('GenericEntityFormComponent', () => {
       expect(embeddedAggregateAccessor.resolve).toHaveBeenCalledWith('Lap');
     });
 
+    it('treats an embedded row as writable when its containing document is', async () => {
+      const embeddedAggregateAccessor = { resolve: vi.fn().mockReturnValue({ context: { path: [], attrName: 'laps' }, rootPayload: { canWrite: true } }) };
+      const { component } = await setupFormComponentTest([], new TestEntity(), false, [{ provide: EmbeddedAggregateAccessor, useValue: embeddedAggregateAccessor }], {
+        entityName: 'Lap',
+        componentParent: 'Race',
+        isEmbedded: true,
+        isEditable: (entity) => (entity as { canWrite?: boolean }).canWrite === true,
+      });
+
+      expect(component.rowEditable()).toBe(true);
+      expect(component.isReadOnly()).toBe(false);
+    });
+
+    it('keeps an embedded row read-only when its containing document is not writable', async () => {
+      const embeddedAggregateAccessor = { resolve: vi.fn().mockReturnValue({ context: { path: [], attrName: 'laps' }, rootPayload: { canWrite: false } }) };
+      const { component } = await setupFormComponentTest([], new TestEntity(), false, [{ provide: EmbeddedAggregateAccessor, useValue: embeddedAggregateAccessor }], {
+        entityName: 'Lap',
+        componentParent: 'Race',
+        isEmbedded: true,
+        isEditable: (entity) => (entity as { canWrite?: boolean }).canWrite === true,
+      });
+
+      expect(component.rowEditable()).toBe(false);
+      expect(component.isReadOnly()).toBe(true);
+    });
+
     it('onDelete() deletes the current entity and navigates back', async () => {
       const { component, store, formNavigator } = await setupFormComponentTest([labelConfig, checkboxConfig], testEntity);
       const deleteSpy = vi.spyOn(store, 'delete').mockResolvedValue(undefined);
