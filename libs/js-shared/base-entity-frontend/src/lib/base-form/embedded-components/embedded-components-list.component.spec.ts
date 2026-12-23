@@ -93,14 +93,19 @@ async function setupList({
   if (navigator) providers.push({ provide: BaseFormNavigatorSingletonStore, useValue: { breadcrumb: signal(breadcrumb), ...navigator } });
   if (dialog) providers.push({ provide: MatDialog, useValue: dialog });
   if (foreignKeyLabels) providers.push({ provide: ForeignKeyLabels, useValue: foreignKeyLabels });
+  const stagedIds = signal<string[]>(stagedDocument ? ['parent-1'] : []);
+  const rootStore = {
+    entities: signal([]),
+    stagedIds,
+    hasStagedChanges: vi.fn((id: string) => stagedIds().includes(id)),
+  };
   if (stagedDocument !== undefined) {
-    const rootStore = { entities: signal([]), hasStagedChanges: vi.fn((id: string) => stagedDocument && id === 'parent-1') };
     const accessor = { rootStoreFor: () => rootStore, resolve: () => ({ context: { rootId: 'parent-1' }, rootStore }) };
     providers.push({ provide: EmbeddedAggregateAccessor, useValue: accessor });
   }
 
   const harness = await setupFormControlTest(EmbeddedComponentsListComponent, config, entity, providers);
-  return { ...harness, entity, store, component: harness.component as EmbeddedComponentsListComponent<TestEntity> };
+  return { ...harness, entity, store, rootStore, component: harness.component as EmbeddedComponentsListComponent<TestEntity> };
 }
 
 describe('EmbeddedComponentsListComponent', () => {
@@ -466,5 +471,15 @@ describe('EmbeddedComponentsListComponent', () => {
     fixture.detectChanges();
 
     expect(component.formGroup.get('embeddedComponents')?.dirty).toBe(false);
+  });
+
+  it('dirties the control when a child stages its change after the rows have already loaded', async () => {
+    const store = makeEmbeddedStore([{ id: 'a' }]);
+    const { component, fixture, rootStore } = await setupList({ store, stagedDocument: false });
+
+    rootStore.stagedIds.set(['parent-1']);
+    fixture.detectChanges();
+
+    expect(component.formGroup.get('embeddedComponents')?.dirty).toBe(true);
   });
 });
