@@ -138,6 +138,7 @@ export class EmbeddedComponentsListComponent<Entity extends BaseEntity> extends 
     super();
     this.registerRowReload();
     this.registerFormControlSync();
+    this.registerStagedChangeMark();
     this.registerStableRowIds();
   }
 
@@ -327,6 +328,20 @@ export class EmbeddedComponentsListComponent<Entity extends BaseEntity> extends 
       control.setValue(rows, { emitEvent: false });
       untracked(() => {
         if (this.documentHasStagedChanges()) control.markAsDirty();
+      });
+    });
+  }
+
+  /**
+   * Dirties the control whenever the containing document gains staged child changes. The sync above only runs
+   * when the rows change, which can happen before the child stages its edit; reading the root's staged ids here
+   * makes the mark follow the staging itself, so this form's Save is enabled for it too.
+   */
+  private registerStagedChangeMark(): void {
+    effect(() => {
+      this.aggregateAccessor.rootStoreFor(this.linkedEntityName())?.stagedIds();
+      untracked(() => {
+        if (this.documentHasStagedChanges()) this.formGroup?.get(this.config().attrName)?.markAsDirty();
       });
     });
   }
