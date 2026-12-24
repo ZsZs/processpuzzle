@@ -2,6 +2,7 @@ package com.processpuzzle.chat.conversation.adapters.inbound;
 
 import com.processpuzzle.chat.api.ConversationsApi;
 import com.processpuzzle.chat.conversation.domain.PostedMessage;
+import com.processpuzzle.chat.conversation.usecases.inbound.EnsureSubjectConversations;
 import com.processpuzzle.chat.conversation.usecases.inbound.FindConversations;
 import com.processpuzzle.chat.conversation.usecases.inbound.GetConversation;
 import com.processpuzzle.chat.conversation.usecases.inbound.ListMessages;
@@ -10,6 +11,7 @@ import com.processpuzzle.chat.conversation.usecases.inbound.MarkRead;
 import com.processpuzzle.chat.conversation.usecases.inbound.OpenConversation;
 import com.processpuzzle.chat.conversation.usecases.inbound.PostMessage;
 import com.processpuzzle.chat.conversation.usecases.inbound.Unfollow;
+import com.processpuzzle.chat.definition.domain.SubjectType;
 import com.processpuzzle.chat.model.ChatMessage;
 import com.processpuzzle.chat.model.ChatSubjectType;
 import com.processpuzzle.chat.model.Conversation;
@@ -28,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ConversationEndpoint implements ConversationsApi {
 
     private final FindConversations findConversations;
+    private final EnsureSubjectConversations ensureSubjectConversations;
     private final OpenConversation openConversation;
     private final GetConversation getConversation;
     private final ListMessages listMessages;
@@ -37,10 +40,12 @@ public class ConversationEndpoint implements ConversationsApi {
     private final ListUnread listUnread;
     private final ConversationMapper mapper;
 
-    public ConversationEndpoint(FindConversations findConversations, OpenConversation openConversation,
-                                GetConversation getConversation, ListMessages listMessages, PostMessage postMessage,
-                                MarkRead markRead, Unfollow unfollow, ListUnread listUnread, ConversationMapper mapper) {
+    public ConversationEndpoint(FindConversations findConversations, EnsureSubjectConversations ensureSubjectConversations,
+                                OpenConversation openConversation, GetConversation getConversation, ListMessages listMessages,
+                                PostMessage postMessage, MarkRead markRead, Unfollow unfollow, ListUnread listUnread,
+                                ConversationMapper mapper) {
         this.findConversations = findConversations;
+        this.ensureSubjectConversations = ensureSubjectConversations;
         this.openConversation = openConversation;
         this.getConversation = getConversation;
         this.listMessages = listMessages;
@@ -54,8 +59,10 @@ public class ConversationEndpoint implements ConversationsApi {
     @Override
     public ResponseEntity<List<Conversation>> findConversations(String orgKey, ChatSubjectType subjectType, String subjectId,
                                                                 String subjectDefinition, String definition) {
+        SubjectType domainType = mapper.toDomain(subjectType);
+        ensureSubjectConversations.ensureFor(orgKey, domainType, subjectDefinition, subjectId);
         return ResponseEntity.ok(findConversations
-                .find(orgKey, mapper.toDomain(subjectType), subjectId, subjectDefinition, definition).stream()
+                .find(orgKey, domainType, subjectId, subjectDefinition, definition).stream()
                 .map(mapper::toModel).toList());
     }
 

@@ -28,6 +28,7 @@ import com.processpuzzle.chat.conversation.usecases.exception.ConversationConfli
 import com.processpuzzle.chat.conversation.usecases.exception.ConversationNotFoundException;
 import com.processpuzzle.chat.conversation.usecases.exception.ConversationNotWritableException;
 import com.processpuzzle.chat.conversation.usecases.exception.InvalidChatRequestException;
+import com.processpuzzle.chat.conversation.usecases.inbound.EnsureSubjectConversations;
 import com.processpuzzle.chat.conversation.usecases.inbound.FindConversations;
 import com.processpuzzle.chat.conversation.usecases.inbound.GetConversation;
 import com.processpuzzle.chat.conversation.usecases.inbound.ListMessages;
@@ -73,7 +74,7 @@ class ConversationEndpointTest {
         unfollow = mock(Unfollow.class);
         listUnread = mock(ListUnread.class);
         mvc = MockMvcBuilders
-                .standaloneSetup(new ConversationEndpoint(find, open, get, list, post, markRead, unfollow, listUnread, new ConversationMapper()))
+                .standaloneSetup(new ConversationEndpoint(find, mock(EnsureSubjectConversations.class), open, get, list, post, markRead, unfollow, listUnread, new ConversationMapper()))
                 .setControllerAdvice(new ChatApiExceptionHandler())
                 .build();
         conversation = conversation();
