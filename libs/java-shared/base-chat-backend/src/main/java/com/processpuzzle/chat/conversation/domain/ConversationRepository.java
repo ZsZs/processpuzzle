@@ -46,6 +46,8 @@ public interface ConversationRepository extends JpaRepository<Conversation, UUID
 
     boolean existsByOrgKeyAndBindingKey(String orgKey, String bindingKey);
 
+    Optional<Conversation> findByOrgKeyAndBindingKey(String orgKey, String bindingKey);
+
     /**
      * The conversations of one definition that nothing has happened in since {@code cutoff}: the newest message, or
      * the opening of a conversation that has none, is older. Oldest activity first, so a backlog is worked off in order.
