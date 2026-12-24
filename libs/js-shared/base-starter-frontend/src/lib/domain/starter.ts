@@ -141,6 +141,39 @@ export interface CatalogStarter {
   readonly versions: readonly CatalogStarterVersion[];
 }
 
+/** Orders dotted versions numerically, with a pre-release before its release, matching the backend's upgrade ordering. */
+export function compareStarterVersions(a: string, b: string): number {
+  const [leftVersion, leftQualifier] = a.split('-', 2);
+  const [rightVersion, rightQualifier] = b.split('-', 2);
+  const left = leftVersion.split('.').map((part) => Number.parseInt(part, 10) || 0);
+  const right = rightVersion.split('.').map((part) => Number.parseInt(part, 10) || 0);
+  for (let index = 0; index < Math.max(left.length, right.length); index++) {
+    const difference = (left[index] ?? 0) - (right[index] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  if (leftQualifier === rightQualifier) return 0;
+  if (leftQualifier === undefined) return 1;
+  if (rightQualifier === undefined) return -1;
+  return leftQualifier < rightQualifier ? -1 : 1;
+}
+
+/** The next catalog version this installed starter may upgrade to, not the full version ceiling on offer. */
+export function nextUpgradeVersion(starter: InstalledStarter, catalog: readonly CatalogStarter[]): string | undefined {
+  const offeredVersion = starter.offeredVersion;
+  if (!starter.upgradeAvailable || !offeredVersion) return undefined;
+
+  const versions = catalog.find((candidate) => candidate.id === starter.starterId)?.versions ?? [];
+  return versions.reduce<string | undefined>((next, candidate) => {
+    if (
+      compareStarterVersions(candidate.version, starter.version) <= 0 ||
+      compareStarterVersions(candidate.version, offeredVersion) > 0
+    ) {
+      return next;
+    }
+    return next === undefined || compareStarterVersions(candidate.version, next) < 0 ? candidate.version : next;
+  }, undefined);
+}
+
 /** Which catalog starter, at which version, the user means to install. */
 export interface StarterSelection {
   readonly starterId: string;

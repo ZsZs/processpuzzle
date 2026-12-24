@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { MatButton } from '@angular/material/button';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { INSTALLED_STARTERS_I18N_SCOPE } from '../base-starter.i18n';
-import { InstalledStarter } from '../domain/starter';
+import { CatalogStarter, InstalledStarter, nextUpgradeVersion } from '../domain/starter';
 
 /**
  * The starters installed in the organization, with how many of their definitions were changed since, and for each a way
@@ -41,15 +41,19 @@ import { InstalledStarter } from '../domain/starter';
               <td [class.installed__customized]="!!starter.customizedDefinitions">{{ starter.customizedDefinitions ?? 0 }}</td>
               <td>
                 @if (starter.upgradeAvailable) {
-                  <button
-                    mat-stroked-button
-                    type="button"
-                    [attr.data-testid]="'upgrade-' + starter.starterId"
-                    [disabled]="busy()"
-                    (click)="previewUpgrade.emit(starter.starterId)"
-                  >
-                    {{ scope + '.upgradeTo' | transloco: { version: starter.offeredVersion } }}
-                  </button>
+                  @if (upgradeTarget(starter); as version) {
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      [attr.data-testid]="'upgrade-' + starter.starterId"
+                      [disabled]="busy()"
+                      (click)="previewUpgrade.emit(starter.starterId)"
+                    >
+                      {{ scope + '.upgradeTo' | transloco: { version: version } }}
+                    </button>
+                  } @else {
+                    <span class="installed__current" [attr.data-testid]="'upgrade-unavailable-' + starter.starterId">—</span>
+                  }
                 } @else {
                   <span class="installed__current">{{ scope + '.upToDate' | transloco }}</span>
                 }
@@ -104,6 +108,7 @@ import { InstalledStarter } from '../domain/starter';
 })
 export class InstalledStartersComponent {
   readonly starters = input.required<readonly InstalledStarter[]>();
+  readonly catalog = input.required<readonly CatalogStarter[]>();
   /** Whether something is running, which disables the upgrade buttons. */
   readonly busy = input(false);
   /** The user asked to see what upgrading the starter to the version on offer would do. */
@@ -111,4 +116,8 @@ export class InstalledStartersComponent {
   /** The user asked to see what removing the starter would do. Offered for a domain starter only. */
   readonly previewUninstall = output<string>();
   protected readonly scope = INSTALLED_STARTERS_I18N_SCOPE;
+
+  protected upgradeTarget(starter: InstalledStarter): string | undefined {
+    return nextUpgradeVersion(starter, this.catalog());
+  }
 }

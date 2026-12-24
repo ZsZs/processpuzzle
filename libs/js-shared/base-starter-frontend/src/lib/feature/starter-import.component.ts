@@ -99,6 +99,7 @@ import { UpgradeReportComponent } from './upgrade-report.component';
 
       <pp-installed-starters
         [starters]="store.installed()"
+        [catalog]="store.catalog()"
         [busy]="store.isBusy()"
         (previewUpgrade)="store.previewUpgrade($event)"
         (previewUninstall)="store.previewUninstall($event)"

@@ -244,6 +244,52 @@ describe('StarterImportComponent', () => {
     });
   });
 
+  describe('sequential starter upgrades', () => {
+    it('labels each upgrade with the next version and advances after every successful step', async () => {
+      const offeredStarter: CatalogStarter = {
+        id: 'inventory',
+        name: 'Inventory',
+        versions: ['0.1.62', '0.1.59', '0.1.58', '0.1.56', '0.1.55'].map((version) => ({ version, status: 'published' })),
+      };
+      let installedVersion: InstalledStarter = {
+        starterId: 'inventory',
+        version: '0.1.55',
+        installedAt: '2026-10-05T10:00:00Z',
+        offeredVersion: '0.1.62',
+        upgradeAvailable: true,
+      };
+      const steps = ['0.1.56', '0.1.58', '0.1.59', '0.1.62'];
+      await create([offeredStarter], [installedVersion]);
+
+      for (const [index, targetVersion] of steps.entries()) {
+        expect(byTestId('upgrade-inventory')?.textContent).toContain(`Upgrade to ${targetVersion}`);
+
+        const preview: UpgradeReport = {
+          dryRun: true,
+          status: 'would-apply',
+          starterId: 'inventory',
+          fromVersion: installedVersion.version,
+          toVersion: targetVersion,
+        };
+        service.upgrade.mockReturnValueOnce(of(preview));
+        await click('upgrade-inventory');
+        expect(service.upgrade).toHaveBeenLastCalledWith('inventory', true, undefined);
+
+        service.upgrade.mockReturnValueOnce(of({ ...preview, dryRun: false, status: 'applied' }));
+        installedVersion = {
+          ...installedVersion,
+          version: targetVersion,
+          upgradeAvailable: index < steps.length - 1,
+        };
+        service.listInstalled.mockReturnValueOnce(of([installedVersion]));
+        await click('upgrade-apply');
+      }
+
+      expect(byTestId('upgrade-inventory')).toBeNull();
+      expect(byTestId('installed-starter-inventory')?.textContent).toContain('0.1.62');
+    });
+  });
+
   describe('warnings of an install', () => {
     beforeEach(() => create(catalog));
 
