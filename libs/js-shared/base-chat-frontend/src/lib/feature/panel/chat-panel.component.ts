@@ -99,8 +99,8 @@ const STICK_THRESHOLD_PX = 48;
         }
         @case ('ready') {
           @if (view(); as shown) {
-            @if (shown.conversation.title && !topicMode()) {
-              <h3 class="pp-chat__title" data-testid="chat-title">{{ shown.conversation.title }}</h3>
+            @if (heading(); as heading) {
+              <h3 class="pp-chat__title" data-testid="chat-title">{{ heading }}</h3>
             }
             <ol #log class="pp-chat__log" role="log" aria-live="polite" aria-relevant="additions" data-testid="chat-log" (scroll)="onScroll()">
               @if (shown.hasMore) {
@@ -296,6 +296,11 @@ export class ChatPanelComponent {
    * not used to look for it.
    */
   readonly conversationId = input<string | undefined>(undefined);
+  /**
+   * The heading of the panel. Left empty, the conversation's own title is shown (for a race chat, the race's title
+   * and starting date), and nothing in topic mode, where the topics list carries the titles.
+   */
+  readonly title = input<string | undefined>(undefined);
 
   private readonly store = inject(ChatStore);
   private readonly identity = inject(CHAT_IDENTITY);
@@ -320,6 +325,11 @@ export class ChatPanelComponent {
   protected readonly view = computed(() => {
     const id = this.shownId();
     return id ? this.store.viewOf(id) : undefined;
+  });
+  protected readonly heading = computed<string | undefined>(() => {
+    const configured = this.title()?.trim();
+    if (configured) return configured;
+    return this.topicMode() ? undefined : this.view()?.conversation.title || undefined;
   });
   protected readonly connectionLost = computed(() => this.status() === 'ready' && this.store.connection() === 'reconnecting');
   protected readonly canSend = computed(() => this.draft().trim().length > 0);

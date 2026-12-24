@@ -42,6 +42,11 @@ export const CHAT_PANEL_WIDGET_REGISTRATION: WidgetRegistration = {
           title: 'Conversation',
           description: 'Id of one conversation to show, as the topics list does; the record and definition are then not used to find it.',
         },
+        title: {
+          type: 'string',
+          title: 'Title',
+          description: 'Heading of the panel. Left empty, the conversation shows its own title.',
+        },
       },
       additionalProperties: false,
     },
