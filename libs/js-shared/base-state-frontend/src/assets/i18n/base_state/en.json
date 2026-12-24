@@ -98,7 +98,7 @@
     }
   },
   "entity_state_machine": {
-    "tab": "State Machine",
+    "tab": "{{ entity }} - states",
     "currentState": "Current state",
     "final": "final",
     "governedBy": "Governed by",

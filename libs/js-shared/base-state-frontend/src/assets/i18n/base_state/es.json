@@ -98,7 +98,7 @@
     }
   },
   "entity_state_machine": {
-    "tab": "Máquina de estados",
+    "tab": "{{ entity }} - estados",
     "currentState": "Estado actual",
     "final": "final",
     "governedBy": "Gobernado por",
