@@ -98,7 +98,7 @@
     }
   },
   "entity_state_machine": {
-    "tab": "Zustandsautomat",
+    "tab": "{{ entity }} - Zustände",
     "currentState": "Aktueller Zustand",
     "final": "Endzustand",
     "governedBy": "Gesteuert von",
