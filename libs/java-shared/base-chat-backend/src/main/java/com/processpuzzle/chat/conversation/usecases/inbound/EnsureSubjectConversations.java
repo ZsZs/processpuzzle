@@ -15,6 +15,7 @@ import com.processpuzzle.core.tenancy.OrganizationGuard;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -72,14 +73,19 @@ public class EnsureSubjectConversations {
                 continue;
             }
             subjects.resolve(orgKey, subjectType, definition.getSubjectDefinition(), subjectId)
-                    .ifPresent(subject -> create(orgKey, definition, subjectId, created));
+                    .ifPresent(subject -> ensureOne(orgKey, definition, subjectId, subject.label(), created));
         }
         return created;
     }
 
-    private void create(String orgKey, ChatDefinition definition, String subjectId, List<Conversation> created) {
+    private void ensureOne(String orgKey, ChatDefinition definition, String subjectId, String label, List<Conversation> created) {
         String bindingKey = Conversation.bindingKeyOf(definition.getDefinitionKey(), subjectId);
-        if (conversations.existsByOrgKeyAndBindingKey(orgKey, bindingKey)) {
+        Optional<Conversation> existing = conversations.findByOrgKeyAndBindingKey(orgKey, bindingKey);
+        if (existing.isPresent()) {
+            Conversation conversation = existing.get();
+            if (conversation.getTitle() == null && label != null && !label.isBlank()) {
+                conversation.setTitle(label);
+            }
             return;
         }
         Conversation conversation = Conversation.builder()
@@ -88,6 +94,7 @@ public class EnsureSubjectConversations {
                 .subjectType(definition.getSubjectType())
                 .subjectDefinition(definition.getSubjectDefinition())
                 .subjectId(subjectId)
+                .title(label == null || label.isBlank() ? null : label)
                 .status(ConversationStatus.OPEN)
                 .bindingKey(bindingKey)
                 .createdBy(principal.subject().orElse("system"))

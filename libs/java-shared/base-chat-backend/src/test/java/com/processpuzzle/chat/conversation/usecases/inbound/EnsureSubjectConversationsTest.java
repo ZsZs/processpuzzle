@@ -56,7 +56,7 @@ class EnsureSubjectConversationsTest {
         when(definitions.findByOrgKeyAndChannelOrderByDefinitionKeyAsc(ORG, Channel.RELEASED))
                 .thenReturn(List.of(definition("sailrc-race-chat", ChatLifecycle.AUTO_CREATE, "sailrc-race")));
         when(subjects.resolve(ORG, SubjectType.ENTITY, "sailrc-race", RACE)).thenReturn(Optional.of(mock(SubjectInfo.class)));
-        when(conversations.existsByOrgKeyAndBindingKey(anyString(), anyString())).thenReturn(false);
+        when(conversations.findByOrgKeyAndBindingKey(anyString(), anyString())).thenReturn(Optional.empty());
 
         List<Conversation> created = ensure.ensureFor(ORG, SubjectType.ENTITY, "sailrc-race", RACE);
 
@@ -69,11 +69,37 @@ class EnsureSubjectConversationsTest {
     }
 
     @Test
+    void titlesTheNewChannelWithTheSubjectLabel() {
+        when(definitions.findByOrgKeyAndChannelOrderByDefinitionKeyAsc(ORG, Channel.RELEASED))
+                .thenReturn(List.of(definition("sailrc-race-chat", ChatLifecycle.AUTO_CREATE, "sailrc-race")));
+        when(subjects.resolve(ORG, SubjectType.ENTITY, "sailrc-race", RACE))
+                .thenReturn(Optional.of(new SubjectInfo(null, null, "Spring Regatta · 2027-06-01")));
+        when(conversations.findByOrgKeyAndBindingKey(anyString(), anyString())).thenReturn(Optional.empty());
+
+        List<Conversation> created = ensure.ensureFor(ORG, SubjectType.ENTITY, "sailrc-race", RACE);
+
+        assertThat(created).singleElement().satisfies(conversation -> assertThat(conversation.getTitle()).isEqualTo("Spring Regatta · 2027-06-01"));
+    }
+
+    @Test
+    void fillsTheLabelIntoAChannelThatHasNone() {
+        when(definitions.findByOrgKeyAndChannelOrderByDefinitionKeyAsc(ORG, Channel.RELEASED))
+                .thenReturn(List.of(definition("sailrc-race-chat", ChatLifecycle.AUTO_CREATE, "sailrc-race")));
+        when(subjects.resolve(ORG, SubjectType.ENTITY, "sailrc-race", RACE))
+                .thenReturn(Optional.of(new SubjectInfo(null, null, "Spring Regatta · 2027-06-01")));
+        Conversation existing = new Conversation();
+        when(conversations.findByOrgKeyAndBindingKey(anyString(), anyString())).thenReturn(Optional.of(existing));
+
+        assertThat(ensure.ensureFor(ORG, SubjectType.ENTITY, "sailrc-race", RACE)).isEmpty();
+        assertThat(existing.getTitle()).isEqualTo("Spring Regatta · 2027-06-01");
+    }
+
+    @Test
     void leavesAChannelThatAlreadyExists() {
         when(definitions.findByOrgKeyAndChannelOrderByDefinitionKeyAsc(ORG, Channel.RELEASED))
                 .thenReturn(List.of(definition("sailrc-race-chat", ChatLifecycle.AUTO_CREATE, "sailrc-race")));
         when(subjects.resolve(ORG, SubjectType.ENTITY, "sailrc-race", RACE)).thenReturn(Optional.of(mock(SubjectInfo.class)));
-        when(conversations.existsByOrgKeyAndBindingKey(anyString(), anyString())).thenReturn(true);
+        when(conversations.findByOrgKeyAndBindingKey(anyString(), anyString())).thenReturn(Optional.of(new Conversation()));
 
         assertThat(ensure.ensureFor(ORG, SubjectType.ENTITY, "sailrc-race", RACE)).isEmpty();
         verify(conversations, never()).saveAndFlush(any(Conversation.class));

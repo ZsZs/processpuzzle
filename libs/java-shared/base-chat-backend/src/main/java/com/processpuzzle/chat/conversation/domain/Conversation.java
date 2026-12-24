@@ -69,7 +69,7 @@ public class Conversation {
     @Column(name = "subject_id", nullable = false, updatable = false)
     private String subjectId;
 
-    /** The title of a topic; null for the one conversation of a SINGLE definition. */
+    /** The title of a topic, or the subject's label for the one conversation of a SINGLE definition; null when the subject has none. */
     private String title;
 
     @Enumerated(EnumType.STRING)

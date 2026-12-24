@@ -116,6 +116,22 @@ function storeShowing(shown: ConversationView): FakeStore {
 describe('ChatPanelComponent', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
+  describe('heading', () => {
+    it('shows the configured title, not the conversation title', async () => {
+      const shown = view({ conversation: { ...conversation(), title: 'Spring Regatta · 2027-06-01' } });
+      const { root } = await render({ subjectId: 'o-1', definitionKey: 'sailrc-race-chat', title: 'Race chat' }, { store: storeShowing(shown) });
+
+      expect(required(root, 'chat-title').textContent?.trim()).toBe('Race chat');
+    });
+
+    it('shows the title of the conversation when no title is configured', async () => {
+      const shown = view({ conversation: { ...conversation(), title: 'Spring Regatta · 2027-06-01' } });
+      const { root } = await render({ subjectId: 'o-1', definitionKey: 'sailrc-race-chat' }, { store: storeShowing(shown) });
+
+      expect(required(root, 'chat-title').textContent?.trim()).toBe('Spring Regatta · 2027-06-01');
+    });
+  });
+
   describe('which conversation it shows', () => {
     it('asks to be told nothing yet when it has no subject', async () => {
       const { root, store } = await render({});
