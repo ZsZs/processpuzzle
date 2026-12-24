@@ -245,6 +245,16 @@ describe('StarterImportComponent', () => {
   });
 
   describe('sequential starter upgrades', () => {
+    it('shows when there is no eligible catalog upgrade target', async () => {
+      await create(
+        [{ id: 'inventory', name: 'Inventory', versions: [{ version: '0.1.55', status: 'published' }] }],
+        [{ starterId: 'inventory', version: '0.1.55', installedAt: '2026-10-05T10:00:00Z', offeredVersion: '0.1.62', upgradeAvailable: true }],
+      );
+
+      expect(byTestId('upgrade-unavailable-inventory')?.textContent?.trim()).toBe('—');
+      expect(byTestId('upgrade-inventory')).toBeNull();
+    });
+
     it('labels each upgrade with the next version and advances after every successful step', async () => {
       const offeredStarter: CatalogStarter = {
         id: 'inventory',
