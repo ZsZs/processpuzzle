@@ -283,6 +283,15 @@ describe('EntityListComponent', () => {
     it('is absent without a routing request, even for the root of a context', async () => {
       const { fixture } = await setupWithContext();
       expect(fixture.nativeElement.querySelector('[data-testid="testEntity-set-active-context"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-testid="context-object-hint"]')).toBeNull();
+    });
+
+    it('shows the existing hint text while an object choice is pending', async () => {
+      const { fixture } = await setupWithRoutingRequest();
+      const hint = fixture.nativeElement.querySelector('[data-testid="context-object-hint"]') as HTMLParagraphElement | null;
+
+      expect(hint).not.toBeNull();
+      expect(hint?.textContent?.trim()).toBe('base_entity.working_context.select_to_continue');
     });
 
     it('has no action on the rows, but a button below the list that waits for exactly one selected row', async () => {
