@@ -3,6 +3,7 @@ package com.processpuzzle.ai.usecase;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -53,6 +54,19 @@ class RecognitionProfilesTest {
 
     private static RecognitionProfiles.Draft draft(String attribute, String pattern, MatchingSettings matching) {
         return new RecognitionProfiles.Draft("Boat", "Sailboat", null, "boat", "photos", attribute, pattern, matching);
+    }
+
+    @Test
+    void importingAProfileNeedsNoDesignAccessAndReplacesAnExistingOne() {
+        RecognitionProfile existing = new RecognitionProfile(ORG, "Boat");
+        when(repository.findByOrgKeyAndEntityName(ORG, "Boat")).thenReturn(Optional.of(existing));
+        doThrow(new IllegalStateException("denied")).when(guard).requireDesign(ORG);
+
+        RecognitionProfile imported = profiles.importProfile(ORG, draft("sailNumber", "^[A-Z]{2,5} ?[0-9]{1,6}$", null));
+
+        assertThat(imported).isSameAs(existing);
+        assertThat(imported.getIdentifierPattern()).isEqualTo("^[A-Z]{2,5} ?[0-9]{1,6}$");
+        verify(guard, never()).requireDesign(ORG);
     }
 
     @Test

@@ -44,8 +44,7 @@ class RecognitionProfileImportParticipantTest {
 
         assertThat(result.errors()).isEmpty();
         assertThat(result.items()).containsExactly(new ImportedItem("sailrc-boat", ImportedItem.Action.CREATE));
-        verify(profiles).create(eq(ORG), any(RecognitionProfiles.Draft.class));
-        verify(profiles, never()).update(eq(ORG), eq("sailrc-boat"), any());
+        verify(profiles).importProfile(eq(ORG), any(RecognitionProfiles.Draft.class));
     }
 
     @Test
@@ -56,8 +55,7 @@ class RecognitionProfileImportParticipantTest {
 
         assertThat(result.errors()).isEmpty();
         assertThat(result.items()).containsExactly(new ImportedItem("sailrc-boat", ImportedItem.Action.UPDATE));
-        verify(profiles).update(eq(ORG), eq("sailrc-boat"), any(RecognitionProfiles.Draft.class));
-        verify(profiles, never()).create(eq(ORG), any(RecognitionProfiles.Draft.class));
+        verify(profiles).importProfile(eq(ORG), any(RecognitionProfiles.Draft.class));
     }
 
     @Test
@@ -81,8 +79,8 @@ class RecognitionProfileImportParticipantTest {
         List<String> removed = participant.removeAll(ORG);
 
         assertThat(removed).containsExactly("sailrc-old");
-        verify(profiles).delete(ORG, "sailrc-old");
-        verify(profiles, never()).delete(ORG, "sailrc-boat");
+        verify(profiles).discard(ORG, "sailrc-old");
+        verify(profiles, never()).discard(ORG, "sailrc-boat");
     }
 
     @Test
@@ -93,7 +91,7 @@ class RecognitionProfileImportParticipantTest {
 
         assertThat(removal.removed()).isEmpty();
         assertThat(removal.refused()).containsOnlyKeys("sailrc-boat");
-        verify(profiles, never()).delete(ORG, "sailrc-boat");
+        verify(profiles, never()).discard(ORG, "sailrc-boat");
     }
 
     @Test
@@ -140,7 +138,7 @@ class RecognitionProfileImportParticipantTest {
     @Test
     void reportsTheReasonAUseCaseRefusesAProfile() {
         when(repository.existsByOrgKeyAndEntityName(ORG, "sailrc-boat")).thenReturn(false);
-        when(profiles.create(eq(ORG), any(RecognitionProfiles.Draft.class))).thenThrow(new IllegalArgumentException("bad pattern"));
+        when(profiles.importProfile(eq(ORG), any(RecognitionProfiles.Draft.class))).thenThrow(new IllegalArgumentException("bad pattern"));
 
         ParticipantResult result = participant.apply(ORG, FILE, boatProfileYaml("^[A-Z]{2,5} ?[0-9]{1,6}$").getBytes(StandardCharsets.UTF_8));
 
@@ -155,7 +153,7 @@ class RecognitionProfileImportParticipantTest {
         ParticipantResult result = participant.applyOnly(ORG, FILE, yaml, Set.of("sailrc-boat"));
 
         assertThat(result.items()).containsExactly(new ImportedItem("sailrc-boat", ImportedItem.Action.CREATE));
-        verify(profiles).create(eq(ORG), any(RecognitionProfiles.Draft.class));
+        verify(profiles).importProfile(eq(ORG), any(RecognitionProfiles.Draft.class));
     }
 
     @Test
@@ -163,7 +161,7 @@ class RecognitionProfileImportParticipantTest {
         DefinitionRemoval removal = participant.removeDrafts(ORG, Set.of("sailrc-old"));
 
         assertThat(removal.removed()).containsExactly("sailrc-old");
-        verify(profiles).delete(ORG, "sailrc-old");
+        verify(profiles).discard(ORG, "sailrc-old");
     }
 
     private static String boatProfileYaml(String pattern) {
