@@ -62,6 +62,7 @@ const CONTROL_TYPES: Readonly<Record<string, FormControlType>> = {
   RADIO: FormControlType.RADIO,
   RELATED_ENTITIES: FormControlType.RELATED_ENTITIES,
   TAGS: FormControlType.TAGS,
+  TRACKING: FormControlType.TRACKING,
   TEXT: FormControlType.TEXT_BOX,
   TEXTAREA: FormControlType.TEXTAREA,
   TEXT_BOX: FormControlType.TEXT_BOX,

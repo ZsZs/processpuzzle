@@ -1,7 +1,11 @@
 import { TestBed } from '@angular/core/testing';
+import { TranslocoService } from '@jsverse/transloco';
 import { BaseEntityAttrDescriptor, BaseEntityDescriptor, ENTITY_TAB_CONTRIBUTORS, FormControlType } from '@processpuzzle/base-entity';
+import { provideTranslocoTesting } from '@processpuzzle/test-util';
+import { firstValueFrom } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { GovernedEntityRegistry } from '../../domain/definition/governed-entity.registry';
+import en from '../../../assets/i18n/base_state/en.json';
 import { ENTITY_STATE_MACHINE_TAB, ENTITY_STATE_MACHINE_TAB_SEGMENT } from './entity-state-machine-tab';
 import { EntityStateMachineTabComponent } from './entity-state-machine-tab.component';
 import { EntityStateMachineTabContributor, provideEntityStateMachineTab } from './entity-state-machine-tab.contributor';
@@ -31,6 +35,23 @@ describe('EntityStateMachineTabContributor', () => {
     expect(ENTITY_STATE_MACHINE_TAB.segment).toBe(ENTITY_STATE_MACHINE_TAB_SEGMENT);
     expect(ENTITY_STATE_MACHINE_TAB.loadComponent).toBeTypeOf('function');
     expect(ENTITY_STATE_MACHINE_TAB.i18nKey).toBe('base_state.entity_state_machine.tab');
+  });
+
+  it('resolves the tab label with the governed entity name', async () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslocoTesting({
+          translations: {
+            en: { [ENTITY_STATE_MACHINE_TAB.i18nKey]: en.entity_state_machine.tab },
+          },
+        }),
+      ],
+    });
+    const transloco = TestBed.inject(TranslocoService);
+    await firstValueFrom(transloco.load('en'));
+
+    expect(transloco.translate(ENTITY_STATE_MACHINE_TAB.i18nKey, { entity: 'Order' })).toBe('Order - states');
   });
 
   it('loads the read-only screen only when its route is opened', async () => {

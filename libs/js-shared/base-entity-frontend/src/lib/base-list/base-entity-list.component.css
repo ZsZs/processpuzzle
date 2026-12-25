@@ -18,6 +18,23 @@ table {
     table-layout: auto;
 }
 
+.base-entity-list-context-hint-row {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.base-entity-list-context-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 13px;
+    line-height: 1;
+    background-color: rgba(245, 124, 0, 0.15);
+    color: #b26a00;
+}
+
 .mat-column-select {
     width: 48px;
 }
