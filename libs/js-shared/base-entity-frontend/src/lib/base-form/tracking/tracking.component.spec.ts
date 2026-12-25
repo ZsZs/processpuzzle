@@ -27,7 +27,9 @@ async function setupTracking(options: { id?: string; sendFails?: number; refuse?
     }),
   };
   const config = new BaseEntityAttrDescriptor('tracking', FormControlType.TRACKING, 'Tracking');
-  const entity = new TestEntity(options.id ?? '1', 'name');
+  // TestEntity replaces an empty id with a generated one, so the id is set after construction.
+  const entity = new TestEntity('1', 'name');
+  entity.id = options.id ?? '1';
   const harness = await setupFormControlTest(TrackingComponent, config, entity, [
     { provide: TRACK_FIX_SOURCE, useValue: fixSource },
     { provide: TRACK_POINT_SINK, useValue: sink },
