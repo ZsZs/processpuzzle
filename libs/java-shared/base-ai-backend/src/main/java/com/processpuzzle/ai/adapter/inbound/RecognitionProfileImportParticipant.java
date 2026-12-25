@@ -122,33 +122,44 @@ public class RecognitionProfileImportParticipant implements DefinitionImportPart
         }
 
         List<RecognitionProfileInput> inputs = document.recognitionProfiles() == null ? List.of() : document.recognitionProfiles();
-        Set<String> seen = new LinkedHashSet<>();
-        for (RecognitionProfileInput input : inputs) {
-            if (input == null || input.getEntityName() == null || input.getEntityName().isBlank()) {
-                return ParticipantResult.rejected(List.of(fileName + ": a recognition profile has no entityName."));
-            }
-            if (!seen.add(input.getEntityName())) {
-                return ParticipantResult.rejected(List.of(fileName + ": duplicate recognition profile '" + input.getEntityName() + "'."));
-            }
+        String problem = structuralProblem(fileName, inputs);
+        if (problem != null) {
+            return ParticipantResult.rejected(List.of(problem));
         }
 
         List<ImportedItem> items = new ArrayList<>();
         for (RecognitionProfileInput input : inputs) {
-            String entityName = input.getEntityName();
-            boolean existed = repository.existsByOrgKeyAndEntityName(orgKey, entityName);
             try {
-                RecognitionProfiles.Draft draft = mapper.toDraft(input);
-                if (existed) {
-                    profiles.update(orgKey, entityName, draft);
-                } else {
-                    profiles.create(orgKey, draft);
-                }
-                items.add(new ImportedItem(entityName, existed ? ImportedItem.Action.UPDATE : ImportedItem.Action.CREATE));
+                items.add(upsert(orgKey, input));
             } catch (RuntimeException e) {
                 return ParticipantResult.rejected(List.of(fileName + ": " + e.getMessage()));
             }
         }
         return new ParticipantResult(items, List.of());
+    }
+
+    private static String structuralProblem(String fileName, List<RecognitionProfileInput> inputs) {
+        Set<String> seen = new LinkedHashSet<>();
+        for (RecognitionProfileInput input : inputs) {
+            if (input == null || input.getEntityName() == null || input.getEntityName().isBlank()) {
+                return fileName + ": a recognition profile has no entityName.";
+            }
+            if (!seen.add(input.getEntityName())) {
+                return fileName + ": duplicate recognition profile '" + input.getEntityName() + "'.";
+            }
+        }
+        return null;
+    }
+
+    private ImportedItem upsert(String orgKey, RecognitionProfileInput input) {
+        String entityName = input.getEntityName();
+        RecognitionProfiles.Draft draft = mapper.toDraft(input);
+        if (repository.existsByOrgKeyAndEntityName(orgKey, entityName)) {
+            profiles.update(orgKey, entityName, draft);
+            return new ImportedItem(entityName, ImportedItem.Action.UPDATE);
+        }
+        profiles.create(orgKey, draft);
+        return new ImportedItem(entityName, ImportedItem.Action.CREATE);
     }
 
     /** The file's shape: a list under {@code recognitionProfiles}, each entry a RecognitionProfileInput. */
