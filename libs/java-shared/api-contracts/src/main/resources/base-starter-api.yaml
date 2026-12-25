@@ -474,7 +474,7 @@ components:
     DefinitionKind:
       type: string
       description: The kinds the importer knows; a bundle naming any other is rejected.
-      enum: [ entity, state, rule, calculation, widget, chat, document, event, artifact, role, tool, task, workflow, module, app, translation, asset, mount ]
+      enum: [ entity, state, rule, calculation, recognition-profile, widget, chat, document, event, artifact, role, tool, task, workflow, module, app, translation, asset, mount ]
 
     ImportReport:
       type: object
