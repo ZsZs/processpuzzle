@@ -18,6 +18,8 @@ import com.processpuzzle.core.definition.ImportedItem;
 import com.processpuzzle.core.definition.ParticipantResult;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
@@ -102,6 +104,66 @@ class RecognitionProfileImportParticipantTest {
         assertThat(participant.keysIn(FILE, yaml)).containsExactly("sailrc-boat");
         assertThat(participant.applyOnly(ORG, FILE, yaml, Set.of())).isEqualTo(new ParticipantResult(List.of(), List.of()));
         verifyNoInteractions(profiles);
+    }
+
+    @Test
+    void fingerprintsOnlyTheProfilesTheOrganizationHas() {
+        when(repository.findByOrgKeyAndEntityName(ORG, "sailrc-boat")).thenReturn(Optional.of(new RecognitionProfile(ORG, "sailrc-boat")));
+        when(repository.findByOrgKeyAndEntityName(ORG, "sailrc-new")).thenReturn(Optional.empty());
+
+        Map<String, String> fingerprints = participant.fingerprints(ORG, Set.of("sailrc-boat", "sailrc-new"));
+
+        assertThat(fingerprints).containsOnlyKeys("sailrc-boat");
+        assertThat(fingerprints.get("sailrc-boat")).isNotBlank();
+    }
+
+    @Test
+    void rejectsAnEmptyOrUnreadableFileWithoutWriting() {
+        ParticipantResult empty = participant.apply(ORG, FILE, "".getBytes(StandardCharsets.UTF_8));
+        ParticipantResult unreadable = participant.apply(ORG, FILE, "recognitionProfiles: [".getBytes(StandardCharsets.UTF_8));
+
+        assertThat(empty.errors()).singleElement().asString().startsWith(FILE + ":");
+        assertThat(unreadable.errors()).singleElement().asString().startsWith(FILE + ": not a readable");
+        verifyNoInteractions(profiles);
+    }
+
+    @Test
+    void rejectsAProfileWithoutAnEntityName() {
+        byte[] yaml = "recognitionProfiles:\n  - name: Nameless\n".getBytes(StandardCharsets.UTF_8);
+
+        ParticipantResult result = participant.apply(ORG, FILE, yaml);
+
+        assertThat(result.errors()).containsExactly(FILE + ": a recognition profile has no entityName.");
+        verifyNoInteractions(profiles);
+    }
+
+    @Test
+    void reportsTheReasonAUseCaseRefusesAProfile() {
+        when(repository.existsByOrgKeyAndEntityName(ORG, "sailrc-boat")).thenReturn(false);
+        when(profiles.create(eq(ORG), any(RecognitionProfiles.Draft.class))).thenThrow(new IllegalArgumentException("bad pattern"));
+
+        ParticipantResult result = participant.apply(ORG, FILE, boatProfileYaml("^[A-Z]{2,5} ?[0-9]{1,6}$").getBytes(StandardCharsets.UTF_8));
+
+        assertThat(result.errors()).containsExactly(FILE + ": bad pattern");
+    }
+
+    @Test
+    void upgradeCreatesTheRequestedProfileWhenMissing() {
+        when(repository.existsByOrgKeyAndEntityName(ORG, "sailrc-boat")).thenReturn(false);
+        byte[] yaml = boatProfileYaml("^[A-Z]{2,5} ?[0-9]{1,6}$").getBytes(StandardCharsets.UTF_8);
+
+        ParticipantResult result = participant.applyOnly(ORG, FILE, yaml, Set.of("sailrc-boat"));
+
+        assertThat(result.items()).containsExactly(new ImportedItem("sailrc-boat", ImportedItem.Action.CREATE));
+        verify(profiles).create(eq(ORG), any(RecognitionProfiles.Draft.class));
+    }
+
+    @Test
+    void removeDraftsRemovesAProfileNothingIsEnrolledUnder() {
+        DefinitionRemoval removal = participant.removeDrafts(ORG, Set.of("sailrc-old"));
+
+        assertThat(removal.removed()).containsExactly("sailrc-old");
+        verify(profiles).delete(ORG, "sailrc-old");
     }
 
     private static String boatProfileYaml(String pattern) {
