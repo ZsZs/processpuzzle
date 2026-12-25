@@ -21,6 +21,9 @@ package com.processpuzzle.core.definition;
  *
  * <p>A {@link #CALCULATION} reads and writes entity attributes, so it comes after the entities; it is released
  * after the rules, which it does not name, and before the workflows, whose states may trigger it.
+ *
+ * <p>A {@link #RECOGNITION_PROFILE} names an entity type and its ARTIFACT and TEXT attributes, so it comes after the
+ * entities and the calculations, and before the widgets that show the recognition camera.
  */
 public final class DefinitionKinds {
 
@@ -28,6 +31,7 @@ public final class DefinitionKinds {
     public static final String STATE = "state";
     public static final String RULE = "rule";
     public static final String CALCULATION = "calculation";
+    public static final String RECOGNITION_PROFILE = "recognition-profile";
     public static final String WIDGET = "widget";
     public static final String CHAT = "chat";
     public static final String DOCUMENT = "document";
@@ -46,6 +50,7 @@ public final class DefinitionKinds {
     public static final int STATE_ORDER = 20;
     public static final int RULE_ORDER = 30;
     public static final int CALCULATION_ORDER = 35;
+    public static final int RECOGNITION_PROFILE_ORDER = 37;
     public static final int WIDGET_ORDER = 40;
     public static final int CHAT_ORDER = 45;
     public static final int DOCUMENT_ORDER = 50;

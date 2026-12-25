@@ -46,6 +46,12 @@ class ContentGroupsTest {
     }
 
     @Test
+    void recognitionProfilesAreAGroupOfTheirOwnKind() {
+        assertThat(ContentGroups.kindOf("recognitionProfiles")).contains(DefinitionKinds.RECOGNITION_PROFILE);
+        assertThat(ContentGroups.groupOf(DefinitionKinds.RECOGNITION_PROFILE)).contains("recognitionProfiles");
+    }
+
+    @Test
     void anUnknownGroupHasNoKind() {
         assertThat(ContentGroups.kindOf("themes")).isEmpty();
     }
