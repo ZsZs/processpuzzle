@@ -102,6 +102,19 @@ test('a key outside the prefix is refused', () => {
   })), refusalContaining("'item'"));
 });
 
+test('a recognition profile of a prefixed entity type is accepted, one of another prefix is refused', () => {
+  const profiles = 'contents:\n  recognitionProfiles:\n    - profiles/p.yaml\n';
+  const { manifest } = readStarter(starter({
+    'manifest.yaml': HEAD + profiles,
+    'profiles/p.yaml': 'recognitionProfiles:\n  - entityName: inv-item\n',
+  }));
+  assert.deepEqual(manifest.contents.recognitionProfiles, ['profiles/p.yaml']);
+  assert.throws(() => readStarter(starter({
+    'manifest.yaml': HEAD + profiles,
+    'profiles/p.yaml': 'recognitionProfiles:\n  - entityName: boat\n',
+  })), refusalContaining("'boat'"));
+});
+
 test('an event key outside the prefix is refused', () => {
   assert.throws(() => readStarter(starter({
     'manifest.yaml': HEAD + 'contents:\n  events:\n    - events/e.yaml\n',

@@ -83,6 +83,26 @@ public class RecognitionProfiles {
         return Optional.of(profiles.save(profile));
     }
 
+    /**
+     * Creates or replaces a profile from a starter's bundle. Trusted input like {@link #seed}: the caller is the install
+     * itself, which runs as ProcessPuzzle staff for an organization they are not a member of, so there is no access check.
+     * The rules of create and update still apply.
+     */
+    @Transactional
+    public RecognitionProfile importProfile(String orgKey, Draft draft) {
+        validate(orgKey, draft.entityName(), draft);
+        RecognitionProfile profile = profiles.findByOrgKeyAndEntityName(orgKey, draft.entityName())
+                .orElseGet(() -> new RecognitionProfile(orgKey, draft.entityName()));
+        apply(profile, draft);
+        return profiles.save(profile);
+    }
+
+    /** Deletes a profile on a starter's behalf, without an access check. The caller checks that no subject is enrolled. */
+    @Transactional
+    public void discard(String orgKey, String entityName) {
+        profiles.delete(require(orgKey, entityName));
+    }
+
     /** Full replacement; the path's entityName is the source of truth, as the contract says. */
     @Transactional
     public RecognitionProfile update(String orgKey, String entityName, Draft draft) {
