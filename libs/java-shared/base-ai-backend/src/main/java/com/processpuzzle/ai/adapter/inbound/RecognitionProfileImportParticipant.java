@@ -91,8 +91,16 @@ public class RecognitionProfileImportParticipant implements DefinitionImportPart
     public Map<String, String> fingerprints(String orgKey, Set<String> keys) {
         Map<String, String> fingerprints = new LinkedHashMap<>();
         keys.stream().sorted().forEach(entityName -> repository.findByOrgKeyAndEntityName(orgKey, entityName)
-                .ifPresent(profile -> fingerprints.put(entityName, CanonicalJson.of(mapper.toModel(profile), VOLATILE_FIELDS))));
+                .ifPresent(profile -> fingerprints.put(entityName, fingerprintOf(profile))));
         return fingerprints;
+    }
+
+    /** The timestamps are cleared before canonical serialization: the canonical mapper has no Java 8 date module. */
+    private String fingerprintOf(RecognitionProfile profile) {
+        com.processpuzzle.ai.model.RecognitionProfile model = mapper.toModel(profile);
+        model.setCreatedAt(null);
+        model.setUpdatedAt(null);
+        return CanonicalJson.of(model, VOLATILE_FIELDS);
     }
 
     @Override
