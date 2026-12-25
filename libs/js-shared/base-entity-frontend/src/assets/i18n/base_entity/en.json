@@ -261,6 +261,14 @@
   "link": {
     "open": "Open link in a new tab"
   },
+  "tracking": {
+    "switch": "Track the position",
+    "off": "Tracking is off.",
+    "on": "Tracking: {{ sent }} positions sent, last read at {{ time }}.",
+    "waiting": "Waiting for the first position.",
+    "pending": "{{ count }} positions wait on this device until the server answers.",
+    "unsupported": "This browser cannot read the position, or tracking is not set up here."
+  },
   "geo_location": {
     "capture": "Record my location",
     "recapture": "Record my location again",

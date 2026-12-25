@@ -261,6 +261,14 @@
   "link": {
     "open": "Link in neuem Tab öffnen"
   },
+  "tracking": {
+    "switch": "Position erfassen",
+    "off": "Erfassung ist aus.",
+    "on": "Erfassung: {{ sent }} Positionen gesendet, zuletzt um {{ time }} gelesen.",
+    "waiting": "Warte auf die erste Position.",
+    "pending": "{{ count }} Positionen warten auf diesem Gerät, bis der Server antwortet.",
+    "unsupported": "Dieser Browser kann die Position nicht lesen, oder die Erfassung ist hier nicht eingerichtet."
+  },
   "geo_location": {
     "capture": "Meinen Standort erfassen",
     "recapture": "Standort erneut erfassen",

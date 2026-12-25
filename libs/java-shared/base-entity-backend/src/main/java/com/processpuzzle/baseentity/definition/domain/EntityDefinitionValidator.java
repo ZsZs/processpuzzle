@@ -241,6 +241,19 @@ public class EntityDefinitionValidator {
         validateGeoLocation(attribute, violations);
         MeasureAttributeValidator.validate(catalog, attribute, violations);
         validateCalculated(attribute, violations);
+        validateTracking(attribute, violations);
+    }
+
+    /** A tracking switch is one yes-or-no value the record owns; the positions it captures are not stored in it. */
+    private void validateTracking(BaseEntityAttribute attribute, List<Violation> violations) {
+        if (attribute.getFormControlType() != FormControlType.TRACKING) {
+            return;
+        }
+        if (attribute.getValueKind() != ValueKind.BOOLEAN || attribute.isMultiValued()
+            || (attribute.getLinkedEntityType() != null && !attribute.getLinkedEntityType().isBlank())) {
+            violations.add(new Violation(attribute.getCode(),
+                "TRACKING attributes must declare valueKind=BOOLEAN, a single value and no linkedEntityType"));
+        }
     }
 
     /** A calculated value is one scalar the calculation writes; the form never edits it. */

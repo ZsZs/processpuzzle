@@ -261,6 +261,14 @@
   "link": {
     "open": "Ouvrir le lien dans un nouvel onglet"
   },
+  "tracking": {
+    "switch": "Enregistrer la position",
+    "off": "L’enregistrement est désactivé.",
+    "on": "Enregistrement : {{ sent }} positions envoyées, dernière lecture à {{ time }}.",
+    "waiting": "En attente de la première position.",
+    "pending": "{{ count }} positions attendent sur cet appareil que le serveur réponde.",
+    "unsupported": "Ce navigateur ne peut pas lire la position, ou le suivi n’est pas configuré ici."
+  },
   "geo_location": {
     "capture": "Enregistrer ma position",
     "recapture": "Enregistrer à nouveau ma position",
