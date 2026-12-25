@@ -83,7 +83,7 @@ public class RecognitionProfileImportParticipant implements DefinitionImportPart
             if (photos.existsByOrgKeyAndEntityName(orgKey, entityName)) {
                 throw new IllegalStateException("Subjects of '" + entityName + "' are still enrolled; delete their enrollments first.");
             }
-            profiles.delete(orgKey, entityName);
+            profiles.discard(orgKey, entityName);
         });
     }
 
@@ -153,13 +153,9 @@ public class RecognitionProfileImportParticipant implements DefinitionImportPart
 
     private ImportedItem upsert(String orgKey, RecognitionProfileInput input) {
         String entityName = input.getEntityName();
-        RecognitionProfiles.Draft draft = mapper.toDraft(input);
-        if (repository.existsByOrgKeyAndEntityName(orgKey, entityName)) {
-            profiles.update(orgKey, entityName, draft);
-            return new ImportedItem(entityName, ImportedItem.Action.UPDATE);
-        }
-        profiles.create(orgKey, draft);
-        return new ImportedItem(entityName, ImportedItem.Action.CREATE);
+        boolean existed = repository.existsByOrgKeyAndEntityName(orgKey, entityName);
+        profiles.importProfile(orgKey, mapper.toDraft(input));
+        return new ImportedItem(entityName, existed ? ImportedItem.Action.UPDATE : ImportedItem.Action.CREATE);
     }
 
     /** The file's shape: a list under {@code recognitionProfiles}, each entry a RecognitionProfileInput. */
