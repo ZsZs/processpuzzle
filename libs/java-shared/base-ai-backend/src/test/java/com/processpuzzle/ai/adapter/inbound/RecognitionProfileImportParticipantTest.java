@@ -116,6 +116,17 @@ class RecognitionProfileImportParticipantTest {
     }
 
     @Test
+    void theFingerprintIgnoresWhenAProfileWasCreated() throws InterruptedException {
+        when(repository.findByOrgKeyAndEntityName(ORG, "sailrc-boat")).thenReturn(Optional.of(new RecognitionProfile(ORG, "sailrc-boat")));
+        String first = participant.fingerprints(ORG, Set.of("sailrc-boat")).get("sailrc-boat");
+        Thread.sleep(2);
+        when(repository.findByOrgKeyAndEntityName(ORG, "sailrc-boat")).thenReturn(Optional.of(new RecognitionProfile(ORG, "sailrc-boat")));
+        String second = participant.fingerprints(ORG, Set.of("sailrc-boat")).get("sailrc-boat");
+
+        assertThat(second).isEqualTo(first);
+    }
+
+    @Test
     void rejectsAnEmptyOrUnreadableFileWithoutWriting() {
         ParticipantResult empty = participant.apply(ORG, FILE, "".getBytes(StandardCharsets.UTF_8));
         ParticipantResult unreadable = participant.apply(ORG, FILE, "recognitionProfiles: [".getBytes(StandardCharsets.UTF_8));
