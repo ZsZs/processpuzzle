@@ -15,6 +15,7 @@ public final class ContentGroups {
             Map.entry("states", DefinitionKinds.STATE),
             Map.entry("rules", DefinitionKinds.RULE),
             Map.entry("calculations", DefinitionKinds.CALCULATION),
+            Map.entry("recognitionProfiles", DefinitionKinds.RECOGNITION_PROFILE),
             Map.entry("widgets", DefinitionKinds.WIDGET),
             Map.entry("chats", DefinitionKinds.CHAT),
             Map.entry("documents", DefinitionKinds.DOCUMENT),
