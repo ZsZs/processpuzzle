@@ -69,41 +69,51 @@ public class EntityDefinitionValidator {
                     .formatted(definition.getCode())));
                 continue;
             }
-            if (!source.matches("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,4}")
-                && !source.matches("inverse:[A-Za-z0-9_-]+\\.[A-Za-z_][A-Za-z0-9_]*")) {
-                violations.add(new Violation(target, "'%s' lifecycle source '%s' is not a valid attribute path."
-                    .formatted(definition.getCode(), source)));
-            }
+            validateLifecycleSource(definition, source, target, violations);
             if (!attributes.contains(target)) {
                 violations.add(new Violation(target, "'%s' lifecycle target '%s' is not an attribute of the type."
                     .formatted(definition.getCode(), target)));
             } else {
-                BaseEntityAttribute targetAttribute = definition.getAttributes().stream()
-                    .filter(attribute -> target.equals(attribute.getCode())).findFirst().orElseThrow();
-                if (targetAttribute.getValueKind() != ValueKind.REFERENCE) {
-                    violations.add(new Violation(target, "'%s' lifecycle target '%s' must be a REFERENCE attribute."
-                        .formatted(definition.getCode(), target)));
-                }
-                boolean embeddedCollection = targetAttribute.getFormControlType() == FormControlType.EMBEDDED_COMPONENTS
-                    && targetAttribute.isMultiValued();
-                if (source.startsWith("inverse:") && !embeddedCollection) {
-                    violations.add(new Violation(target, "'%s' lifecycle target '%s' must be a multi-valued EMBEDDED_COMPONENTS attribute to take an inverse source."
-                        .formatted(definition.getCode(), target)));
-                }
-                if (!initialization.mapping().isEmpty() && !embeddedCollection) {
-                    violations.add(new Violation(target, "'%s' lifecycle target '%s' has a map, so it must be a multi-valued EMBEDDED_COMPONENTS attribute."
-                        .formatted(definition.getCode(), target)));
-                }
-                if (initialization.mapping().entrySet().stream().anyMatch(entry -> entry.getKey() == null || entry.getKey().isBlank()
-                    || entry.getValue() == null || entry.getValue().isBlank())) {
-                    violations.add(new Violation(target, "'%s' lifecycle target '%s' maps a blank attribute."
-                        .formatted(definition.getCode(), target)));
-                }
+                validateLifecycleTarget(definition, initialization, violations);
             }
             if (!targets.add(target)) {
                 violations.add(new Violation(target, "'%s' lifecycle target '%s' is initialized more than once."
                     .formatted(definition.getCode(), target)));
             }
+        }
+    }
+
+    private void validateLifecycleSource(BaseEntityDefinition definition, String source, String target, List<Violation> violations) {
+        if (!source.matches("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,4}")
+            && !source.matches("inverse:[A-Za-z0-9_-]+\\.[A-Za-z_][A-Za-z0-9_]*")) {
+            violations.add(new Violation(target, "'%s' lifecycle source '%s' is not a valid attribute path."
+                .formatted(definition.getCode(), source)));
+        }
+    }
+
+    private void validateLifecycleTarget(BaseEntityDefinition definition, EntityCreateInitialization initialization, List<Violation> violations) {
+        String source = initialization.getSource();
+        String target = initialization.getTarget();
+        BaseEntityAttribute targetAttribute = definition.getAttributes().stream()
+            .filter(attribute -> target.equals(attribute.getCode())).findFirst().orElseThrow();
+        if (targetAttribute.getValueKind() != ValueKind.REFERENCE) {
+            violations.add(new Violation(target, "'%s' lifecycle target '%s' must be a REFERENCE attribute."
+                .formatted(definition.getCode(), target)));
+        }
+        boolean embeddedCollection = targetAttribute.getFormControlType() == FormControlType.EMBEDDED_COMPONENTS
+            && targetAttribute.isMultiValued();
+        if (source.startsWith("inverse:") && !embeddedCollection) {
+            violations.add(new Violation(target, "'%s' lifecycle target '%s' must be a multi-valued EMBEDDED_COMPONENTS attribute to take an inverse source."
+                .formatted(definition.getCode(), target)));
+        }
+        if (!initialization.mapping().isEmpty() && !embeddedCollection) {
+            violations.add(new Violation(target, "'%s' lifecycle target '%s' has a map, so it must be a multi-valued EMBEDDED_COMPONENTS attribute."
+                .formatted(definition.getCode(), target)));
+        }
+        if (initialization.mapping().entrySet().stream().anyMatch(entry -> entry.getKey() == null || entry.getKey().isBlank()
+            || entry.getValue() == null || entry.getValue().isBlank())) {
+            violations.add(new Violation(target, "'%s' lifecycle target '%s' maps a blank attribute."
+                .formatted(definition.getCode(), target)));
         }
     }
 
