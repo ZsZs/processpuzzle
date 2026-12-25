@@ -261,6 +261,14 @@
   "link": {
     "open": "Hivatkozás megnyitása új lapon"
   },
+  "tracking": {
+    "switch": "Pozíció rögzítése",
+    "off": "A rögzítés ki van kapcsolva.",
+    "on": "Rögzítés: {{ sent }} pozíció elküldve, utoljára {{ time }}-kor olvasva.",
+    "waiting": "Várakozás az első pozícióra.",
+    "pending": "{{ count }} pozíció vár ezen az eszközön, amíg a szerver válaszol.",
+    "unsupported": "Ez a böngésző nem tudja lekérni a pozíciót, vagy a követés itt nincs beállítva."
+  },
   "geo_location": {
     "capture": "Helyzetem rögzítése",
     "recapture": "Helyzetem újbóli rögzítése",

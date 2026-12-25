@@ -548,6 +548,19 @@ class EntityDefinitionValidatorTest {
     }
 
     @Test
+    void validate_trackingAsSingleBoolean_passes() {
+        validator.validate(definitionWith(trackingAttribute(ValueKind.BOOLEAN, null, null)));
+    }
+
+    @Test
+    void validate_trackingOfAnotherShape_throwsValidationException() {
+        String message = "TRACKING attributes must declare valueKind=BOOLEAN, a single value and no linkedEntityType";
+        assertSingleViolation(trackingAttribute(ValueKind.TEXT, null, null), message);
+        assertSingleViolation(trackingAttribute(ValueKind.BOOLEAN, Multiplicity.ZERO_TO_N, null), message);
+        assertSingleViolation(trackingAttribute(ValueKind.BOOLEAN, null, "place"), message);
+    }
+
+    @Test
     void validate_calculatedOfAnotherShape_throwsValidationException() {
         String message = "CALCULATED attributes must declare valueKind NUMBER, TEXT, DATE or BOOLEAN, a single value and no linkedEntityType";
         assertSingleViolation(calculatedAttribute(ValueKind.REFERENCE, null, null), message);
@@ -767,6 +780,17 @@ class EntityDefinitionValidatorTest {
                 .name("Location")
                 .valueKind(valueKind)
                 .formControlType(FormControlType.GEO_LOCATION)
+                .multiplicity(multiplicity)
+                .linkedEntityType(linkedEntityType)
+                .build();
+    }
+
+    private static BaseEntityAttribute trackingAttribute(ValueKind valueKind, Multiplicity multiplicity, String linkedEntityType) {
+        return BaseEntityAttribute.builder()
+                .code("tracking")
+                .name("Tracking")
+                .valueKind(valueKind)
+                .formControlType(FormControlType.TRACKING)
                 .multiplicity(multiplicity)
                 .linkedEntityType(linkedEntityType)
                 .build();

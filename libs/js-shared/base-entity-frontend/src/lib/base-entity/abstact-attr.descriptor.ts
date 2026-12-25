@@ -39,6 +39,11 @@ export enum FormControlType {
    * Shown read-only; pressing the button again replaces it. Disabled where the browser offers no location.
    */
   GEO_LOCATION = 'GEO_LOCATION',
+  /**
+   * A switch that starts and stops capturing the device's position for the record: a BOOLEAN value. While on, the
+   * positions are sent in batches to the record's track; the value itself holds only the switch.
+   */
+  TRACKING = 'TRACKING',
   EMBEDDED_COMPONENTS = 'EMBEDDED_COMPONENTS',
   EMBEDDED_LIST = 'EMBEDDED_LIST',
   EMBEDDED_OBJECT = 'EMBEDDED_OBJECT',

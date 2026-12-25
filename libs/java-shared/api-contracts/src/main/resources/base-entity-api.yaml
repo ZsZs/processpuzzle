@@ -1372,6 +1372,7 @@ components:
         - ADDITIONAL_PROPERTIES
         - FLEX_BOX
         - STATE
+        - TRACKING
 
     MapProvider:
       type: string

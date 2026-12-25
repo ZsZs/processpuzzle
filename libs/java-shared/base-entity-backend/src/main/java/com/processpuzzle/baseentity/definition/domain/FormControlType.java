@@ -86,5 +86,10 @@ public enum FormControlType {
      * The state of an entity governed by a state machine: valueKind ENUM, single-valued, no linkedEntityType. The form
      * offers the states the machine allows from the current one; the machine's {@code stateAttributeKey} names it.
      */
-    STATE
+    STATE,
+    /**
+     * A switch that starts and stops capturing the device's position for the record: valueKind BOOLEAN, single value,
+     * no linkedEntityType. The positions are sent in batches to the record's track, not stored in the value.
+     */
+    TRACKING
 }

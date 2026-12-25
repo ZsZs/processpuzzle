@@ -69,41 +69,51 @@ public class EntityDefinitionValidator {
                     .formatted(definition.getCode())));
                 continue;
             }
-            if (!source.matches("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,4}")
-                && !source.matches("inverse:[A-Za-z0-9_-]+\\.[A-Za-z_][A-Za-z0-9_]*")) {
-                violations.add(new Violation(target, "'%s' lifecycle source '%s' is not a valid attribute path."
-                    .formatted(definition.getCode(), source)));
-            }
+            validateLifecycleSource(definition, source, target, violations);
             if (!attributes.contains(target)) {
                 violations.add(new Violation(target, "'%s' lifecycle target '%s' is not an attribute of the type."
                     .formatted(definition.getCode(), target)));
             } else {
-                BaseEntityAttribute targetAttribute = definition.getAttributes().stream()
-                    .filter(attribute -> target.equals(attribute.getCode())).findFirst().orElseThrow();
-                if (targetAttribute.getValueKind() != ValueKind.REFERENCE) {
-                    violations.add(new Violation(target, "'%s' lifecycle target '%s' must be a REFERENCE attribute."
-                        .formatted(definition.getCode(), target)));
-                }
-                boolean embeddedCollection = targetAttribute.getFormControlType() == FormControlType.EMBEDDED_COMPONENTS
-                    && targetAttribute.isMultiValued();
-                if (source.startsWith("inverse:") && !embeddedCollection) {
-                    violations.add(new Violation(target, "'%s' lifecycle target '%s' must be a multi-valued EMBEDDED_COMPONENTS attribute to take an inverse source."
-                        .formatted(definition.getCode(), target)));
-                }
-                if (!initialization.mapping().isEmpty() && !embeddedCollection) {
-                    violations.add(new Violation(target, "'%s' lifecycle target '%s' has a map, so it must be a multi-valued EMBEDDED_COMPONENTS attribute."
-                        .formatted(definition.getCode(), target)));
-                }
-                if (initialization.mapping().entrySet().stream().anyMatch(entry -> entry.getKey() == null || entry.getKey().isBlank()
-                    || entry.getValue() == null || entry.getValue().isBlank())) {
-                    violations.add(new Violation(target, "'%s' lifecycle target '%s' maps a blank attribute."
-                        .formatted(definition.getCode(), target)));
-                }
+                validateLifecycleTarget(definition, initialization, violations);
             }
             if (!targets.add(target)) {
                 violations.add(new Violation(target, "'%s' lifecycle target '%s' is initialized more than once."
                     .formatted(definition.getCode(), target)));
             }
+        }
+    }
+
+    private void validateLifecycleSource(BaseEntityDefinition definition, String source, String target, List<Violation> violations) {
+        if (!source.matches("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,4}")
+            && !source.matches("inverse:[A-Za-z0-9_-]+\\.[A-Za-z_][A-Za-z0-9_]*")) {
+            violations.add(new Violation(target, "'%s' lifecycle source '%s' is not a valid attribute path."
+                .formatted(definition.getCode(), source)));
+        }
+    }
+
+    private void validateLifecycleTarget(BaseEntityDefinition definition, EntityCreateInitialization initialization, List<Violation> violations) {
+        String source = initialization.getSource();
+        String target = initialization.getTarget();
+        BaseEntityAttribute targetAttribute = definition.getAttributes().stream()
+            .filter(attribute -> target.equals(attribute.getCode())).findFirst().orElseThrow();
+        if (targetAttribute.getValueKind() != ValueKind.REFERENCE) {
+            violations.add(new Violation(target, "'%s' lifecycle target '%s' must be a REFERENCE attribute."
+                .formatted(definition.getCode(), target)));
+        }
+        boolean embeddedCollection = targetAttribute.getFormControlType() == FormControlType.EMBEDDED_COMPONENTS
+            && targetAttribute.isMultiValued();
+        if (source.startsWith("inverse:") && !embeddedCollection) {
+            violations.add(new Violation(target, "'%s' lifecycle target '%s' must be a multi-valued EMBEDDED_COMPONENTS attribute to take an inverse source."
+                .formatted(definition.getCode(), target)));
+        }
+        if (!initialization.mapping().isEmpty() && !embeddedCollection) {
+            violations.add(new Violation(target, "'%s' lifecycle target '%s' has a map, so it must be a multi-valued EMBEDDED_COMPONENTS attribute."
+                .formatted(definition.getCode(), target)));
+        }
+        if (initialization.mapping().entrySet().stream().anyMatch(entry -> entry.getKey() == null || entry.getKey().isBlank()
+            || entry.getValue() == null || entry.getValue().isBlank())) {
+            violations.add(new Violation(target, "'%s' lifecycle target '%s' maps a blank attribute."
+                .formatted(definition.getCode(), target)));
         }
     }
 
@@ -241,6 +251,19 @@ public class EntityDefinitionValidator {
         validateGeoLocation(attribute, violations);
         MeasureAttributeValidator.validate(catalog, attribute, violations);
         validateCalculated(attribute, violations);
+        validateTracking(attribute, violations);
+    }
+
+    /** A tracking switch is one yes-or-no value the record owns; the positions it captures are not stored in it. */
+    private void validateTracking(BaseEntityAttribute attribute, List<Violation> violations) {
+        if (attribute.getFormControlType() != FormControlType.TRACKING) {
+            return;
+        }
+        if (attribute.getValueKind() != ValueKind.BOOLEAN || attribute.isMultiValued()
+            || (attribute.getLinkedEntityType() != null && !attribute.getLinkedEntityType().isBlank())) {
+            violations.add(new Violation(attribute.getCode(),
+                "TRACKING attributes must declare valueKind=BOOLEAN, a single value and no linkedEntityType"));
+        }
     }
 
     /** A calculated value is one scalar the calculation writes; the form never edits it. */
