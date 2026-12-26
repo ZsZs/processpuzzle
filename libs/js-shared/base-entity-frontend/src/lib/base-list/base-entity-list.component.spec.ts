@@ -164,6 +164,13 @@ describe('EntityListComponent', () => {
       expect(formNavigator.navigateToRelated).toHaveBeenCalledWith('TestEntityComponent', testEntity_2.number);
     });
 
+    it('foreignKeyLabel() shows the snapshot of a linked object that is not loaded here', async () => {
+      const { component } = await setupListComponentTest([textboxConfig, textareaConfig, labelConfig], MOCK_STORE_RESPONSE);
+      const referencing = { ...testEntity_1, number: 'not-loaded', 'number$snapshot': { name: 'Snapshot name' } } as unknown as typeof testEntity_1;
+
+      expect(component.foreignKeyLabel(labelConfig, referencing)).toEqual('Snapshot name');
+    });
+
     it('artifactsOf() reads an ARTIFACT cell as a list, single object or array', async () => {
       const { component } = await setupListComponentTest([textboxConfig], MOCK_STORE_RESPONSE);
       const one = { bucket: 'b', objectId: 'o1', name: 'one.pdf', mimeType: 'application/pdf' };

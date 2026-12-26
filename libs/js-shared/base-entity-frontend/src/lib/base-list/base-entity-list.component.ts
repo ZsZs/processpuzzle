@@ -245,7 +245,8 @@ export class BaseEntityListComponent<Entity extends BaseEntity> implements After
 
   /** A FOREIGN_KEY cell shows the linked object's identifying attribute, as the form does, not its id. */
   foreignKeyLabel(config: BaseEntityAttrDescriptor, entity: PersistedEntity<Entity>): string {
-    return this.foreignKeyLabels.labelOf(config.linkedEntityType, this.getPropertyValue(entity, config.attrName));
+    const snapshot = (entity as unknown as Record<string, unknown>)[`${config.attrName}$snapshot`] as Record<string, unknown> | undefined;
+    return this.foreignKeyLabels.labelOf(config.linkedEntityType, this.getPropertyValue(entity, config.attrName), undefined, snapshot);
   }
 
   /** An ARTIFACT cell's value as a list: a multi-valued attribute holds an array, a single-valued one an object. */
