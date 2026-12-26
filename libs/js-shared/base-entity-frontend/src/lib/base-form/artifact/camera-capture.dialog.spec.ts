@@ -72,8 +72,8 @@ describe('CameraCaptureDialog', () => {
     getUserMedia = vi.fn().mockResolvedValue(stream);
     Object.defineProperty(globalThis.navigator, 'mediaDevices', { value: { getUserMedia }, configurable: true });
     vi.stubGlobal('MediaRecorder', FakeMediaRecorder);
-    // happy-dom refuses anything but its own MediaStream here.
-    vi.spyOn(HTMLMediaElement.prototype, 'srcObject', 'set').mockImplementation(() => undefined);
+    // happy-dom does not define srcObject on media elements; the dialog only assigns it, so a no-op accessor stands in.
+    Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', { configurable: true, get: () => null, set: () => undefined });
     // jsdom implements neither, so they are assigned rather than spied on.
     URL.createObjectURL = vi.fn(() => 'blob:capture');
     URL.revokeObjectURL = vi.fn();
@@ -85,6 +85,7 @@ describe('CameraCaptureDialog', () => {
     fixture?.destroy();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    Reflect.deleteProperty(HTMLMediaElement.prototype, 'srcObject');
     Object.defineProperty(globalThis.navigator, 'mediaDevices', { value: undefined, configurable: true });
   });
 
