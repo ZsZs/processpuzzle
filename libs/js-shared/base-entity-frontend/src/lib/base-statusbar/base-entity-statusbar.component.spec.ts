@@ -155,6 +155,23 @@ describe('BaseStatusbarComponent', () => {
     expect(statusbar.entityTitle()).toBe('Computed Title');
   });
 
+  it('labels a foreign-key title by its snapshot, not its id', async () => {
+    const { component } = await setupContainerComponentTest(BaseEntityStatusbarComponent);
+    const statusbar = component as BaseEntityStatusbarComponent;
+    const current = { id: 'registration-1', boat: 'boat-1', 'boat$snapshot': { sailNumber: 'DEMO-101' } };
+    const boat = new BaseEntityAttrDescriptor('boat', FormControlType.FOREIGN_KEY, 'Boat', undefined, true);
+    boat.linkedEntityType = 'Boat';
+    const descriptor = new BaseEntityDescriptor({
+      attrDescriptors: [boat],
+      entityName: 'Registration',
+      store: { currentEntity: signal(current), entities: signal([current]) } as never,
+    });
+    (statusbar.entityDescriptor as unknown as InputSignal<BaseEntityDescriptor>) = signal(descriptor) as unknown as InputSignal<BaseEntityDescriptor>;
+    (statusbar as unknown as { store: unknown }).store = descriptor.store;
+
+    expect(statusbar.entityTitle()).toBe('DEMO-101');
+  });
+
   describe('working context', () => {
     const raceDescriptor = new BaseEntityDescriptor({
       attrDescriptors: [new BaseEntityAttrDescriptor('name', FormControlType.TEXT_BOX, 'Name', undefined, true), new BaseEntityAttrDescriptor('status', FormControlType.STATE, 'Status')],
