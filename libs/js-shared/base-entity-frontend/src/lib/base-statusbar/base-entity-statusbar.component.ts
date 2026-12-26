@@ -16,6 +16,8 @@ import { BaseEntityStoreApi } from '../base-entity-store/base-entity.store';
 import { BaseFormNavigatorSingletonStore } from '../base-form-navigator/base-form-navigator.store';
 import { BaseUrlSegments } from '../base-form-navigator/base-url-segments';
 import { translateLabel } from '../i18n/entity-label.pipe';
+import { ForeignKeyLabels } from '../base-form/foreign-key/foreign-key-labels';
+import { FormControlType } from '../base-entity/abstact-attr.descriptor';
 import { UnsavedChangesRegistry } from '../base-form/unsaved-changes/unsaved-changes.registry';
 import { RuleViolationsSingletonStore } from '../rule-engine/rule-violations.store';
 import { WorkingContextService } from '../working-context/working-context.service';
@@ -184,6 +186,7 @@ export class BaseEntityStatusbarComponent implements OnInit {
   private readonly workingContext = inject(WorkingContextService);
   private readonly formNavigator = inject(BaseFormNavigatorSingletonStore);
   private readonly transloco = inject(TranslocoService);
+  private readonly foreignKeyLabels = inject(ForeignKeyLabels);
   private readonly activeLang = injectActiveLang();
   private readonly violationsStore = inject(RuleViolationsSingletonStore);
   readonly hasUnsavedChanges = inject(UnsavedChangesRegistry).hasUnsavedChanges;
@@ -267,7 +270,7 @@ export class BaseEntityStatusbarComponent implements OnInit {
     const attrName = descriptor.titleAttrName();
     const row = this.findRowOfLevel(level, descriptor, ownerDescriptor);
     const value = attrName ? row?.[attrName] : undefined;
-    const title = value != null ? this.titleText(descriptor, attrName, value) : '';
+    const title = value != null ? this.titleText(descriptor, attrName, value, row) : '';
     if (title.length > 0) return title;
 
     return level.entityId && level.entityId !== BaseUrlSegments.NewEntity ? level.entityId : translateLabel(this.transloco, descriptor.i18nKey(), descriptor.entityName);
@@ -302,12 +305,18 @@ export class BaseEntityStatusbarComponent implements OnInit {
     const attrName = descriptor.titleAttrName();
     const currentEntity = this.store?.currentEntity() as Record<string, unknown> | undefined;
     const value = attrName ? currentEntity?.[attrName] : undefined;
-    return value != null ? this.titleText(descriptor, attrName, value) : '';
+    return value != null ? this.titleText(descriptor, attrName, value, currentEntity) : '';
   }
 
-  /** A date title reads in its attribute's style and the active language, as it does in the list. */
-  private titleText(descriptor: BaseEntityDescriptor, attrName: string, value: unknown): string {
+  /**
+   * A date title reads in its attribute's style and the active language, as it does in the list. A foreign key's
+   * value is the linked object's id, so it is labelled as the list labels it, from the row's snapshot when needed.
+   */
+  private titleText(descriptor: BaseEntityDescriptor, attrName: string, value: unknown, row: Record<string, unknown> | undefined): string {
     const attr = filterAttributeDescriptors(descriptor.attrDescriptors).find((candidate) => candidate.attrName === attrName);
+    if (attr?.formControlType === FormControlType.FOREIGN_KEY && attr.linkedEntityType !== undefined) {
+      return this.foreignKeyLabels.labelOf(attr.linkedEntityType, value, undefined, row?.[`${attrName}$snapshot`] as Record<string, unknown> | undefined);
+    }
     return formatDateAttrValue(value, attr, this.activeLang()) ?? String(value);
   }
 
