@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, signal, Signal } from '@angular/core';
-import { ROUTER_OUTLET_DATA } from '@angular/router';
+import { ActivatedRoute, ROUTER_OUTLET_DATA } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { BaseEntityDescriptor } from '@processpuzzle/base-entity';
+import { ACTIVE_ENTITY_FACADE, TAB_ENTITY_ROUTE_DATA_KEY, type BaseEntityDescriptor } from '@processpuzzle/base-entity';
 import { firstValueFrom } from 'rxjs';
 import { ENTITY_STATE_MACHINE_I18N_SCOPE } from '../../base-state.i18n';
 import { GovernedEntityRegistry } from '../../domain/definition/governed-entity.registry';
@@ -165,6 +165,10 @@ export class EntityStateMachineTabComponent {
    * data is scoped to exactly this outlet and cannot be wrong.
    */
   private readonly outletData = inject(ROUTER_OUTLET_DATA, { optional: true }) as Signal<BaseEntityDescriptor | undefined> | null;
+  /** The route this tab is mounted on: an embedded child's tab names the child here, and its facade serves the row. */
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly embeddedFacade = inject(ACTIVE_ENTITY_FACADE, { optional: true });
+  private readonly embeddedEntityName = this.route?.snapshot?.data?.[TAB_ENTITY_ROUTE_DATA_KEY] as string | undefined;
 
   private readonly governed = inject(GovernedEntityRegistry);
   private readonly diagrams = inject(DiagramDefinitionService);
@@ -222,6 +226,11 @@ export class EntityStateMachineTabComponent {
   private async load(entityName: string | undefined, objectId: string | undefined): Promise<void> {
     this.loadingSignal.set(true);
     try {
+      if (this.embeddedEntityName) {
+        await this.loadEmbedded(this.embeddedEntityName, objectId);
+        return;
+      }
+
       const machine = await this.governed.machineFor(entityName);
       if (!machine) {
         this.viewSignal.set({});
@@ -237,5 +246,34 @@ export class EntityStateMachineTabComponent {
     } finally {
       this.loadingSignal.set(false);
     }
+  }
+
+  /**
+   * An embedded child has no operation endpoint of its own: its state is the `state` attribute of its row in the
+   * owner's document, which the child's store already holds — so it is read from there, the way the form reads it.
+   * With no state recorded yet, the machine's initial state is what the object is in.
+   */
+  private async loadEmbedded(entityName: string, objectId: string | undefined): Promise<void> {
+    const machine = await this.governed.machineFor(entityName);
+    if (!machine) {
+      this.viewSignal.set({});
+      return;
+    }
+
+    const store = this.embeddedFacade?.descriptor.store as unknown as { currentEntity: () => Record<string, unknown> | undefined } | undefined;
+    const recorded = store?.currentEntity()?.['state'];
+    const stateKey = typeof recorded === 'string' && recorded !== '' ? recorded : machine.initialStateKey || undefined;
+    const layout = await firstValueFrom(this.diagrams.findByEntityName(machine.entityName)).catch(() => undefined);
+    const objectState: EntityObjectState | undefined =
+      stateKey && objectId
+        ? {
+            objectId,
+            entityName: machine.entityName,
+            currentStateKey: stateKey,
+            isFinal: machine.states.find((state) => state.key === stateKey)?.isFinal ?? false,
+            availableTransitions: [],
+          }
+        : undefined;
+    this.viewSignal.set({ machine, layout, objectState });
   }
 }

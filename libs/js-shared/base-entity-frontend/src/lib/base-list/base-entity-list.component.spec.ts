@@ -164,6 +164,25 @@ describe('EntityListComponent', () => {
       expect(formNavigator.navigateToRelated).toHaveBeenCalledWith('TestEntityComponent', testEntity_2.number);
     });
 
+    it('foreignKeyLabel() shows the snapshot of a linked object that is not loaded here', async () => {
+      const { component } = await setupListComponentTest([textboxConfig, textareaConfig, labelConfig], MOCK_STORE_RESPONSE);
+      const referencing = { ...testEntity_1, number: 'not-loaded', 'number$snapshot': { name: 'Snapshot name' } } as unknown as typeof testEntity_1;
+
+      expect(component.foreignKeyLabel(labelConfig, referencing)).toEqual('Snapshot name');
+    });
+
+    it('shows the label of a foreign key that is also the link to details, not its id', async () => {
+      const linkConfig = new BaseEntityAttrDescriptor('number', FormControlType.LABEL, undefined, undefined, true);
+      linkConfig.linkedEntityType = 'TestEntityComponent';
+      const referencing = { ...testEntity_1, number: 'not-loaded', 'number$snapshot': { name: 'Snapshot name' } } as unknown as typeof testEntity_1;
+      const { fixture } = await setupListComponentTest([textboxConfig, linkConfig], [referencing]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const link = fixture.nativeElement.querySelector('a.link-to-details') as HTMLAnchorElement;
+      expect(link.textContent?.trim()).toEqual('Snapshot name');
+    });
+
     it('artifactsOf() reads an ARTIFACT cell as a list, single object or array', async () => {
       const { component } = await setupListComponentTest([textboxConfig], MOCK_STORE_RESPONSE);
       const one = { bucket: 'b', objectId: 'o1', name: 'one.pdf', mimeType: 'application/pdf' };

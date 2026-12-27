@@ -1,17 +1,16 @@
-import { Component, computed, effect, inject, input, OnDestroy, OnInit, Signal } from '@angular/core';
+import { Component, computed, effect, inject, input, OnDestroy, OnInit, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
-import { BaseUrlSegments } from '../base-form-navigator/base-url-segments';
 import { MatTabLink, MatTabNav, MatTabNavPanel } from '@angular/material/tabs';
 import { BaseEntityDescriptor, EntityTabDescriptor } from '../base-entity/base-entity.descriptor';
 import { BaseEntityToolbarComponent } from '../base-toolbar/base-entity-toolbar.component';
-import { BaseFormNavigatorSingletonStore, RouteSegments } from '../base-form-navigator/base-form-navigator.store';
+import { BaseFormNavigatorSingletonStore } from '../base-form-navigator/base-form-navigator.store';
 import { BaseEntityStatusbarComponent } from '../base-statusbar/base-entity-statusbar.component';
 import { BaseEntity } from '../base-entity/base-entity';
 import { BaseEntityStoreApi } from '../base-entity-store/base-entity.store';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { translateLabel } from '../i18n/entity-label.pipe';
-import { BaseEntityDescriptorRegistry } from '../base-entity-facade/base-entity-descriptor.registry';
+import { BaseEntityTabService, DETAILS_SECTION, LIST_SECTION } from './base-entity-tab.service';
 
 @Component({
   selector: 'base-entity-tabs',
@@ -19,24 +18,24 @@ import { BaseEntityDescriptorRegistry } from '../base-entity-facade/base-entity-
   imports: [CommonModule, MatTabNav, MatTabLink, MatTabNavPanel, RouterOutlet, BaseEntityToolbarComponent, BaseEntityStatusbarComponent, TranslocoPipe],
   template: `
     <nav mat-tab-nav-bar [tabPanel]="tabPanel">
-      <a mat-tab-link [attr.data-testid]="entityDescriptor().createTestId('show-list')" (click)="onShowList()" [active]="store.currentTab() === listTabName()"
-        >{{ 'base_entity.tabs.list' | transloco: { entity: entityLabel() } }}</a
-      >
+      <a mat-tab-link [attr.data-testid]="entityDescriptor().createTestId('show-list')" (click)="onShowList()" [active]="store.currentTab() === tabName(list)">{{
+        'base_entity.tabs.list' | transloco: { entity: entityLabel() }
+      }}</a>
       <a
         mat-tab-link
         [attr.data-testid]="entityDescriptor().createTestId('show-details')"
-        [disabled]="store.currentEntity() === undefined"
+        [disabled]="!isAvailable(details)"
         (click)="onShowDetails()"
-        [active]="store.currentTab() === detailsTabName()"
+        [active]="store.currentTab() === tabName(details)"
         >{{ 'base_entity.tabs.details' | transloco: { entity: entityLabel() } }}</a
       >
-      @for (tab of entityDescriptor().extraTabs; track tab.segment) {
+      @for (tab of extraTabs(); track tab.segment) {
         <a
           mat-tab-link
           [attr.data-testid]="entityDescriptor().createTestId(tab.testIdSuffix ?? 'show-' + tab.segment)"
-          [disabled]="store.currentEntity() === undefined"
+          [disabled]="!isAvailable(tab.segment)"
           (click)="onShowTab(tab)"
-          [active]="store.currentTab() === tabName(tab)"
+          [active]="store.currentTab() === tabName(tab.segment)"
           >{{ tab.i18nKey | transloco: { entity: entityLabel() } }}</a
         >
       }
@@ -54,13 +53,15 @@ import { BaseEntityDescriptorRegistry } from '../base-entity-facade/base-entity-
 export class BaseEntityTabsComponent implements OnDestroy, OnInit {
   store!: BaseEntityStoreApi<BaseEntity>;
   entityDescriptor = input.required<BaseEntityDescriptor>();
-  selectedEntityId: Signal<string | undefined> = computed(() => (this.store.currentId() ? this.store.currentId() : BaseUrlSegments.NewEntity));
-  detailsTabName: Signal<string> = computed(() => this.entityDescriptor().entityName + ' - details');
-  listTabName: Signal<string> = computed(() => this.entityDescriptor().entityName + ' - list');
-  protected readonly hidesStatusbar = computed(() => this.entityDescriptor().extraTabs.some((tab) => tab.hideStatusbar && this.store?.currentTab() === this.tabName(tab)));
-  protected readonly formNavigator = inject(BaseFormNavigatorSingletonStore);
+  protected readonly list = LIST_SECTION;
+  protected readonly details = DETAILS_SECTION;
+  protected readonly subject = computed(() => this.tabService.subjectOf(this.entityDescriptor()));
+  protected readonly hidesStatusbar = computed(() => this.extraTabs().some((tab) => tab.hideStatusbar && this.store?.currentTab() === this.tabName(tab.segment)));
+  private readonly formNavigator = inject(BaseFormNavigatorSingletonStore);
+  private readonly tabService = inject(BaseEntityTabService);
   private readonly transloco = inject(TranslocoService);
-  private readonly descriptorRegistry = inject(BaseEntityDescriptorRegistry);
+  /** Every name this bar has tracked in the store, so that they can all be taken back. */
+  private readonly trackedTabs = new Set<string>();
 
   constructor() {
     this.registerEffects();
@@ -68,9 +69,8 @@ export class BaseEntityTabsComponent implements OnDestroy, OnInit {
 
   // region angular lifecycle hooks
   ngOnDestroy(): void {
-    this.store.tabIsInactive(this.listTabName());
-    this.store.tabIsInactive(this.detailsTabName());
-    this.entityDescriptor().extraTabs.forEach((tab) => this.store.tabIsInactive(this.tabName(tab)));
+    const sections = [LIST_SECTION, DETAILS_SECTION, ...this.extraTabs().map((tab) => tab.segment)];
+    new Set([...sections.map((section) => this.tabName(section)), ...this.trackedTabs]).forEach((name) => this.store.tabIsInactive(name));
   }
 
   ngOnInit() {
@@ -90,89 +90,55 @@ export class BaseEntityTabsComponent implements OnDestroy, OnInit {
 
   // region event handlers
   async onShowDetails() {
-    if (this.formNavigator.activeRouteSegment() != RouteSegments.DETAILS_ROUTE) {
-      const id = this.selectedEntityId() ?? BaseUrlSegments.NewEntity;
-      await this.formNavigator.navigateToDetails(this.entityDescriptor().entityName, id);
-      this.store.tabIsActive(this.detailsTabName());
-    }
+    await this.open(DETAILS_SECTION);
   }
 
   async onShowList() {
-    if (this.formNavigator.activeRouteSegment() != RouteSegments.LIST_ROUTE) {
-      await this.formNavigator.navigateToList(this.entityDescriptor().entityName);
-      this.store.tabIsActive(this.listTabName());
-    }
+    await this.open(LIST_SECTION);
   }
 
   async onShowTab(tab: EntityTabDescriptor) {
-    if (this.formNavigator.activeTabSegment() === tab.segment) return;
-
-    const id = this.selectedEntityId() ?? BaseUrlSegments.NewEntity;
-    await this.formNavigator.navigateToTab(this.entityDescriptor().entityName, id, tab.segment);
-    this.store.tabIsActive(this.tabName(tab));
+    await this.open(tab.segment);
   }
   // endregion
 
   // region protected, private helper methods
-  /**
-   * Translated entity name fed to the `base_entity.tabs.*` keys as the `entity` parameter. Plain method
-   * rather than a computed: the impure `transloco` pipe wrapping it already re-renders on language
-   * switch, and the translation is not a signal dependency.
-   */
+  /** The tabs of the entity the bar is about, beyond List and Details. */
+  protected extraTabs(): EntityTabDescriptor[] {
+    return this.tabService.extraTabsOf(this.subject());
+  }
+
+  protected isAvailable(section: string): boolean {
+    return this.tabService.isAvailable(this.subject(), section, this.store.currentEntity() !== undefined);
+  }
+
+  /** The entity name the whole tab bar is labelled with. */
   protected entityLabel(): string {
-    const owner = this.entityDescriptor();
-    const displayedEntityName = this.hostedTab() ? owner.entityName : (this.formNavigator.breadcrumb().at(-1)?.entityName ?? owner.entityName);
-    const descriptor = displayedEntityName === owner.entityName ? owner : this.descriptorRegistry.getDescriptor(displayedEntityName);
-    return translateLabel(this.transloco, descriptor?.i18nKey(), descriptor?.entityName ?? displayedEntityName);
+    const { descriptor, entityName } = this.subject();
+    return translateLabel(this.transloco, descriptor?.i18nKey(), descriptor?.entityName ?? entityName);
   }
 
-  /** Name this tab is tracked under in the store, in the same `<entity> - <what>` shape as the two generic ones. */
-  protected tabName(tab: EntityTabDescriptor): string {
-    return this.entityDescriptor().entityName + ' - ' + tab.segment;
+  /** Name a tab is tracked under in the store. */
+  protected tabName(section: string): string {
+    return this.entityDescriptor().entityName + ' - ' + section;
   }
 
-  /**
-   * The extra tab of *this* entity that the URL is inside, when the screen on display belongs to an entity
-   * outside this one's aggregate altogether.
-   *
-   * `showsScreenOf` is what decides it, shared with `BaseEntityToolbarComponent`, which has the same problem
-   * for the same reason: `activeRouteSegment` is a singleton naming the **innermost** screen in the URL. The
-   * designer's Preview tab is where they diverge — a previewed application's own list lives at
-   * `…/preview/order-list/order/list`, so the *hosting* `App Definition` tab bar read `LIST_ROUTE` and lit its
-   * own List link up while the Preview tab was the thing on display.
-   *
-   * Deciding it by "is the innermost screen mine?" rather than by the URL's shape is what makes this hold for
-   * any depth: an embedded child of this entity *is* mine to follow (drilling into `App Region` keeps the
-   * owner's Details tab active, as before), while another entity's screens hosted inside one of my tabs are
-   * not — they are that tab.
-   */
-  private hostedTab(): EntityTabDescriptor | undefined {
-    if (this.formNavigator.showsScreenOf(this.entityDescriptor().entityName)) return undefined;
-
-    // This entity's own tabs, not the store's merged list: another entity's tab segment says nothing here.
-    const segments = this.formNavigator.determineCurrentUrl().split('/');
-    return this.entityDescriptor().extraTabs.find((tab) => segments.includes(tab.segment));
+  private async open(section: string) {
+    await this.tabService.open(this.entityDescriptor(), section, this.store.currentId());
   }
 
   private registerEffects() {
     effect(() => {
-      const activeSegment = this.formNavigator.activeRouteSegment();
-      // Read before the three-way below, because the URL may end on a screen that is not this entity's at all.
-      const hostedTab = this.hostedTab();
-      if (hostedTab) {
-        this.store.tabIsActive(this.tabName(hostedTab));
-        return;
-      }
-      if (activeSegment === RouteSegments.DETAILS_ROUTE) {
-        this.store.tabIsActive(this.detailsTabName());
-      } else if (activeSegment === RouteSegments.ENTITY_TAB_ROUTE) {
-        // Three-way rather than "details or else list": an extra tab's URL is neither, and the old else
-        // branch lit the List link up while the extra tab's own screen was on display.
-        const openTab = this.entityDescriptor().extraTabs.find((tab) => tab.segment === this.formNavigator.activeTabSegment());
-        if (openTab) this.store.tabIsActive(this.tabName(openTab));
-      } else {
-        this.store.tabIsActive(this.listTabName());
-      }
+      const section = this.tabService.activeSectionOf(this.entityDescriptor());
+      if (section === undefined) return;
+      const name = this.tabName(section);
+      this.trackedTabs.add(name);
+      untracked(() => this.store.tabIsActive(name));
+    });
+    // An embedded child's tab segments have to be known too, for its URL to be read as that tab.
+    effect(() => {
+      const segments = this.extraTabs().map((tab) => tab.segment);
+      untracked(() => this.formNavigator.registerTabSegments(segments));
     });
   }
 }

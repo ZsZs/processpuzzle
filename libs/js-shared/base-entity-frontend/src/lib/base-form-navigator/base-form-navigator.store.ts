@@ -6,9 +6,9 @@ import { NavigatorCommand, type NavigationPayload } from './navigation-payload';
 import { EntityRouteRegistry } from './entity-route.registry';
 import { withDevtools } from '@angular-architects/ngrx-toolkit';
 import { type EmbeddedBreadcrumbLevel, readEmbeddedBreadcrumb } from '../base-entity-embedded/embedded-route-context';
-import { choose, isComplete, openListUrl, requestFor, restoredRequest, segmentsOf, staysInRequest, targetUrl, type RoutingRequest } from './routing-request';
+import { choose, isComplete, isOtherList, openListUrl, reopen, requestFor, restoredRequest, segmentsOf, staysInRequest, targetUrl, type RoutingRequest } from './routing-request';
 import { FILTER_BY_CONTEXT_ROUTE_DATA_KEY } from '../base-entity-screens/entity-screen-route-data';
-import { UNKNOWN_CONTEXT_OBJECT_ID } from '../working-context/working-context.url';
+import { UNKNOWN_CONTEXT_OBJECT_ID, WORKING_CONTEXT_SEGMENT } from '../working-context/working-context.url';
 
 export enum RouteSegments {
   LIST_ROUTE = 'LIST_ROUTE',
@@ -24,6 +24,8 @@ export enum RouteSegments {
 
 const ROOT_PAYLOAD_KEY = '';
 const ROUTING_REQUEST_STORAGE_KEY = 'pp.baseFormNavigator.routingRequest';
+/** The page the stored request was last seen on, which tells a refresh from a URL typed into the same browser tab. */
+const ROUTING_REQUEST_URL_STORAGE_KEY = 'pp.baseFormNavigator.routingRequestUrl';
 
 export interface NavigationState {
   activeRouteSegment: RouteSegments | undefined;
@@ -196,6 +198,23 @@ function storeRoutingRequest(request: RoutingRequest | undefined): void {
   }
 }
 
+function readRoutingRequestUrl(): string | undefined {
+  try {
+    return sessionStorage.getItem(ROUTING_REQUEST_URL_STORAGE_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function storeRoutingRequestUrl(url: string | undefined): void {
+  try {
+    if (url === undefined) sessionStorage.removeItem(ROUTING_REQUEST_URL_STORAGE_KEY);
+    else sessionStorage.setItem(ROUTING_REQUEST_URL_STORAGE_KEY, url);
+  } catch {
+    // Storage can be unavailable in server-rendered or restricted browser contexts.
+  }
+}
+
 export const BaseFormNavigatorSingletonStore = signalStore(
   { providedIn: 'root' },
   withState<NavigationState>(INITIAL_NAVIGATION_STATE),
@@ -298,7 +317,8 @@ export const BaseFormNavigatorSingletonStore = signalStore(
      */
     function determineBaseUrl(entityName?: string): string {
       determineActiveRouteSegment();
-      const level = store.breadcrumb().find((candidate) => candidate.entityName === entityName);
+      // Innermost first: a child that nests inside itself appears once per level.
+      const level = [...store.breadcrumb()].reverse().find((candidate) => candidate.entityName === entityName);
       if (level) return level.baseUrl;
 
       const currentUrl = determineCurrentUrl();
@@ -402,22 +422,45 @@ export const BaseFormNavigatorSingletonStore = signalStore(
     }
 
     /**
+     * Records that a guard answered the context object `url` still asks for with `id`, an object it remembered, so the page
+     * counts as requested although the user was not sent to choose. Continues the stored request when it is for `url`.
+     */
+    function resolveRoutingRequest(url: string, id: string): void {
+      const asked = canonicalUrl(url);
+      const stored = store.routingRequest();
+      const request = stored && !isComplete(stored) && targetUrl(stored) === pathOf(asked) ? stored : requestFor(asked);
+      if (!request) return;
+      const next = choose(request, id);
+      patchState(store, { routingRequest: next });
+      storeRoutingRequest(next);
+      pendingNavigatorUrl = targetUrl(next);
+    }
+
+    /**
      * Records the object chosen for the open context object. Opens the list for the next one, or the target once every
      * object is chosen, which finishes the request but keeps it, as the source of the chosen contexts.
      */
     async function chooseRoutingContext(id: string): Promise<void> {
       const request = store.routingRequest();
-      if (!request) return;
-      const next = choose(request, id);
-      if (isComplete(next)) {
-        patchState(store, { routingRequest: next });
-        storeRoutingRequest(next);
-        await navigate(targetUrl(next));
-        return;
-      }
-      patchState(store, { routingRequest: next });
-      storeRoutingRequest(next);
-      await navigate(openListUrl(next) ?? targetUrl(next));
+      if (request) await continueRoutingRequest(choose(request, id));
+    }
+
+    /**
+     * Replaces the object chosen for the context `name` with `id`, or asks for it again when `id` is left out. Resolves
+     * `false`, doing nothing, when the stored request holds no choice of that context.
+     */
+    async function rechooseRoutingContext(name: string, id?: string): Promise<boolean> {
+      const request = store.routingRequest();
+      const reopened = request && reopen(request, name);
+      if (!reopened) return false;
+      await continueRoutingRequest(id === undefined ? reopened : choose(reopened, id));
+      return true;
+    }
+
+    async function continueRoutingRequest(request: RoutingRequest): Promise<void> {
+      patchState(store, { routingRequest: request });
+      storeRoutingRequest(request);
+      await navigate(openListUrl(request) ?? targetUrl(request));
     }
 
     function clearRoutingRequest(): void {
@@ -440,7 +483,10 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       const contextName = chain.map((route) => route.data?.[FILTER_BY_CONTEXT_ROUTE_DATA_KEY]).find((name): name is string => typeof name === 'string' && name.length > 0);
       if (!contextName) return;
       const id = Object.assign({}, ...chain.map((route) => route.params))[contextName] as string | undefined;
-      const template = segmentsOf(chain.map((route) => route.routeConfig?.path ?? '').join('/'));
+      // The request is for the filtered list, also when the page is a record opened from it.
+      const filtered = chain.findIndex((route) => route.routeConfig?.data?.[FILTER_BY_CONTEXT_ROUTE_DATA_KEY] === contextName);
+      const mounted = segmentsOf(chain.slice(0, filtered + 1).map((route) => route.routeConfig?.path ?? '').join('/'));
+      const template = mounted.at(-1) === BaseUrlSegments.ListForm ? mounted : [...mounted, BaseUrlSegments.ListForm];
       const request = id === undefined ? undefined : restoredRequest(template, contextName, id);
       if (request && !store.routingRequest()) {
         patchState(store, { routingRequest: request });
@@ -458,19 +504,19 @@ export const BaseFormNavigatorSingletonStore = signalStore(
     }
 
     /**
-     * Ends a finished request when a navigation the store made itself (back, cancel, save) lands outside it, for example on the
-     * bare list of an entity. A request still waiting for a choice is left alone: the guard's redirect to the list offering
-     * the choice comes from anywhere.
+     * Ends the request when a navigation the store made itself (a tab, back, save) lands on a list that is not the
+     * request's own. Every other screen opened from within, such as a linked record's details, keeps it, and so does a
+     * list opened only to pick a value for a form.
      */
-    function endFinishedRoutingRequestOutside(url: string): void {
+    function endRoutingRequestOnOtherList(url: string): void {
       const request = store.routingRequest();
-      if (request && isComplete(request) && !staysInRequest(request, url)) clearRoutingRequest();
+      if (request && !store.roundTripOpen() && isOtherList(request, url)) clearRoutingRequest();
     }
 
     function initializeNavigationTracking(): void {
       restoreStoredRoutingRequest();
       let restoredOnFirstNavigation = false;
-      let previousUrl: string | undefined;
+      let previousUrl = readRoutingRequestUrl();
       routerEventsSubscription ??= router.events.subscribe((event) => {
         // The router reports a navigation to the URL it is already on only as skipped, so release its pending target.
         if (event instanceof NavigationSkipped) {
@@ -481,19 +527,21 @@ export const BaseFormNavigatorSingletonStore = signalStore(
           return;
         }
 
+        const reachedUrl = pathOf(canonicalUrl(event.urlAfterRedirects));
+        const isRefresh = !restoredOnFirstNavigation && reachedUrl === previousUrl;
         if (!restoredOnFirstNavigation) {
           restoredOnFirstNavigation = true;
           restoreRoutingRequestFromRoute();
         }
-        const reachedUrl = pathOf(canonicalUrl(event.urlAfterRedirects));
         if (isPendingNavigatorUrl([event.url, event.urlAfterRedirects])) {
           pendingNavigatorUrl = undefined;
-          endFinishedRoutingRequestOutside(reachedUrl);
+          endRoutingRequestOnOtherList(reachedUrl);
         } else {
           clearPayloadStacks();
-          endRoutingRequestOnNormalRoute(reachedUrl, previousUrl);
+          if (!isRefresh) endRoutingRequestOnNormalRoute(reachedUrl, previousUrl);
         }
         previousUrl = reachedUrl;
+        storeRoutingRequestUrl(store.routingRequest() ? reachedUrl : undefined);
 
         determineActiveRouteSegment();
       });
@@ -536,7 +584,9 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       if (!level) return;
 
       patchState(store, { entityName: level.entityName, returnTo: '', returnToStack: [] });
-      await navigate(level.url);
+      // A context object's own address (`race/<id>`) leads to the list of its parts; the level's own screen is its form.
+      const isContextObject = level.workingContext !== undefined && !level.url.startsWith(`${level.baseUrl}/${WORKING_CONTEXT_SEGMENT}/`);
+      await navigate(isContextObject ? `${level.url}/${BaseUrlSegments.DetailsForm}` : level.url);
     }
 
     async function navigateToDetails(entityName: string, id: string, returnTo?: string, payload?: NavigationPayload) {
@@ -715,7 +765,9 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       setEntityName,
       beginRoutingRequest,
       startRoutingRequest,
+      resolveRoutingRequest,
       chooseRoutingContext,
+      rechooseRoutingContext,
       clearRoutingRequest,
     };
   }),

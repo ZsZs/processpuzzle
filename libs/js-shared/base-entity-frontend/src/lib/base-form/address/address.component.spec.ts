@@ -7,6 +7,10 @@ import { AddressComponent } from './address.component';
 import { AddressGeocoder } from './address-geocoder';
 import { GeoPoint, PostalAddress } from './postal-address';
 
+// Building the address harness compiles the component, which alone can take longer than vitest's 5s default when the
+// whole suite runs in parallel.
+vi.setConfig({ testTimeout: 20_000 });
+
 const BUDAPEST: PostalAddress = { country: 'HU', city: 'Budapest', postalCode: '1011', street: 'Fő utca 1.' };
 
 interface SetupOptions {

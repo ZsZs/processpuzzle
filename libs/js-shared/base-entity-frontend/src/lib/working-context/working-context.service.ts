@@ -22,6 +22,11 @@ export interface ActiveWorkingContext {
   name: string;
   id: string;
   definition: WorkingContextDefinition;
+  /**
+   * True when the URL names it by the entity's own address (`race/<id>/…`) rather than a `ctx` segment. Not the same as the
+   * definition's `aggregate`: an application may declare a context for an entity that is addressed this way.
+   */
+  aggregate: boolean;
   descriptor: BaseEntityDescriptor | undefined;
   /** The entity as its store holds it now — so an edit saved in its form shows at once. `undefined` while loading. */
   entity: Record<string, unknown> | undefined;
@@ -86,8 +91,12 @@ export class WorkingContextService {
       if (level.id === undefined || !definition) continue;
       const descriptor = this.descriptorRegistry.getDescriptor(definition.entityName);
       // A context row is read from the payload of the context above it; every other context from its own store.
-      const entity = definition.row ? this.rowEntity(definition, level.id, contexts.at(-1)) : (this.storeOf(definition)?.entities().find((candidate) => candidate.id === level.id) as Record<string, unknown> | undefined);
-      contexts.push({ name: level.name, id: level.id, definition, descriptor, entity, url: level.url });
+      const entity = definition.row
+        ? this.rowEntity(definition, level.id, contexts.at(-1))
+        : (this.storeOf(definition)
+            ?.entities()
+            .find((candidate) => candidate.id === level.id) as Record<string, unknown> | undefined);
+      contexts.push({ name: level.name, id: level.id, definition, aggregate: level.aggregate, descriptor, entity, url: level.url });
     }
     return contexts;
   });
@@ -101,7 +110,14 @@ export class WorkingContextService {
     const named = new Set(this.levels().map((level) => level.name));
     const requested = (request ? chosenContexts(request) : [])
       .filter((chosen) => !named.has(chosen.name))
-      .map((chosen): WorkingContextRouteLevel => ({ name: chosen.name, aggregate: true, id: chosen.id, url: chosen.url, baseUrl: chosen.url.slice(0, chosen.url.lastIndexOf('/', chosen.url.lastIndexOf('/') - 1)), rest: '' }));
+      .map((chosen): WorkingContextRouteLevel => ({
+        name: chosen.name,
+        aggregate: true,
+        id: chosen.id,
+        url: chosen.url,
+        baseUrl: chosen.url.slice(0, chosen.url.lastIndexOf('/', chosen.url.lastIndexOf('/') - 1)),
+        rest: '',
+      }));
     return [...requested, ...this.levels()];
   });
 
@@ -250,9 +266,16 @@ export class WorkingContextService {
     if (current?.id === id) return this.router.navigateByUrl(current.url);
     if (current && !(await this.confirmLeaving(current))) return false;
 
+    // An object chosen for a routing request is replaced in the request, which then continues to the page it asks for.
+    const scope = this.scopeOf(definition);
+    if (await this.navigator.rechooseRoutingContext(name, id)) {
+      this.remember(name, id, scope);
+      return true;
+    }
+
     const url = definition.aggregate ? this.aggregateUrlFor(definition, id) : this.urlFor(definition, id);
     if (url === undefined) return false;
-    this.remember(name, id, this.scopeOf(definition));
+    this.remember(name, id, scope);
     // A context object chosen from its own list with no page waiting is only remembered: the user stays on the list.
     return url === null ? true : this.router.navigateByUrl(url);
   }
@@ -261,10 +284,14 @@ export class WorkingContextService {
   async clear(name: string): Promise<boolean> {
     const level = this.levels().find((candidate) => candidate.name === name);
     const current = this.current(name);
-    if (!level) return false;
+    if (!level && !current) return false;
     if (current && !(await this.confirmLeaving(current))) return false;
 
     this.forgetLast(this.scoped(name, this.scopeOf(this.definitionOf(name))));
+    // The cleared object is no longer the current one either, or the list to choose from would still name it.
+    if (current) this.storeOf(current.definition)?.clearCurrentEntity();
+    if (await this.navigator.rechooseRoutingContext(name)) return true;
+    if (!level) return false;
     // A context object's URL keeps its view and asks for the object again; its guard sends the user to the list to choose.
     if (level.aggregate) return this.router.navigateByUrl(`${level.baseUrl}/${UNKNOWN_CONTEXT_OBJECT_ID}${level.rest}`);
     return this.router.navigateByUrl(`${level.baseUrl}/${WORKING_CONTEXT_SEGMENT}/${name}${level.id === undefined ? level.rest : this.viewOf(level.rest)}`);

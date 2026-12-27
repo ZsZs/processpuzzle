@@ -17,7 +17,10 @@ export interface RoutingRequest {
 
 /** The URL path without query or fragment, as segments; empty segments are dropped. */
 export function segmentsOf(url: string): string[] {
-  return url.split(/[?#]/)[0].split('/').filter((segment) => segment.length > 0);
+  return url
+    .split(/[?#]/)[0]
+    .split('/')
+    .filter((segment) => segment.length > 0);
 }
 
 /** The absolute URL of a list of segments. */
@@ -34,9 +37,7 @@ export function requestFor(url: string): RoutingRequest | undefined {
 
 /** Index of the first `unknown` segment still without a chosen id, or `-1` when all are chosen. */
 export function openIndex(request: RoutingRequest): number {
-  return request.segments.findIndex(
-    (segment, index) => segment === UNKNOWN_CONTEXT_OBJECT_ID && !request.chosen.some((choice) => choice.index === index),
-  );
+  return request.segments.findIndex((segment, index) => segment === UNKNOWN_CONTEXT_OBJECT_ID && !request.chosen.some((choice) => choice.index === index));
 }
 
 /** Whether every context object is chosen, so {@link targetUrl} is the URL to navigate to. */
@@ -82,6 +83,15 @@ export function choose(request: RoutingRequest, id: string): RoutingRequest {
   return { segments: request.segments, chosen: [...request.chosen, { index, id }] };
 }
 
+/**
+ * The request with the choice of the context object `name` open again, and with it every choice below, which belonged to
+ * the object being left. `undefined` when the request holds no such choice.
+ */
+export function reopen(request: RoutingRequest, name: string): RoutingRequest | undefined {
+  const reopened = request.chosen.find(({ index }) => request.segments[index - 1] === name);
+  return reopened && { segments: request.segments, chosen: request.chosen.filter(({ index }) => index < reopened.index) };
+}
+
 /** Whether `url` is inside the route chain beginning at the first context-object placeholder. */
 export function staysInChain(request: RoutingRequest, url: string): boolean {
   const root = urlOf(request.segments.slice(0, request.segments.indexOf(UNKNOWN_CONTEXT_OBJECT_ID)));
@@ -124,27 +134,34 @@ export function createsEntityOf(request: RoutingRequest, url: string): boolean {
   return entity !== undefined && index >= 0 && path[index + 1] === 'new';
 }
 
-/** Whether `url` is a list that offered a context object this request already chose, such as `/race/list` once the race is chosen. */
-export function isChosenOfferList(request: RoutingRequest, url: string): boolean {
-  const segments = resolvedSegments(request);
-  const path = urlOf(segmentsOf(url));
-  return request.chosen.some(({ index }) => path === urlOf([...segments.slice(0, index), 'list']));
+/** Whether two URLs name the same path, however each of them encodes its ids. */
+function samePath(left: string | undefined, right: string): boolean {
+  return left !== undefined && segmentsOf(left).map(decodeURIComponent).join('/') === segmentsOf(right).map(decodeURIComponent).join('/');
+}
+
+/**
+ * Whether `url` is a list that has nothing to do with the request: asking for a list, such as `race/list` or
+ * `race/<id>/lap/list`, is a request of its own. The request's own lists are the one it targets and the one that offers
+ * the open choice.
+ */
+export function isOtherList(request: RoutingRequest, url: string): boolean {
+  return segmentsOf(url).at(-1) === 'list' && !samePath(targetUrl(request), url) && !samePath(openListUrl(request), url);
 }
 
 /**
  * Whether a navigation to `url` that the navigator did not itself make still belongs to the request, so the request is
  * kept. `previousUrl` is where the navigation came from, when known.
  *
+ * - Any list but the request's own ends it (see {@link isOtherList}).
  * - A finished request keeps what lies beneath its chosen context objects (details, state, workflow, the list itself) and the
- *   create form of the entity its list shows. Any other route, like `/race/list`, is a normal one and ends the request.
- * - A request still waiting for a choice keeps its route chain, except the lists that offered the choices already made: those
- *   are normal routes and end it. The list that offers the open choice counts only when the navigation comes from inside
- *   that chain (cancel/save back to it), not from a normal route such as a menu item.
+ *   create form of the entity its list shows.
+ * - A request still waiting for a choice keeps its route chain. The list that offers the open choice counts only when the
+ *   navigation comes from inside that chain (cancel/save back to it), not from a normal route such as a menu item.
  */
 export function staysInRequest(request: RoutingRequest, url: string, previousUrl?: string): boolean {
+  if (isOtherList(request, url)) return false;
   if (isComplete(request)) return staysUnderChosen(request, url) || createsEntityOf(request, url);
-  if (!staysInChain(request, url) || isChosenOfferList(request, url)) return false;
-  const list = openListUrl(request);
-  if (list === undefined || previousUrl === undefined) return true;
-  return urlOf(segmentsOf(url)) !== list || staysInChain(request, previousUrl);
+  if (!staysInChain(request, url)) return false;
+  if (previousUrl === undefined) return true;
+  return !samePath(openListUrl(request), url) || staysInChain(request, previousUrl);
 }

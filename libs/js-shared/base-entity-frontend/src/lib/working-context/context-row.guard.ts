@@ -4,6 +4,7 @@ import { BaseEntity } from '../base-entity/base-entity';
 import { BaseEntityDescriptorRegistry } from '../base-entity-facade/base-entity-descriptor.registry';
 import { findRow, readRows } from '../base-entity-embedded/embedded-aggregate';
 import { loadRootEntity } from '../base-entity-embedded/embedded-aggregate.guard';
+import { BaseFormNavigatorSingletonStore } from '../base-form-navigator/base-form-navigator.store';
 import { aggregateChainOf, readEmbeddedRouteChain, resolveEmbeddedRouteContext } from '../base-entity-embedded/embedded-route-context';
 import { BaseEntityStoreApi } from '../base-entity-store/base-entity.store';
 import { CONTEXT_OBJECT_ENTITY_ROUTE_DATA_KEY } from './context-object.guard';
@@ -23,6 +24,7 @@ import { AGGREGATE_ID_PARAM, UNKNOWN_CONTEXT_OBJECT_ID, WORKING_CONTEXT_ROUTE_DA
 export const contextRowGuard: CanActivateFn = async (route, state) => {
   const service = inject(WorkingContextService);
   const router = inject(Router);
+  const navigator = inject(BaseFormNavigatorSingletonStore);
   const name = route.routeConfig?.data?.[WORKING_CONTEXT_ROUTE_DATA_KEY] as string;
   const entityName = route.routeConfig?.data?.[CONTEXT_OBJECT_ENTITY_ROUTE_DATA_KEY] as string;
   const key = route.params[AGGREGATE_ID_PARAM] as string;
@@ -39,7 +41,10 @@ export const contextRowGuard: CanActivateFn = async (route, state) => {
   }
 
   const remembered = service.lastId(name, owner?.entityId);
-  if (remembered && (await rowExists(route, remembered))) return withRowKey(location, remembered);
+  if (remembered && (await rowExists(route, remembered))) {
+    navigator.resolveRoutingRequest(state.url, remembered);
+    return withRowKey(location, remembered);
+  }
 
   service.rememberTarget(name, state.url);
   return partListOf(location);

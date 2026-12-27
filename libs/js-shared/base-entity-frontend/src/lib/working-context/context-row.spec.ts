@@ -34,6 +34,7 @@ function embeddedAttr(attrName: string, linkedEntityType: string, referenceIdFie
 
 class RaceFacadeStub {
   readonly store = {
+    clearCurrentEntity: vi.fn(),
     entities: signal<unknown[]>(RACES.slice(0, 1)),
     isLoading: () => false,
     loadById: (id: string) => RACES.find((race) => race.id === id),
@@ -54,7 +55,7 @@ class RaceFacadeStub {
 }
 
 class LapFacadeStub {
-  readonly store = { entities: signal<unknown[]>([]) };
+  readonly store = { entities: signal<unknown[]>([]), clearCurrentEntity: vi.fn() };
   readonly descriptor = new BaseEntityDescriptor({
     attrDescriptors: [embeddedAttr('participants', 'Participant', 'name')],
     entityName: 'Lap',
@@ -66,7 +67,7 @@ class LapFacadeStub {
 }
 
 class ParticipantFacadeStub {
-  readonly store = { entities: signal<unknown[]>([]) };
+  readonly store = { entities: signal<unknown[]>([]), clearCurrentEntity: vi.fn() };
   readonly descriptor = new BaseEntityDescriptor({ attrDescriptors: [], entityName: 'Participant', componentParent: 'Lap', isEmbedded: true, store: this.store });
 }
 

@@ -28,6 +28,12 @@ export interface RecognitionHit {
   capturedAt: string;
 }
 
+/** One shot as it was taken, before it is recognized: its frames, and when it was taken, the same time as its hit. */
+export interface RecognitionShot {
+  capturedAt: string;
+  frames: Blob[];
+}
+
 type CameraState = 'starting' | 'live' | 'unavailable';
 type ShotState = 'ready' | 'capturing' | 'recognizing' | 'answered' | 'failed';
 
@@ -198,6 +204,8 @@ export class RecognitionCameraComponent {
   readonly frameIntervalMs = input(250, { transform: numberAttribute });
 
   readonly recognized = output<RecognitionHit>();
+  /** Every shot as taken, with its frames, whether or not it is recognized: the host may keep them. */
+  readonly shotTaken = output<RecognitionShot>();
 
   protected readonly scope = RECOGNITION_CAMERA_I18N_SCOPE;
   protected readonly camera = signal<CameraState>('starting');
@@ -240,6 +248,7 @@ export class RecognitionCameraComponent {
         controller.signal.throwIfAborted();
         frames.push(await grab(video));
       }
+      this.shotTaken.emit({ capturedAt, frames });
       await this.recognize(frames, capturedAt, controller);
     } catch (error) {
       this.fail(error, controller);
@@ -261,10 +270,11 @@ export class RecognitionCameraComponent {
   protected async onPicked(picker: HTMLInputElement): Promise<void> {
     const frames = Array.from(picker.files ?? []).slice(0, RECOGNITION_MAX_FRAMES);
     picker.value = '';
-    if (frames.length === 0 || this.busy()) return;
     const capturedAt = new Date(Math.min(...frames.map((frame) => frame.lastModified || Date.now()))).toISOString();
+    if (frames.length === 0 || this.busy()) return;
     const controller = this.begin();
     try {
+      this.shotTaken.emit({ capturedAt, frames });
       await this.recognize(frames, capturedAt, controller);
     } catch (error) {
       this.fail(error, controller);

@@ -155,6 +155,23 @@ describe('BaseStatusbarComponent', () => {
     expect(statusbar.entityTitle()).toBe('Computed Title');
   });
 
+  it('labels a foreign-key title by its snapshot, not its id', async () => {
+    const { component } = await setupContainerComponentTest(BaseEntityStatusbarComponent);
+    const statusbar = component as BaseEntityStatusbarComponent;
+    const current = { id: 'registration-1', boat: 'boat-1', boat$snapshot: { sailNumber: 'DEMO-101' } };
+    const boat = new BaseEntityAttrDescriptor('boat', FormControlType.FOREIGN_KEY, 'Boat', undefined, true);
+    boat.linkedEntityType = 'Boat';
+    const descriptor = new BaseEntityDescriptor({
+      attrDescriptors: [boat],
+      entityName: 'Registration',
+      store: { currentEntity: signal(current), entities: signal([current]) } as never,
+    });
+    (statusbar.entityDescriptor as unknown as InputSignal<BaseEntityDescriptor>) = signal(descriptor) as unknown as InputSignal<BaseEntityDescriptor>;
+    (statusbar as unknown as { store: unknown }).store = descriptor.store;
+
+    expect(statusbar.entityTitle()).toBe('DEMO-101');
+  });
+
   describe('working context', () => {
     const raceDescriptor = new BaseEntityDescriptor({
       attrDescriptors: [new BaseEntityAttrDescriptor('name', FormControlType.TEXT_BOX, 'Name', undefined, true), new BaseEntityAttrDescriptor('status', FormControlType.STATE, 'Status')],
@@ -168,7 +185,14 @@ describe('BaseStatusbarComponent', () => {
       entity: { id: 'r1', name: 'Spring Cup', status: 'Running', round: 3 },
       url: '/ctx/race/r1',
     };
-    const workingContextStub = { active: signal([activeRace]), clear: vi.fn(async () => true), statusbarHostedByShell: signal(false), stateAttributeOf: () => undefined, stateOf: () => undefined, firing: signal(false) };
+    const workingContextStub = {
+      active: signal([activeRace]),
+      clear: vi.fn(async () => true),
+      statusbarHostedByShell: signal(false),
+      stateAttributeOf: () => undefined,
+      stateOf: () => undefined,
+      firing: signal(false),
+    };
 
     it('renders the active context as the root crumb, with its badge and extra field, even with no entity selected', async () => {
       const { fixture } = await setupContainerComponentTest(BaseEntityStatusbarComponent, {}, [{ provide: WorkingContextService, useValue: workingContextStub }]);
@@ -199,6 +223,56 @@ describe('BaseStatusbarComponent', () => {
       expect(Array.from(host.querySelectorAll('.crumb')).map((crumb) => crumb.textContent?.trim())).toEqual(['first part']);
     });
 
+    describe('on the parts of a context object, <owner>/<id>/<part>/list', () => {
+      // Declared by the application, so its definition is not marked as an aggregate; the URL is what names it by its own address.
+      const aggregate = { ...activeRace, aggregate: true };
+
+      async function openPartList() {
+        sessionStorage.clear();
+        const providers = [...EMBEDDED_FACADE_PROVIDERS, { provide: WorkingContextService, useValue: { ...workingContextStub, active: signal([aggregate]) } }];
+        const setup = await setupContainerComponentTest(BaseEntityStatusbarComponent, {}, providers);
+        TestBed.inject(Router).resetConfig([
+          {
+            path: 'test-entity',
+            data: { entityName: 'TestEntity' },
+            children: [
+              { path: 'list', component: DummyComponent },
+              { path: ':entityId/details', component: DummyComponent },
+              {
+                path: ':entityId',
+                data: { workingContext: 'test-entity' },
+                children: [{ path: 'embedded-component', data: { entityName: 'Embedded Component' }, children: [{ path: 'list', component: DummyComponent }] }],
+              },
+            ],
+          },
+        ]);
+        await setup.router.navigateByUrl('/test-entity/1/embedded-component/list');
+        setup.fixture.detectChanges();
+        return { ...setup, host: setup.fixture.nativeElement as HTMLElement };
+      }
+
+      it('shows the plain breadcrumb after a normal navigation, leading back to the form of the owner', async () => {
+        const { fixture, host } = await openPartList();
+
+        expect(host.querySelector('[data-testid="race-context-crumb"]')).toBeNull();
+        expect(Array.from(host.querySelectorAll('.crumb')).map((crumb) => crumb.textContent?.trim())).toEqual(['Test Entity', 'Embedded Component']);
+
+        host.querySelector<HTMLButtonElement>('button.crumb-link')?.click();
+        await fixture.whenStable();
+        expect(TestBed.inject(Router).url).toBe('/test-entity/1/details');
+      });
+
+      it('shows the context breadcrumb once a routing request asked for the object', async () => {
+        const { fixture, host, formNavigator } = await openPartList();
+        await formNavigator.startRoutingRequest('/test-entity/unknown/embedded-component/list');
+        await formNavigator.chooseRoutingContext('1');
+        fixture.detectChanges();
+
+        expect(host.querySelector('[data-testid="race-context-crumb"]')).not.toBeNull();
+        expect(Array.from(host.querySelectorAll('.crumb')).map((crumb) => crumb.textContent?.trim())).toEqual(['Embedded Component']);
+      });
+    });
+
     it('leaves the contexts to the shell when it shows them in a status bar of its own', async () => {
       const hosted = { ...workingContextStub, statusbarHostedByShell: signal(true) };
       const { fixture } = await setupContainerComponentTest(BaseEntityStatusbarComponent, {}, [{ provide: WorkingContextService, useValue: hosted }]);
@@ -207,7 +281,7 @@ describe('BaseStatusbarComponent', () => {
       expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="race-context-crumb"]')).toBeNull();
     });
 
-    it('shows the state machine\'s name of the state as the badge, and offers no state transitions in the menu', async () => {
+    it("shows the state machine's name of the state as the badge, and offers no state transitions in the menu", async () => {
       const stateful = {
         ...workingContextStub,
         stateOf: () => ({ currentKey: 'RUNNING', currentLabel: 'Running now', transitions: [{ key: 'finish', label: 'Finish race', enabled: true }] }),

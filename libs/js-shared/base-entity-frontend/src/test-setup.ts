@@ -166,7 +166,11 @@ export const TEST_ENTITY_ROUTES: Routes = [
           {
             path: 'embedded-component',
             data: { [ENTITY_NAME_ROUTE_DATA_KEY]: 'Embedded Component' },
-            children: [{ path: ':' + BaseUrlSegments.EntityID + '/' + BaseUrlSegments.DetailsForm, component: DummyComponent }],
+            children: [
+              { path: ':' + BaseUrlSegments.EntityID + '/' + BaseUrlSegments.DetailsForm, component: DummyComponent },
+              // The embedded child's own extra tab, beside its details form.
+              { path: ':' + BaseUrlSegments.EntityID + '/' + TEST_ENTITY_TAB_SEGMENT, component: DummyComponent },
+            ],
           },
         ],
       },
@@ -338,13 +342,7 @@ export async function setupFormControlTest<C extends BaseFormControlComponent<Te
 ) {
   await TestBed.configureTestingModule({
     imports: [MockControlContainerComponent],
-    providers: [
-      provideLogger(LOGGING_CONFIGURATION),
-      provideTestLogger(),
-      provideRouter([]),
-      provideTranslocoTesting({ translations: {} }),
-      ...providers,
-    ],
+    providers: [provideLogger(LOGGING_CONFIGURATION), provideTestLogger(), provideRouter([]), provideTranslocoTesting({ translations: {} }), ...providers],
   }).compileComponents();
 
   const fixture = TestBed.createComponent(MockControlContainerComponent<C>);

@@ -30,7 +30,7 @@ export {
   type RecognitionStatus,
 } from './lib/domain/recognition/recognition';
 export { RECOGNITION_MAX_POLLS, RECOGNITION_POLL_MS, RecognitionService } from './lib/domain/recognition/recognition.service';
-export { RecognitionCameraComponent, type RecognitionCandidateOption, type RecognitionHit } from './lib/feature/recognition/recognition-camera.component';
+export { RecognitionCameraComponent, type RecognitionCandidateOption, type RecognitionHit, type RecognitionShot } from './lib/feature/recognition/recognition-camera.component';
 export { RecognitionProfileFacade } from './lib/feature/profile/recognition-profile.facade';
 export { ENTITY_ENROLLMENT_TAB, ENTITY_ENROLLMENT_TAB_SEGMENT } from './lib/feature/enrollment/entity-enrollment-tab';
 export { ENROLLMENT_MAX_POLLS, ENROLLMENT_POLL_MS, EntityEnrollmentTabComponent } from './lib/feature/enrollment/entity-enrollment-tab.component';
