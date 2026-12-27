@@ -10,6 +10,7 @@ import { translateLabel } from '../i18n/entity-label.pipe';
 import { contextLabel, renderTemplate, valueAt } from './working-context-attributes';
 import { WORKING_CONTEXT_DRAWER_CONFIG, WorkingContextPickerDialog, WorkingContextPickerDialogData } from './working-context-picker.dialog';
 import { EntityStateSnapshot } from './entity-state-actions';
+import { BaseEntityStatusbarService } from '../base-statusbar/base-entity-statusbar.service';
 import { ActiveWorkingContext, WorkingContextService } from './working-context.service';
 
 /** An active working context as it is rendered: one crumb, with its badge and its extra text. */
@@ -150,8 +151,14 @@ interface ContextCrumb {
   ],
 })
 export class WorkingContextCrumbsComponent {
-  readonly crumbs: Signal<ContextCrumb[]> = computed(() => this.workingContext.active().map((context) => this.crumbOf(context)));
+  readonly crumbs: Signal<ContextCrumb[]> = computed(() =>
+    this.statusbar
+      .breadcrumb()
+      .contexts()
+      .map((context) => this.crumbOf(context)),
+  );
 
+  private readonly statusbar = inject(BaseEntityStatusbarService);
   private readonly workingContext = inject(WorkingContextService);
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);

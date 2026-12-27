@@ -1,5 +1,6 @@
 import { Component, computed, DestroyRef, inject } from '@angular/core';
 import { MatToolbar } from '@angular/material/toolbar';
+import { BaseEntityStatusbarService } from '../base-statusbar/base-entity-statusbar.service';
 import { WorkingContextCrumbsComponent } from './working-context-crumbs.component';
 import { WorkingContextService } from './working-context.service';
 
@@ -32,7 +33,8 @@ import { WorkingContextService } from './working-context.service';
 })
 export class WorkingContextStatusbarComponent {
   private readonly workingContext = inject(WorkingContextService);
-  protected readonly isVisible = computed(() => this.workingContext.active().length > 0);
+  private readonly statusbar = inject(BaseEntityStatusbarService);
+  protected readonly isVisible = computed(() => this.statusbar.breadcrumb().contexts().length > 0);
 
   constructor() {
     this.workingContext.statusbarHostedByShell.set(true);

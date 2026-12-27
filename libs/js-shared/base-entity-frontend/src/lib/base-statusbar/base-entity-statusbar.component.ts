@@ -2,36 +2,18 @@ import { Component, computed, inject, input, OnInit, Signal } from '@angular/cor
 import { CommonModule } from '@angular/common';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatIcon } from '@angular/material/icon';
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { injectActiveLang } from '@processpuzzle/util';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { BaseEntityDescriptor } from '../base-entity/base-entity.descriptor';
-import { formatDateAttrValue } from '../base-entity/date-format';
-import { filterAttributeDescriptors } from '../base-entity/filter-attr-descriptor';
 import { BaseEntity } from '../base-entity/base-entity';
-import { createTestId } from '../base-entity/base-entity-utility';
-import { rowId } from '../base-entity-embedded/embedded-aggregate';
-import { EmbeddedBreadcrumbLevel } from '../base-entity-embedded/embedded-route-context';
-import { BaseEntityDescriptorRegistry } from '../base-entity-facade/base-entity-descriptor.registry';
 import { BaseEntityStoreApi } from '../base-entity-store/base-entity.store';
 import { BaseFormNavigatorSingletonStore } from '../base-form-navigator/base-form-navigator.store';
-import { BaseUrlSegments } from '../base-form-navigator/base-url-segments';
-import { translateLabel } from '../i18n/entity-label.pipe';
-import { ForeignKeyLabels } from '../base-form/foreign-key/foreign-key-labels';
-import { FormControlType } from '../base-entity/abstact-attr.descriptor';
 import { UnsavedChangesRegistry } from '../base-form/unsaved-changes/unsaved-changes.registry';
 import { RuleViolationsSingletonStore } from '../rule-engine/rule-violations.store';
 import { WorkingContextService } from '../working-context/working-context.service';
 import { WorkingContextCrumbsComponent } from '../working-context/working-context-crumbs.component';
-
-/** One step of the hierarchy as it is rendered: what to show, and what it is. */
-interface EntityCrumb {
-  entityName: string;
-  /** The crumb's text — the row's identifying value, or what stands in for it. */
-  title: string;
-  /** The entity's translated name, shown as the crumb's tooltip. */
-  label: string;
-  testId: string;
-}
+import { BaseEntityStatusbarService } from './base-entity-statusbar.service';
+import { EntityCrumb } from './breadcrumb.strategy';
+import { EntityBreadcrumbService } from './entity-breadcrumb.service';
 
 /**
  * Says which record is open, and — when it was reached through the entities that contain it — how it was
@@ -172,22 +154,20 @@ interface EntityCrumb {
 export class BaseEntityStatusbarComponent implements OnInit {
   store!: BaseEntityStoreApi<BaseEntity>;
   entityDescriptor = input.required<BaseEntityDescriptor>();
-  entityTitle: Signal<string> = computed<string>(() => this.resolveTitle());
-  crumbs: Signal<EntityCrumb[]> = computed<EntityCrumb[]>(() => this.resolveCrumbs());
+  entityTitle: Signal<string> = computed<string>(() => this.entityBreadcrumb.titleOf(this.entityDescriptor()));
+  crumbs: Signal<EntityCrumb[]> = computed<EntityCrumb[]>(() => this.statusbar.breadcrumb().crumbs(this.entityDescriptor()));
+  /** The context objects lead the breadcrumb — unless the shell shows them in a status bar of its own. */
+  showsContexts: Signal<boolean> = computed(() => this.statusbar.breadcrumb().contexts().length > 0 && !this.workingContext.statusbarHostedByShell());
   // More than one crumb means an embedded form is open, which is a record by itself — the own store's
   // selection, the only thing to go by otherwise, belongs to the outermost entity.
-  /** The active contexts are the root of the breadcrumb — unless the shell shows them in a status bar of its own. */
-  showsContexts: Signal<boolean> = computed(() => this.workingContext.active().length > 0 && !this.workingContext.statusbarHostedByShell());
   isVisible: Signal<boolean> = computed(
     () => this.showsContexts() || this.crumbs().length > 1 || (this.store != null && (this.store.currentEntity() !== undefined || this.store.selectedEntities().length === 1)),
   );
 
-  private readonly descriptorRegistry = inject(BaseEntityDescriptorRegistry);
+  private readonly statusbar = inject(BaseEntityStatusbarService);
+  private readonly entityBreadcrumb = inject(EntityBreadcrumbService);
   private readonly workingContext = inject(WorkingContextService);
   private readonly formNavigator = inject(BaseFormNavigatorSingletonStore);
-  private readonly transloco = inject(TranslocoService);
-  private readonly foreignKeyLabels = inject(ForeignKeyLabels);
-  private readonly activeLang = injectActiveLang();
   private readonly violationsStore = inject(RuleViolationsSingletonStore);
   readonly hasUnsavedChanges = inject(UnsavedChangesRegistry).hasUnsavedChanges;
   errorCount = this.violationsStore.errorCount;
@@ -207,121 +187,7 @@ export class BaseEntityStatusbarComponent implements OnInit {
 
   // region event handling methods
   async onNavigateToCrumb(index: number): Promise<void> {
-    await this.formNavigator.navigateToBreadcrumbLevel(index + this.contextLevelCount());
-  }
-
-  // endregion
-
-  // region protected, private helper methods
-  /**
-   * One crumb per level the URL walks through. A route that names no entity — nothing to walk — leaves the
-   * status bar with the single crumb it has always shown, described by its own descriptor.
-   */
-  private resolveCrumbs(): EntityCrumb[] {
-    const own = this.entityDescriptor();
-    // The working contexts the URL starts with are shown by the context crumb in front of these, so they are not crumbs here.
-    const hidden = this.contextLevelCount();
-    const levels = this.formNavigator.breadcrumb().slice(hidden);
-    if (levels.length === 0) return [this.crumb(own.entityName, this.resolveTitle(), own)];
-
-    let ownerDescriptor: BaseEntityDescriptor | undefined = hidden > 0 ? this.descriptorOf(this.formNavigator.breadcrumb()[hidden - 1].entityName) : undefined;
-    return levels.map((level) => {
-      const descriptor = this.descriptorOf(level.entityName);
-      const crumb = this.crumb(level.entityName, this.resolveLevelTitle(level, descriptor, ownerDescriptor), descriptor);
-      ownerDescriptor = descriptor;
-      return crumb;
-    });
-  }
-
-  /** How many of the levels the URL starts with are working contexts. */
-  private contextLevelCount(): number {
-    const levels = this.formNavigator.breadcrumb();
-    const firstOther = levels.findIndex((level) => level.workingContext === undefined);
-    return firstOther < 0 ? levels.length : firstOther;
-  }
-
-  /** The own descriptor wins for its own entity: it is the instance this status bar was configured with. */
-  private descriptorOf(entityName: string): BaseEntityDescriptor | undefined {
-    const own = this.entityDescriptor();
-    return own.entityName === entityName ? own : this.descriptorRegistry.getDescriptor(entityName);
-  }
-
-  private crumb(entityName: string, title: string, descriptor: BaseEntityDescriptor | undefined): EntityCrumb {
-    return {
-      entityName,
-      title,
-      label: descriptor ? translateLabel(this.transloco, descriptor.i18nKey(), descriptor.entityName) : entityName,
-      testId: createTestId(entityName, 'breadcrumb'),
-    };
-  }
-
-  /**
-   * Explicit {@link BaseEntityDescriptor.entityTitle} wins when set; otherwise the level's row is looked up
-   * in the entity's own store and labelled by its identifying attribute
-   * ({@link BaseEntityDescriptor.titleAttrName}). A row that cannot be found — one still being created, or a
-   * level whose store has not loaded — is named by its key, and failing that by its entity.
-   */
-  private resolveLevelTitle(level: EmbeddedBreadcrumbLevel, descriptor: BaseEntityDescriptor | undefined, ownerDescriptor: BaseEntityDescriptor | undefined): string {
-    if (!descriptor) return level.entityId ?? level.entityName;
-
-    const override = this.evaluateEntityTitle(descriptor.entityTitle);
-    if (override) return override;
-
-    const attrName = descriptor.titleAttrName();
-    const row = this.findRowOfLevel(level, descriptor, ownerDescriptor);
-    const value = attrName ? row?.[attrName] : undefined;
-    const title = value != null ? this.titleText(descriptor, attrName, value, row) : '';
-    if (title.length > 0) return title;
-
-    return level.entityId && level.entityId !== BaseUrlSegments.NewEntity ? level.entityId : translateLabel(this.transloco, descriptor.i18nKey(), descriptor.entityName);
-  }
-
-  /**
-   * The row a level stands for, read from that entity's store.
-   *
-   * `loadById` is deliberately not used: it records a selection, and this runs inside a computed. An
-   * embedded row may be keyed by an attribute other than `id` — the owner's attribute descriptor is what
-   * declares which ({@link rowId}).
-   */
-  private findRowOfLevel(level: EmbeddedBreadcrumbLevel, descriptor: BaseEntityDescriptor, ownerDescriptor: BaseEntityDescriptor | undefined): Record<string, unknown> | undefined {
-    const store = descriptor.store as BaseEntityStoreApi<BaseEntity> | undefined;
-    const currentEntity = store?.currentEntity() as Record<string, unknown> | undefined;
-    if (level.entityId === undefined) return currentEntity;
-
-    const embeddedAttribute = ownerDescriptor?.embeddedAttrFor(level.entityName);
-    const rows = (store?.entities() ?? []) as Record<string, unknown>[];
-    return rows.find((row) => rowId(row, embeddedAttribute?.referenceIdField, embeddedAttribute?.referenceIdFieldFallback) === level.entityId) ?? currentEntity;
-  }
-
-  /**
-   * Explicit {@link BaseEntityDescriptor.entityTitle} wins when set; otherwise the title is the value of
-   * the current entity's identifying attribute ({@link BaseEntityDescriptor.titleAttrName}).
-   */
-  private resolveTitle(): string {
-    const descriptor = this.entityDescriptor();
-    const override = this.evaluateEntityTitle(descriptor.entityTitle);
-    if (override) return override;
-
-    const attrName = descriptor.titleAttrName();
-    const currentEntity = this.store?.currentEntity() as Record<string, unknown> | undefined;
-    const value = attrName ? currentEntity?.[attrName] : undefined;
-    return value != null ? this.titleText(descriptor, attrName, value, currentEntity) : '';
-  }
-
-  /**
-   * A date title reads in its attribute's style and the active language, as it does in the list. A foreign key's
-   * value is the linked object's id, so it is labelled as the list labels it, from the row's snapshot when needed.
-   */
-  private titleText(descriptor: BaseEntityDescriptor, attrName: string, value: unknown, row: Record<string, unknown> | undefined): string {
-    const attr = filterAttributeDescriptors(descriptor.attrDescriptors).find((candidate) => candidate.attrName === attrName);
-    if (attr?.formControlType === FormControlType.FOREIGN_KEY && attr.linkedEntityType !== undefined) {
-      return this.foreignKeyLabels.labelOf(attr.linkedEntityType, value, undefined, row?.[`${attrName}$snapshot`] as Record<string, unknown> | undefined);
-    }
-    return formatDateAttrValue(value, attr, this.activeLang()) ?? String(value);
-  }
-
-  private evaluateEntityTitle(title: string | (() => string)): string {
-    return typeof title === 'function' ? title() : title;
+    await this.formNavigator.navigateToBreadcrumbLevel(this.crumbs()[index].levelIndex);
   }
 
   // endregion

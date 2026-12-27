@@ -27,6 +27,7 @@ const RACES = [
 /** The context entity's facade: its descriptor, and a store that holds some races and can load the rest. */
 class RaceFacadeStub {
   readonly store = {
+    clearCurrentEntity: vi.fn(),
     entities: signal(RACES.slice(0, 2)),
     reload: vi.fn(async (id: string) => {
       const found = RACES.find((race) => race.id === id);
