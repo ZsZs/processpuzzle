@@ -4,7 +4,7 @@ import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import en from '../../../assets/i18n/base_ai/en.json';
 import { Recognition } from '../../domain/recognition/recognition';
 import { RecognitionService } from '../../domain/recognition/recognition.service';
-import { RecognitionCameraComponent, RecognitionCandidateOption, RecognitionHit } from './recognition-camera.component';
+import { RecognitionCameraComponent, RecognitionCandidateOption, RecognitionHit, RecognitionShot } from './recognition-camera.component';
 
 const CANDIDATES: RecognitionCandidateOption[] = [
   { objectId: 'o-1', label: 'Vihar' },
@@ -153,7 +153,7 @@ describe('RecognitionCameraComponent', () => {
     recognize.mockResolvedValue(
       answer({
         outcome: 'NEEDS_REVIEW',
-        cropUrl: 'http://minio/crop.jpg',
+        cropUrl: 'https://minio/crop.jpg',
         candidates: [
           { objectId: 'o-3', score: 0.55 },
           { objectId: 'o-1', score: 0.52 },
@@ -167,7 +167,7 @@ describe('RecognitionCameraComponent', () => {
 
     expect(hits).toEqual([]);
     expect(element.textContent).toContain(en.recognition_camera.whoIsIt);
-    expect(element.querySelector('img')?.getAttribute('src')).toBe('http://minio/crop.jpg');
+    expect(element.querySelector('img')?.getAttribute('src')).toBe('https://minio/crop.jpg');
     // A candidate without a label is shown by its id.
     expect(choices(element).map((choice) => choice.textContent?.trim())).toEqual(['Hullám · 55%', 'Vihar · 52%', 'unknown · 20%']);
 
@@ -353,5 +353,18 @@ describe('RecognitionCameraComponent', () => {
     pick(element, files);
     await settle(() => expect(recognize).toHaveBeenCalledOnce());
     expect(recognize.mock.calls[0][1]).toEqual(files.slice(0, 5));
+  });
+
+  it('reports each shot with its frames before it is recognized, so the host can keep them', async () => {
+    recognize.mockResolvedValue(answer({ outcome: 'NO_SUBJECT' }));
+    const element = await render();
+    const shots: RecognitionShot[] = [];
+    fixture.componentInstance.shotTaken.subscribe((shot) => shots.push(shot));
+
+    const files = [new File(['a'], 'a.jpg', { type: 'image/jpeg', lastModified: SHOT_AT }), new File(['b'], 'b.jpg', { type: 'image/jpeg', lastModified: SHOT_AT + 250 })];
+    pick(element, files);
+
+    await settle(() => expect(recognize).toHaveBeenCalledOnce());
+    expect(shots).toEqual([{ capturedAt: new Date(SHOT_AT).toISOString(), frames: files }]);
   });
 });
