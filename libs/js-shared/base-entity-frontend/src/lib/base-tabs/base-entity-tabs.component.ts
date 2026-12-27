@@ -37,7 +37,7 @@ import { BaseEntityDescriptorRegistry } from '../base-entity-facade/base-entity-
           [disabled]="store.currentEntity() === undefined"
           (click)="onShowTab(tab)"
           [active]="store.currentTab() === tabName(tab)"
-          >{{ tab.i18nKey | transloco: { entity: entityLabel() } }}</a
+          >{{ tab.i18nKey | transloco: { entity: tabEntityLabel(tab) } }}</a
         >
       }
     </nav>
@@ -125,6 +125,21 @@ export class BaseEntityTabsComponent implements OnDestroy, OnInit {
   // endregion
 
   // region protected, private helper methods
+  /**
+   * The label an extra tab is translated with. An embedded child on display that offers the tab (a Lap's State Machine
+   * tab, say) names the tab for itself; the owner's own tabs keep the owner's name.
+   */
+  protected tabEntityLabel(tab: EntityTabDescriptor): string {
+    const innermost = this.formNavigator.breadcrumb().at(-1);
+    if (innermost && innermost.entityName !== this.entityDescriptor().entityName && innermost.entityId) {
+      const child = this.descriptorRegistry.getDescriptor(innermost.entityName);
+      if (child?.extraTabs.some((childTab) => childTab.segment === tab.segment)) {
+        return translateLabel(this.transloco, child.i18nKey(), child.entityName);
+      }
+    }
+    return this.entityLabel();
+  }
+
   /**
    * Translated entity name fed to the `base_entity.tabs.*` keys as the `entity` parameter. Plain method
    * rather than a computed: the impure `transloco` pipe wrapping it already re-renders on language
