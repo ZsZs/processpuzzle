@@ -10,7 +10,7 @@ import { BaseEntityFormComponent } from './base-form/base-entity-form.component'
 import { unsavedChangesGuard } from './base-form/unsaved-changes/unsaved-changes.guard';
 import { BaseUrlSegments } from './base-form-navigator/base-url-segments';
 import { snakeCaseName } from './base-form-navigator/base-form-navigator.store';
-import { EMBEDDED_ENTITY_ROUTE_DATA_KEY, ENTITY_NAME_ROUTE_DATA_KEY } from './base-form-navigator/entity-route.registry';
+import { EMBEDDED_ENTITY_ROUTE_DATA_KEY, ENTITY_NAME_ROUTE_DATA_KEY, TAB_ENTITY_ROUTE_DATA_KEY } from './base-form-navigator/entity-route.registry';
 import { BaseEntityListComponent } from './base-list/base-entity-list.component';
 import { EmbeddedListScreenComponent } from './base-entity-embedded/embedded-list-screen.component';
 import { contextObjectGuard, CONTEXT_OBJECT_ENTITY_ROUTE_DATA_KEY } from './working-context/context-object.guard';
@@ -37,6 +37,11 @@ export interface EmbeddedChildRoute {
    * embedded children are then also listed straight from the row's address, `<part>/<row key>/<its part>/list`.
    */
   contextRow?: boolean;
+  /**
+   * The child's own extra tabs, such as its State Machine tab, mounted beside its details form under the owner's
+   * address. A thunk, read when the branch is first opened, because the tabs are contributed asynchronously.
+   */
+  extraTabs?: () => Promise<EntityTabDescriptor[]>;
 }
 
 /**
@@ -104,15 +109,18 @@ function extraTabRoute(tab: EntityTabDescriptor): Route {
  * sends the user back to its owner. Mounted under an entity's details route, and under a working context's.
  */
 export function embeddedChildRoute(child: EmbeddedChildRoute, withList = false): Route {
+  const mount = (extraTabs: EntityTabDescriptor[]) =>
+    embeddedEntityRoutes(child.children?.() ?? [], withList, child.contextRow ? child.entityName : undefined, { entityName: child.entityName, extraTabs });
   return {
     path: snakeCaseName(child.entityName),
     data: { [ENTITY_NAME_ROUTE_DATA_KEY]: child.entityName, [EMBEDDED_ENTITY_ROUTE_DATA_KEY]: true },
     providers: [{ provide: ACTIVE_ENTITY_FACADE, useExisting: child.facade }, ...(child.providers ?? [])],
     canActivate: [embeddedAggregateGuard],
     component: EmbeddedEntityHostComponent,
-    loadChildren: () => embeddedEntityRoutes(child.children?.() ?? [], withList, child.contextRow ? child.entityName : undefined),
+    loadChildren: () => (child.extraTabs ? child.extraTabs().then(mount) : mount([])),
   };
 }
+
 
 /**
  * `<entity>/<id>/<part>/list` — the parts of an aggregate listed straight from the aggregate's own address, without
@@ -136,7 +144,12 @@ function contextObjectRoute({ entityName }: ContextObjectRoutes, embeddedChildre
  * are already listed on the form of the entity that contains them, which is also the only place they can
  * be reached from, so a list of its own would be a second door to the same room.
  */
-function embeddedEntityRoutes(embeddedChildren: EmbeddedChildRoute[], withList = false, contextRowEntity?: string): Routes {
+function embeddedEntityRoutes(
+  embeddedChildren: EmbeddedChildRoute[],
+  withList = false,
+  contextRowEntity?: string,
+  tabs?: { entityName: string; extraTabs: EntityTabDescriptor[] },
+): Routes {
   return [
     ...(withList ? [{ path: BaseUrlSegments.ListForm, component: EmbeddedListScreenComponent, canActivate: [embeddedAggregateGuard] }] : []),
     {
@@ -148,6 +161,9 @@ function embeddedEntityRoutes(embeddedChildren: EmbeddedChildRoute[], withList =
       canDeactivate: [unsavedChangesGuard],
       ...(embeddedChildren.length > 0 ? { loadChildren: () => embeddedChildren.map((child) => embeddedChildRoute(child)) } : {}),
     },
+    // An embedded child's own tabs (its State Machine tab, say) sit beside its details form, as an entity's do; the
+    // tab's data names the child, because the outlet above it hands down the owner's descriptor.
+    ...(tabs?.extraTabs ?? []).map((tab) => ({ ...extraTabRoute(tab), data: { [TAB_ENTITY_ROUTE_DATA_KEY]: tabs?.entityName } })),
     ...(contextRowEntity && embeddedChildren.length > 0 ? [contextRowRoute(contextRowEntity, embeddedChildren)] : []),
   ];
 }

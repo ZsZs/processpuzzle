@@ -1,10 +1,11 @@
 import { InjectionToken } from '@angular/core';
 import { Route, Routes } from '@angular/router';
 import { describe, expect, it } from 'vitest';
+import type { EntityTabDescriptor } from './base-entity/base-entity.descriptor';
 import { EmbeddedEntityHostComponent } from './base-entity-embedded/embedded-entity-host.component';
 import { baseEntityRoutes, BASE_ENTITY_ROUTES, EmbeddedChildRoute } from './base-entity.routes';
 import { BaseEntityFormComponent } from './base-form/base-entity-form.component';
-import { EMBEDDED_ENTITY_ROUTE_DATA_KEY, ENTITY_NAME_ROUTE_DATA_KEY } from './base-form-navigator/entity-route.registry';
+import { EMBEDDED_ENTITY_ROUTE_DATA_KEY, ENTITY_NAME_ROUTE_DATA_KEY, TAB_ENTITY_ROUTE_DATA_KEY } from './base-form-navigator/entity-route.registry';
 import { BaseEntityListComponent } from './base-list/base-entity-list.component';
 
 const embeddedComponentFacade = new InjectionToken<never>('EMBEDDED_COMPONENT_FACADE');
@@ -114,6 +115,18 @@ describe('baseEntityRoutes', () => {
     const [child] = expand(detailsRouteOf(routes));
 
     expect(expand(child).map((route) => route.path)).toEqual([':entityId/details']);
+  });
+
+  it("mounts an embedded child's own tabs beside its details route, and names the child in their data", async () => {
+    const stateTab = { segment: 'state-machine', i18nKey: 'state', component: class {} } as unknown as EntityTabDescriptor;
+    const routes = baseEntityRoutes([{ entityName: 'Embedded Component', facade: embeddedComponentFacade, extraTabs: async () => [stateTab] }]);
+
+    const [child] = expand(detailsRouteOf(routes));
+    const branch = (await child.loadChildren?.()) as Routes;
+
+    const tab = branch.find((route) => route.path === ':entityId/state-machine');
+    expect(tab?.component).toBe(stateTab.component);
+    expect(tab?.data).toEqual({ [TAB_ENTITY_ROUTE_DATA_KEY]: 'Embedded Component' });
   });
 
   /**

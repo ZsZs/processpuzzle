@@ -3,6 +3,9 @@ import { Route, RouteConfigLoadEnd, Router, Routes } from '@angular/router';
 
 export const ENTITY_NAME_ROUTE_DATA_KEY = 'entityName';
 
+/** On an extra tab of an embedded child: the child's entity name, since the tab's outlet hands down its owner's descriptor. */
+export const TAB_ENTITY_ROUTE_DATA_KEY = 'tabEntityName';
+
 /** Marks a route branch as an embedded child, which is addressed relative to its owner rather than absolutely. */
 export const EMBEDDED_ENTITY_ROUTE_DATA_KEY = 'embeddedEntity';
 
