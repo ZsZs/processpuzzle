@@ -110,6 +110,8 @@ export class BaseEntityTabsComponent implements OnDestroy, OnInit {
     // A screen of an embedded child on display: a tab the child offers too (its State Machine tab) belongs to the child,
     // so the owner's bar opens it for the row on display rather than for the owner.
     const innermost = this.formNavigator.breadcrumb().at(-1);
+    // DIAGNOSTIC — temporary, do not merge.
+    console.warn('[DIAG tab]', JSON.stringify({ tab: tab.segment, owner: this.entityDescriptor().entityName, breadcrumb: this.formNavigator.breadcrumb(), innermost, lookup: this.descriptorRegistry.getDescriptor(innermost?.entityName)?.entityName ?? null, lookupTabs: this.descriptorRegistry.getDescriptor(innermost?.entityName)?.extraTabs.map((t) => t.segment) ?? null }));
     if (innermost && innermost.entityName !== this.entityDescriptor().entityName && innermost.entityId) {
       const childTabs = this.descriptorRegistry.getDescriptor(innermost.entityName)?.extraTabs ?? [];
       if (childTabs.some((childTab) => childTab.segment === tab.segment)) {
