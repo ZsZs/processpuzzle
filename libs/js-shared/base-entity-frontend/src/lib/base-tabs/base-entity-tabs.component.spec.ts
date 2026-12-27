@@ -73,9 +73,12 @@ describe('BaseEntityTabsComponent', () => {
       const descriptorRegistry = {
         getDescriptor: vi.fn((entityName: string) => (entityName === embeddedDescriptor.entityName ? embeddedDescriptor : undefined)),
       };
-      const { fixture, formNavigator } = await setupContainerComponentTest(BaseEntityTabsComponent, { en: translations }, [
+      const { fixture, component, formNavigator } = await setupContainerComponentTest(BaseEntityTabsComponent, { en: translations }, [
         { provide: BaseEntityDescriptorRegistry, useValue: descriptorRegistry },
       ]);
+
+      const owner = (component as BaseEntityTabsComponent).entityDescriptor();
+      vi.spyOn(owner, 'embeddedAttrFor').mockReturnValue({} as ReturnType<BaseEntityDescriptor['embeddedAttrFor']>);
 
       await formNavigator.navigateToUrl('/test-entity/1/details/embedded-component/embedded_1_1/details');
       fixture.detectChanges();
@@ -83,6 +86,59 @@ describe('BaseEntityTabsComponent', () => {
 
       expect(listLink.nativeElement.textContent.trim()).toBe('Embedded Component - list');
       expect(detailsLink.nativeElement.textContent.trim()).toBe('Embedded Component - details');
+    });
+  });
+
+  describe('with an embedded child on display:', () => {
+    const childTab: EntityTabDescriptor = { segment: TEST_ENTITY_TAB_SEGMENT, i18nKey: 'embedded_component.tabs.preview', component: DummyComponent };
+    const ownerUrl = '/test-entity/1/details';
+    const childUrl = ownerUrl + '/embedded-component/embedded_1_1';
+
+    async function openChildTab() {
+      const embeddedDescriptor = new BaseEntityDescriptor({ attrDescriptors: [], entityName: 'Embedded Component', extraTabs: [childTab] });
+      const descriptorRegistry = { getDescriptor: vi.fn((entityName: string) => (entityName === embeddedDescriptor.entityName ? embeddedDescriptor : undefined)) };
+      const setup = await setupContainerComponentTest(BaseEntityTabsComponent, { en: {} }, [{ provide: BaseEntityDescriptorRegistry, useValue: descriptorRegistry }]);
+      const owner = (setup.component as BaseEntityTabsComponent).entityDescriptor();
+      vi.spyOn(owner, 'embeddedAttrFor').mockReturnValue({} as ReturnType<BaseEntityDescriptor['embeddedAttrFor']>);
+
+      await setup.formNavigator.navigateToUrl(`${childUrl}/${TEST_ENTITY_TAB_SEGMENT}`);
+      setup.fixture.detectChanges();
+      return { ...setup, component: setup.component as BaseEntityTabsComponent };
+    }
+
+    it('offers the tabs of the child and marks the open one', async () => {
+      const { fixture } = await openChildTab();
+      const links = fixture.debugElement.queryAll(By.css('a[mat-tab-link]'));
+
+      expect(links).toHaveLength(3);
+      expect(links[1].nativeElement.getAttribute('aria-disabled')).toBe('false');
+      expect(links[2].nativeElement.getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('opens the details form of the child from its extra tab', async () => {
+      const { component, formNavigator } = await openChildTab();
+
+      await component.onShowDetails();
+
+      expect(formNavigator.determineCurrentUrl()).toBe(childUrl + '/details');
+    });
+
+    it('opens the list of the child below an owner that can be a context object', async () => {
+      const { component, formNavigator } = await openChildTab();
+      Reflect.set(component.entityDescriptor(), 'canContextObject', true);
+      const navigateToUrl = vi.spyOn(formNavigator, 'navigateToUrl').mockResolvedValue();
+
+      await component.onShowList();
+
+      expect(navigateToUrl).toHaveBeenCalledWith('/test-entity/1/embedded-component/list');
+    });
+
+    it('goes to the form of the owner for the list of a child that has no list screen', async () => {
+      const { component, formNavigator } = await openChildTab();
+
+      await component.onShowList();
+
+      expect(formNavigator.determineCurrentUrl()).toBe(ownerUrl);
     });
   });
 

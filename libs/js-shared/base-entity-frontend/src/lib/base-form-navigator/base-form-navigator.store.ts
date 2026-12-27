@@ -298,7 +298,8 @@ export const BaseFormNavigatorSingletonStore = signalStore(
      */
     function determineBaseUrl(entityName?: string): string {
       determineActiveRouteSegment();
-      const level = store.breadcrumb().find((candidate) => candidate.entityName === entityName);
+      // Innermost first: a child that nests inside itself appears once per level.
+      const level = [...store.breadcrumb()].reverse().find((candidate) => candidate.entityName === entityName);
       if (level) return level.baseUrl;
 
       const currentUrl = determineCurrentUrl();
