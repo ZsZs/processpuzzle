@@ -131,7 +131,7 @@ export { BaseFormHostDirective } from './lib/base-form/base-form-host.directive'
 export { BaseFormNavigatorSingletonStore, BaseFormNavigatorStore, RouteSegments, snakeCaseName, type NavigationState } from './lib/base-form-navigator/base-form-navigator.store';
 export { routingRequestGuard } from './lib/base-form-navigator/routing-request.guard';
 export { NavigatorCommand, type NavigationPayload } from './lib/base-form-navigator/navigation-payload';
-export { EntityRouteRegistry, ENTITY_NAME_ROUTE_DATA_KEY, EMBEDDED_ENTITY_ROUTE_DATA_KEY } from './lib/base-form-navigator/entity-route.registry';
+export { EntityRouteRegistry, ENTITY_NAME_ROUTE_DATA_KEY, EMBEDDED_ENTITY_ROUTE_DATA_KEY, TAB_ENTITY_ROUTE_DATA_KEY } from './lib/base-form-navigator/entity-route.registry';
 export { provideEntityRouteRegistry } from './lib/base-form-navigator/entity-route-registry.providers';
 export { FlexboxDescriptor, FlexDirection } from './lib/base-entity/flexboxDescriptor';
 export { Entity, type EntityOptions, getEntityOptions, Id, getEntityIds } from './lib/base-entity/decorators/entity.decorator';

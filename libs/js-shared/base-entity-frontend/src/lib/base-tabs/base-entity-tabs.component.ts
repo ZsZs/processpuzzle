@@ -107,6 +107,17 @@ export class BaseEntityTabsComponent implements OnDestroy, OnInit {
   async onShowTab(tab: EntityTabDescriptor) {
     if (this.formNavigator.activeTabSegment() === tab.segment) return;
 
+    // A screen of an embedded child on display: a tab the child offers too (its State Machine tab) belongs to the child,
+    // so the owner's bar opens it for the row on display rather than for the owner.
+    const innermost = this.formNavigator.breadcrumb().at(-1);
+    if (innermost && innermost.entityName !== this.entityDescriptor().entityName && innermost.entityId) {
+      const childTabs = this.descriptorRegistry.getDescriptor(innermost.entityName)?.extraTabs ?? [];
+      if (childTabs.some((childTab) => childTab.segment === tab.segment)) {
+        await this.formNavigator.navigateToTab(innermost.entityName, innermost.entityId, tab.segment);
+        return;
+      }
+    }
+
     const id = this.selectedEntityId() ?? BaseUrlSegments.NewEntity;
     await this.formNavigator.navigateToTab(this.entityDescriptor().entityName, id, tab.segment);
     this.store.tabIsActive(this.tabName(tab));
