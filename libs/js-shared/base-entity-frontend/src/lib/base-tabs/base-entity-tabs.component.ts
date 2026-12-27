@@ -126,15 +126,26 @@ export class BaseEntityTabsComponent implements OnDestroy, OnInit {
 
   // region protected, private helper methods
   /**
-   * Translated entity name fed to the `base_entity.tabs.*` keys as the `entity` parameter. Plain method
-   * rather than a computed: the impure `transloco` pipe wrapping it already re-renders on language
-   * switch, and the translation is not a signal dependency.
+   * The entity name the whole tab bar is labelled with, decided once for every tab. When the screen open is one of an
+   * embedded child's tabs (a Lap's State Machine tab), the bar names that child; otherwise it names the owner.
    */
   protected entityLabel(): string {
     const owner = this.entityDescriptor();
+    const child = this.openEmbeddedChild();
+    if (child) return translateLabel(this.transloco, child.i18nKey(), child.entityName);
+
     const displayedEntityName = this.hostedTab() ? owner.entityName : (this.formNavigator.breadcrumb().at(-1)?.entityName ?? owner.entityName);
     const descriptor = displayedEntityName === owner.entityName ? owner : this.descriptorRegistry.getDescriptor(displayedEntityName);
     return translateLabel(this.transloco, descriptor?.i18nKey(), descriptor?.entityName ?? displayedEntityName);
+  }
+
+  /** The embedded child on display, when the open screen is one of its extra tabs. */
+  private openEmbeddedChild(): BaseEntityDescriptor | undefined {
+    const innermost = this.formNavigator.breadcrumb().at(-1);
+    if (!innermost || innermost.entityName === this.entityDescriptor().entityName || !innermost.entityId) return undefined;
+    const activeSegment = this.formNavigator.activeTabSegment();
+    const child = this.descriptorRegistry.getDescriptor(innermost.entityName);
+    return child?.extraTabs.some((tab) => tab.segment === activeSegment) ? child : undefined;
   }
 
   /** Name this tab is tracked under in the store, in the same `<entity> - <what>` shape as the two generic ones. */
