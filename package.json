@@ -230,7 +230,7 @@
     "@types/big.js": "^7.0.0",
     "@types/node-fetch": "^2.6.13",
     "acorn": "^8.19.0",
-    "angular-auth-oidc-client": "^22.0.2",
+    "angular-auth-oidc-client": "^22.0.3",
     "big.js": "^7.0.1",
     "build-url-ts": "^6.3.0",
     "clipboard": "^2.0.11",
