@@ -90,6 +90,12 @@ export class BaseEntityTabsComponent implements OnDestroy, OnInit {
 
   // region event handlers
   async onShowDetails() {
+    // With a Lap on display its Details tab opens the Lap's own form, under the same name the bar carries.
+    const innermost = this.formNavigator.breadcrumb().at(-1);
+    if (this.openEmbeddedChild() && innermost) {
+      await this.formNavigator.navigateToUrl(innermost.url);
+      return;
+    }
     if (this.formNavigator.activeRouteSegment() != RouteSegments.DETAILS_ROUTE) {
       const id = this.selectedEntityId() ?? BaseUrlSegments.NewEntity;
       await this.formNavigator.navigateToDetails(this.entityDescriptor().entityName, id);
@@ -139,13 +145,11 @@ export class BaseEntityTabsComponent implements OnDestroy, OnInit {
     return translateLabel(this.transloco, descriptor?.i18nKey(), descriptor?.entityName ?? displayedEntityName);
   }
 
-  /** The embedded child on display, when the open screen is one of its extra tabs. */
+  /** The embedded child on display, while its row is the screen open. */
   private openEmbeddedChild(): BaseEntityDescriptor | undefined {
     const innermost = this.formNavigator.breadcrumb().at(-1);
     if (!innermost || innermost.entityName === this.entityDescriptor().entityName || !innermost.entityId) return undefined;
-    const activeSegment = this.formNavigator.activeTabSegment();
-    const child = this.descriptorRegistry.getDescriptor(innermost.entityName);
-    return child?.extraTabs.some((tab) => tab.segment === activeSegment) ? child : undefined;
+    return this.descriptorRegistry.getDescriptor(innermost.entityName);
   }
 
   /** Name this tab is tracked under in the store, in the same `<entity> - <what>` shape as the two generic ones. */
