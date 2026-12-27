@@ -34,6 +34,7 @@ export const contextObjectGuard: CanActivateFn = async (route, state) => {
 
   const remembered = id === UNKNOWN_CONTEXT_OBJECT_ID ? service.lastId(name) : undefined;
   if (remembered && (await service.load(name, remembered))) {
+    navigator.resolveRoutingRequest(state.url, remembered);
     return router.parseUrl(withId(state.url, id, remembered));
   }
 

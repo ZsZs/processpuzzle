@@ -25,6 +25,7 @@ const RACES = [
 
 class RaceFacadeStub {
   readonly store = {
+    clearCurrentEntity: vi.fn(),
     entities: signal(RACES.slice(0, 1)),
     reload: vi.fn(async (id: string) => {
       const found = RACES.find((race) => race.id === id);
@@ -87,6 +88,13 @@ describe('a context object: the aggregate as its own context', () => {
     expect(service().current('race')).toMatchObject({ id: 'r1', url: '/races/r1' });
     expect(service().definitionOf('race')).toMatchObject({ entityName: 'Race', aggregate: true });
     expect(service().lastId('race')).toBe('r1');
+  });
+
+  it('tells a context the application declares apart from its address, which is still the own one of the object', async () => {
+    service().register([{ name: 'race', entityName: 'Race' }]);
+    await RouterTestingHarness.create('/races/r1/scores/list');
+
+    expect(service().current('race')).toMatchObject({ id: 'r1', aggregate: true });
   });
 
   it('lands the aggregate on its first embedded list', async () => {

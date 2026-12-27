@@ -82,7 +82,7 @@ export function readEmbeddedBreadcrumb(snapshot: ActivatedRouteSnapshot | null):
     const deepestLevel = levels[levels.length - 1];
     if (typeof entityName === 'string' && entityName.length > 0 && (deepestLevel?.entityName !== entityName || deepestLevel.entityId !== undefined)) {
       const workingContext = contextOf(current);
-      levels.push({ entityName, entityId: undefined, url, baseUrl: url, ...(workingContext === undefined ? {} : { workingContext }) });
+      levels.push({ entityName, entityId: undefined, url, baseUrl: url + prefixOf(current), ...(workingContext === undefined ? {} : { workingContext }) });
     }
 
     url += segmentsOf(current);
@@ -134,6 +134,18 @@ function declaresEntityId(snapshot: ActivatedRouteSnapshot): boolean {
 function contextOf(snapshot: ActivatedRouteSnapshot): string | undefined {
   const name = snapshot.routeConfig?.data?.[WORKING_CONTEXT_ROUTE_DATA_KEY];
   return typeof name === 'string' && snapshot.routeConfig?.path?.includes(':' + WORKING_CONTEXT_ID_PARAM) ? name : undefined;
+}
+
+/**
+ * What a route that declares an entity puts in front of the entity's own segment. An application may mount an entity's
+ * screens on one route of several segments (`race/:race/registration`): the race belongs to the address the entity's list
+ * and forms are built on, so leaving it out would lead from the registrations of one race to those of all. A route ending
+ * in a parameter (`ctx/<name>/:contextId`) has no segment of the entity's own, and contributes nothing.
+ */
+function prefixOf(snapshot: ActivatedRouteSnapshot): string {
+  const ownSegment = snapshot.routeConfig?.path?.split('/').at(-1);
+  if (!ownSegment || ownSegment.startsWith(':')) return '';
+  return (snapshot.url ?? []).slice(0, -1).map((segment) => '/' + segment.path).join('');
 }
 
 /** This route's own contribution to the URL — empty for a componentless or path-less route. */

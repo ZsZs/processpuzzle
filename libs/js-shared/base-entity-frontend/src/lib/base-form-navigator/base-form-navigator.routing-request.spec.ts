@@ -20,7 +20,7 @@ describe('BaseFormNavigatorSingletonStore — routing request', () => {
   let store: InstanceType<typeof BaseFormNavigatorSingletonStore>;
 
   beforeEach(async () => {
-    sessionStorage.removeItem(ROUTING_REQUEST_STORAGE_KEY);
+    sessionStorage.clear();
     await TestBed.configureTestingModule({
       providers: [
         provideLocationMocks(),
@@ -145,6 +145,62 @@ describe('BaseFormNavigatorSingletonStore — routing request', () => {
     expect(store.routingRequest()?.chosen).toEqual([{ index: 1, id: 'R-1' }]);
   });
 
+  it('ends a finished request when a tab opens the list of one of its chosen objects', async () => {
+    await store.startRoutingRequest('/race/unknown/lap/unknown/participant/list');
+    await store.chooseRoutingContext('R-1');
+    await store.chooseRoutingContext('L-2');
+
+    await store.navigateToUrl('/race/R-1/lap/list');
+
+    expect(store.routingRequest()).toBeUndefined();
+  });
+
+  it('keeps a request whose own target is the list being opened', async () => {
+    await store.startRoutingRequest('/race/unknown/lap/list');
+    await store.chooseRoutingContext('R-1');
+    await store.navigateToUrl('/race/R-1/state');
+    await store.navigateToUrl('/race/R-1/lap/list');
+
+    expect(store.routingRequest()).toBeDefined();
+  });
+
+  it('keeps the request while the navigator shows a record outside its chain', async () => {
+    await store.startRoutingRequest('/race/unknown/registration/list');
+    await store.chooseRoutingContext('R-1');
+    await store.navigateToUrl('/home');
+
+    expect(store.routingRequest()).toBeDefined();
+  });
+
+  it('keeps the request while a list is open only to pick a value for a form', async () => {
+    await store.startRoutingRequest('/race/unknown/registration/list');
+    store.beginRoundTrip();
+    await store.navigateToUrl('/registration/list');
+
+    expect(store.routingRequest()).toBeDefined();
+  });
+
+  it('replaces a chosen object, dropping the choices below it', async () => {
+    await store.startRoutingRequest('/race/unknown/lap/unknown/participant/list');
+    await store.chooseRoutingContext('R-1');
+    await store.chooseRoutingContext('L-2');
+
+    expect(await store.rechooseRoutingContext('race', 'R-9')).toBe(true);
+
+    expect(router.url).toBe('/race/R-9/lap/list');
+    expect(store.routingRequest()?.chosen).toEqual([{ index: 1, id: 'R-9' }]);
+  });
+
+  it('asks again for a chosen object that is cleared', async () => {
+    await store.startRoutingRequest('/race/unknown/registration/list');
+    await store.chooseRoutingContext('R-1');
+
+    expect(await store.rechooseRoutingContext('race')).toBe(true);
+
+    expect(router.url).toBe('/race/list');
+    expect(store.routingRequest()?.chosen).toEqual([]);
+  });
+
   it('replaces a finished request when another routing is requested', async () => {
     await store.startRoutingRequest('/race/unknown/registration/list');
     await store.chooseRoutingContext('R-1');
@@ -200,10 +256,7 @@ describe('BaseFormNavigatorSingletonStore — routing request', () => {
 
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
-      providers: [
-        provideLocationMocks(),
-        provideRouter([{ path: 'race/:id/workflow', component: DummyComponent }]),
-      ],
+      providers: [provideLocationMocks(), provideRouter([{ path: 'race/:id/workflow', component: DummyComponent }])],
     }).compileComponents();
     const refreshedStore = TestBed.inject(BaseFormNavigatorSingletonStore);
     const refreshedRouter = TestBed.inject(Router);
@@ -214,7 +267,78 @@ describe('BaseFormNavigatorSingletonStore — routing request', () => {
 });
 
 describe('BaseFormNavigatorSingletonStore — refreshed page', () => {
-  beforeEach(() => sessionStorage.removeItem(ROUTING_REQUEST_STORAGE_KEY));
+  beforeEach(() => sessionStorage.clear());
+
+  /** A page load with a request waiting for a race, last seen on `lastUrl`. */
+  async function loadPage(url: string, lastUrl: string) {
+    sessionStorage.setItem(ROUTING_REQUEST_STORAGE_KEY, JSON.stringify({ segments: ['race', 'unknown', 'registration', 'list'], chosen: [] }));
+    sessionStorage.setItem('pp.baseFormNavigator.routingRequestUrl', lastUrl);
+    TestBed.configureTestingModule({
+      providers: [provideLocationMocks(), provideRouter(['club/:id/details', 'race/list', 'race/:id/lap/list'].map((path) => ({ path, component: DummyComponent })))],
+    });
+    const store = TestBed.inject(BaseFormNavigatorSingletonStore);
+    await TestBed.inject(Router).navigateByUrl(url);
+    return store;
+  }
+
+  it('keeps the request when a page outside its chain is refreshed', async () => {
+    expect((await loadPage('/club/C-1/details', '/club/C-1/details')).routingRequest()).toBeDefined();
+  });
+
+  it('keeps the request when the list offering the choice is refreshed', async () => {
+    expect((await loadPage('/race/list', '/race/list')).routingRequest()).toBeDefined();
+  });
+
+  it('ends the request when another list is typed into the same browser tab', async () => {
+    expect((await loadPage('/race/R-1/lap/list', '/race/list')).routingRequest()).toBeUndefined();
+  });
+
+  describe('on an entity mounted below a context object by one route, race/:race/registration', () => {
+    async function openRegistrations() {
+      const screens = (path: string, data: Record<string, unknown> = {}) => ({
+        path,
+        data: { entityName: 'Registration', ...data },
+        children: [
+          { path: 'list', component: DummyComponent },
+          { path: ':entityId/details', component: DummyComponent },
+          { path: ':entityId/states', component: DummyComponent },
+        ],
+      });
+      TestBed.configureTestingModule({
+        providers: [provideLocationMocks(), provideRouter([{ path: 'race/list', component: DummyComponent }, screens('race/:race/registration', { filterByContext: 'race' }), screens('registration')])],
+      });
+      const store = TestBed.inject(BaseFormNavigatorSingletonStore);
+      store.registerTabSegments(['states']);
+      return { store, router: TestBed.inject(Router) };
+    }
+
+    it('keeps the race and the request from the list to the details, the state tab and back', async () => {
+      const { store, router } = await openRegistrations();
+      await store.startRoutingRequest('/race/unknown/registration/list');
+      await store.chooseRoutingContext('R-1');
+
+      await store.navigateToDetails('Registration', 'G-1');
+      expect(router.url).toBe('/race/R-1/registration/G-1/details');
+      await store.navigateToTab('Registration', 'G-1', 'states');
+      expect(router.url).toBe('/race/R-1/registration/G-1/states');
+      await store.navigateToList('Registration');
+
+      expect(router.url).toBe('/race/R-1/registration/list');
+      expect(store.routingRequest()?.chosen).toEqual([{ index: 1, id: 'R-1' }]);
+    });
+
+    it('restores the request from a link to a record, and keeps it on the way to the list', async () => {
+      const { store, router } = await openRegistrations();
+      await router.navigateByUrl('/race/R-1/registration/G-1/details');
+      expect(store.routingRequest()?.chosen).toEqual([{ index: 1, id: 'R-1' }]);
+
+      await store.navigateToList('Registration');
+
+      expect(router.url).toBe('/race/R-1/registration/list');
+      expect(store.routingRequest()).toBeDefined();
+    });
+  });
+
   it('restores the request of a filtered list from its URL on the first navigation', async () => {
     TestBed.configureTestingModule({
       providers: [
