@@ -1,6 +1,7 @@
 package com.processpuzzle.state.usecase;
 
 import com.processpuzzle.core.definition.Channel;
+import com.processpuzzle.core.tenancy.DataSpaceDirectory;
 import com.processpuzzle.state.domain.DiagramDefinition;
 import com.processpuzzle.state.domain.DiagramDefinitionKey;
 import com.processpuzzle.state.domain.DiagramDefinitionRepository;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -140,6 +142,48 @@ class DiagramDefinitionUseCasesTest {
                 .isInstanceOf(DiagramDefinitionNotFoundException.class)
                 .hasMessageContaining(ENTITY)
                 .hasMessageContaining(ORG);
+    }
+
+    /** A released read of a machine the organization does not define is drawn with the released layout of its common. */
+    @Test
+    void find_shouldFallBackToTheCommonsReleasedLayoutForAMachineTheOrganizationDoesNotDefine() {
+        String common = "common-1";
+        DiagramDefinition commonLayout = layout("released");
+        DataSpaceDirectory directory = mock(DataSpaceDirectory.class);
+        when(directory.commonsOf(ORG)).thenReturn(java.util.Set.of(common));
+        when(repository.findByOrgKeyAndEntityNameAndChannel(ORG, ENTITY, Channel.RELEASED)).thenReturn(Optional.empty());
+        when(stateMachineRepository.existsByOrgKeyAndEntityNameAndChannel(ORG, ENTITY, Channel.RELEASED)).thenReturn(false);
+        when(repository.findByOrgKeyAndEntityNameAndChannel(common, ENTITY, Channel.RELEASED)).thenReturn(Optional.of(commonLayout));
+        FindDiagramDefinition withCommons = new FindDiagramDefinition(repository, stateMachineRepository, providerOf(directory));
+
+        assertThat(withCommons.execute(ORG, ENTITY, Channel.RELEASED)).isSameAs(commonLayout);
+    }
+
+    @Test
+    void find_shouldNotFallBackWhenTheOrganizationDefinesTheMachineItself() {
+        DataSpaceDirectory directory = mock(DataSpaceDirectory.class);
+        when(repository.findByOrgKeyAndEntityNameAndChannel(ORG, ENTITY, Channel.RELEASED)).thenReturn(Optional.empty());
+        when(stateMachineRepository.existsByOrgKeyAndEntityNameAndChannel(ORG, ENTITY, Channel.RELEASED)).thenReturn(true);
+        FindDiagramDefinition withCommons = new FindDiagramDefinition(repository, stateMachineRepository, providerOf(directory));
+
+        assertThatThrownBy(() -> withCommons.execute(ORG, ENTITY, Channel.RELEASED)).isInstanceOf(DiagramDefinitionNotFoundException.class);
+    }
+
+    @Test
+    void find_shouldNeverFallBackForADraftRead() {
+        DataSpaceDirectory directory = mock(DataSpaceDirectory.class);
+        when(repository.findByOrgKeyAndEntityNameAndChannel(ORG, ENTITY, Channel.DRAFT)).thenReturn(Optional.empty());
+        FindDiagramDefinition withCommons = new FindDiagramDefinition(repository, stateMachineRepository, providerOf(directory));
+
+        assertThatThrownBy(() -> withCommons.execute(ORG, ENTITY, Channel.DRAFT)).isInstanceOf(DiagramDefinitionNotFoundException.class);
+        verify(directory, never()).commonsOf(any());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ObjectProvider<DataSpaceDirectory> providerOf(DataSpaceDirectory directory) {
+        ObjectProvider<DataSpaceDirectory> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(directory);
+        return provider;
     }
 
     // ── find all ───────────────────────────────────────────────
