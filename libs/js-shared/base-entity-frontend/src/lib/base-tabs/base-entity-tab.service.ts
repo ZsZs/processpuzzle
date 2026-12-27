@@ -5,11 +5,10 @@ import { aggregateChainOf, EmbeddedBreadcrumbLevel } from '../base-entity-embedd
 import { BaseFormNavigatorSingletonStore, RouteSegments, snakeCaseName } from '../base-form-navigator/base-form-navigator.store';
 import { BaseUrlSegments } from '../base-form-navigator/base-url-segments';
 
-/** A section of an entity's screens: its list, its details form, or the segment of one of its extra tabs. */
-export type EntityTabSection = string;
+/** A section of an entity's screens is its list, its details form, or the segment of one of its extra tabs. */
 
-export const LIST_SECTION: EntityTabSection = BaseUrlSegments.ListForm;
-export const DETAILS_SECTION: EntityTabSection = BaseUrlSegments.DetailsForm;
+export const LIST_SECTION: string = BaseUrlSegments.ListForm;
+export const DETAILS_SECTION: string = BaseUrlSegments.DetailsForm;
 
 /** The entity a tab bar is about: the one the bar is mounted for, or the embedded child of it that is on display. */
 export interface EntityTabSubject {
@@ -53,13 +52,13 @@ export class BaseEntityTabService {
   }
 
   /** Every section but the list needs a row: the owner's current one, or the embedded child's named in the URL. */
-  isAvailable(subject: EntityTabSubject, section: EntityTabSection, hasCurrentEntity: boolean): boolean {
+  isAvailable(subject: EntityTabSubject, section: string, hasCurrentEntity: boolean): boolean {
     if (section === LIST_SECTION) return true;
     return subject.level ? subject.level.entityId !== undefined : hasCurrentEntity;
   }
 
   /** The section on display, `undefined` when the URL names none this bar knows. */
-  activeSectionOf(owner: BaseEntityDescriptor): EntityTabSection | undefined {
+  activeSectionOf(owner: BaseEntityDescriptor): string | undefined {
     const subject = this.subjectOf(owner);
     const segment = this.formNavigator.activeRouteSegment();
 
@@ -78,7 +77,7 @@ export class BaseEntityTabService {
     return LIST_SECTION;
   }
 
-  async open(owner: BaseEntityDescriptor, section: EntityTabSection, currentOwnerId: string | undefined): Promise<void> {
+  async open(owner: BaseEntityDescriptor, section: string, currentOwnerId: string | undefined): Promise<void> {
     const subject = this.subjectOf(owner);
 
     if (section === LIST_SECTION) {

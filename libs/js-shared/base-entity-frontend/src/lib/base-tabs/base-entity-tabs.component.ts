@@ -10,7 +10,7 @@ import { BaseEntity } from '../base-entity/base-entity';
 import { BaseEntityStoreApi } from '../base-entity-store/base-entity.store';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { translateLabel } from '../i18n/entity-label.pipe';
-import { BaseEntityTabService, DETAILS_SECTION, EntityTabSection, LIST_SECTION } from './base-entity-tab.service';
+import { BaseEntityTabService, DETAILS_SECTION, LIST_SECTION } from './base-entity-tab.service';
 
 @Component({
   selector: 'base-entity-tabs',
@@ -108,7 +108,7 @@ export class BaseEntityTabsComponent implements OnDestroy, OnInit {
     return this.tabService.extraTabsOf(this.subject());
   }
 
-  protected isAvailable(section: EntityTabSection): boolean {
+  protected isAvailable(section: string): boolean {
     return this.tabService.isAvailable(this.subject(), section, this.store.currentEntity() !== undefined);
   }
 
@@ -119,11 +119,11 @@ export class BaseEntityTabsComponent implements OnDestroy, OnInit {
   }
 
   /** Name a tab is tracked under in the store. */
-  protected tabName(section: EntityTabSection): string {
+  protected tabName(section: string): string {
     return this.entityDescriptor().entityName + ' - ' + section;
   }
 
-  private async open(section: EntityTabSection) {
+  private async open(section: string) {
     await this.tabService.open(this.entityDescriptor(), section, this.store.currentId());
   }
 
