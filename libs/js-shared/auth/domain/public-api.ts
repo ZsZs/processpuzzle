@@ -12,4 +12,5 @@ export { RegistrationError, RegistrationService, type RegistrationRequest } from
 export { User } from './user/user';
 export { isIdentityProviderRole, ROLE_DESCRIPTION_SOURCE, type RoleDescription, type RoleDescriptionSource } from './user/role-description';
 export { provideRoleCatalogSuggestions, RoleCatalogService } from './service/role-catalog.service';
+export { ORGANIZATION_MEMBER_SUGGESTIONS, OrganizationMemberService, provideOrganizationMemberSuggestions } from './service/organization-member.service';
 export { SelfServiceRolesError, SelfServiceRolesService, type SelectableRole, type SelfServiceRoles } from './service/self-service-roles.service';
