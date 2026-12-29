@@ -146,6 +146,7 @@ public class EntityDefinitionMapper {
             .asOfAttribute(input.getAsOfAttribute())
             .snapshotFields(input.getSnapshotFields() == null ? java.util.List.of() : java.util.List.copyOf(input.getSnapshotFields()))
             .linkedEntityLabel(blankToNull(input.getLinkedEntityLabel()))
+            .suggestionSource(blankToNull(input.getSuggestionSource()))
             .isLinkToDetails(Boolean.TRUE.equals(input.getIsLinkToDetails()))
             .hideInTable(Boolean.TRUE.equals(input.getHideInTable()))
             .defaultAvatar(input.getDefaultAvatar())
@@ -238,6 +239,7 @@ public class EntityDefinitionMapper {
         model.setSnapshotFields(attribute.getSnapshotFields() == null || attribute.getSnapshotFields().isEmpty()
                 ? null : new java.util.ArrayList<>(attribute.getSnapshotFields()));
         model.setLinkedEntityLabel(attribute.getLinkedEntityLabel());
+        model.setSuggestionSource(attribute.getSuggestionSource());
         model.setIsLinkToDetails(attribute.isLinkToDetails());
         model.setHideInTable(attribute.isHideInTable());
         model.setDefaultAvatar(attribute.getDefaultAvatar());

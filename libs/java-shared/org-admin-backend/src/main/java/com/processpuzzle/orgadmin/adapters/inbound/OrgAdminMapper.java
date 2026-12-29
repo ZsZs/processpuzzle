@@ -1,7 +1,9 @@
 package com.processpuzzle.orgadmin.adapters.inbound;
 
+import com.processpuzzle.orgadmin.model.OrganizationMember;
 import com.processpuzzle.orgadmin.model.OrganizationRole;
 import com.processpuzzle.orgadmin.model.OrganizationUser;
+import com.processpuzzle.orgadmin.usecases.inbound.FindOrganizationMembers;
 import com.processpuzzle.orgadmin.model.OrganizationUserInvite;
 import com.processpuzzle.orgadmin.model.OrganizationUserUpdate;
 import com.processpuzzle.orgadmin.model.PageOfOrganizationUser;
@@ -67,6 +69,16 @@ public class OrgAdminMapper {
 
     public List<OrganizationRole> toRoleList(List<DirectoryRole> roles) {
         return roles.stream().map(this::toModel).toList();
+    }
+
+    public List<OrganizationMember> toMemberList(List<FindOrganizationMembers.Member> members) {
+        return members.stream().map(member -> {
+            OrganizationMember model = new OrganizationMember();
+            model.setEmail(member.email());
+            model.setFirstName(member.firstName());
+            model.setLastName(member.lastName());
+            return model;
+        }).toList();
     }
 
     public UserDirectoryPort.NewUser toNewUser(OrganizationUserInvite input) {

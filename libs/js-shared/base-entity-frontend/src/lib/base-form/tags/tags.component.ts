@@ -1,7 +1,6 @@
 import { COMMA, ENTER } from '@angular/cdk/keycodes';
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, of } from 'rxjs';
 import { BaseFormControlComponent } from '../base-form-control.component';
 import { BaseEntity } from '../../base-entity/base-entity';
 import { ReactiveFormsModule } from '@angular/forms';
@@ -10,7 +9,7 @@ import { MatChipEditedEvent, MatChipGrid, MatChipInput, MatChipInputEvent, MatCh
 import { MatAutocomplete, MatAutocompleteSelectedEvent, MatAutocompleteTrigger, MatOption } from '@angular/material/autocomplete';
 import { MatIcon } from '@angular/material/icon';
 import { EntityLabelPipe } from '../../i18n/entity-label.pipe';
-import { TAG_SUGGESTION_SOURCES } from './tag-suggestions';
+import { offeredValues, suggestionsFor, TAG_SUGGESTION_SOURCES } from './tag-suggestions';
 
 @Component({
   selector: 'base-tags',
@@ -85,13 +84,8 @@ export class TagsComponent<Entity extends BaseEntity> extends BaseFormControlCom
   private readonly suggested = signal<readonly string[]>([]);
 
   ngOnInit(): void {
-    const source = this.sources.find((candidate) => candidate.key === this.config().tagSuggestions);
-    source
-      ?.suggestions()
-      .pipe(
-        catchError(() => of([] as readonly string[])),
-        takeUntilDestroyed(this.destroyRef),
-      )
+    suggestionsFor(this.sources, this.config().tagSuggestions)
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((values) => this.suggested.set(values));
   }
 
@@ -102,8 +96,7 @@ export class TagsComponent<Entity extends BaseEntity> extends BaseFormControlCom
    * needs no source bound by the application.
    */
   suggestions(): readonly string[] {
-    const own = (this.config().getSelectables() ?? []).map((selectable) => String(selectable.value));
-    return [...new Set([...own, ...this.suggested()])];
+    return offeredValues(this.config().getSelectables() ?? [], this.suggested());
   }
 
   /** The suggestions not yet picked that match what is being typed. */

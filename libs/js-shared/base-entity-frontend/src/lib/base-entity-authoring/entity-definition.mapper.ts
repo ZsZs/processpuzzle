@@ -30,6 +30,7 @@ interface EntityAttributeDto {
   dateFormat?: DateFormat;
   linkedEntityType?: string;
   linkedEntityLabel?: string;
+  suggestionSource?: string;
   isLinkToDetails?: boolean;
   hideInTable?: boolean;
   autosizeColumn?: boolean;
@@ -178,6 +179,7 @@ function toAttribute(dto: EntityAttributeDto): EntityAttributeDefinition {
     timeStyle: dto.dateFormat?.timeStyle,
     linkedEntityType: dto.linkedEntityType,
     linkedEntityLabel: dto.linkedEntityLabel,
+    suggestionSource: dto.suggestionSource,
     isLinkToDetails: dto.isLinkToDetails,
     hideInTable: dto.hideInTable,
     autosizeColumn: dto.autosizeColumn,
@@ -219,6 +221,7 @@ function fromAttribute(attribute: EntityAttributeDefinition): EntityAttributeDto
     dateFormat: dateFormatOf(attribute),
     linkedEntityType: attribute.linkedEntityType,
     ...(attribute.linkedEntityLabel?.trim() ? { linkedEntityLabel: attribute.linkedEntityLabel.trim() } : {}),
+    ...(attribute.suggestionSource?.trim() ? { suggestionSource: attribute.suggestionSource.trim() } : {}),
     isLinkToDetails: attribute.isLinkToDetails ?? false,
     hideInTable: attribute.hideInTable ?? false,
     autosizeColumn: attribute.autosizeColumn ?? false,

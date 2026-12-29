@@ -124,6 +124,9 @@ public class BaseEntityAttribute {
      */
     private String linkedEntityLabel;
 
+    /** For a DROPDOWN: the key of the suggestion source whose values the control offers; null for a static list. */
+    private String suggestionSource;
+
     /** Marks the attribute used as this entity's display title (frontend componentIdentification()). */
     @Builder.Default
     private boolean isLinkToDetails = false;
@@ -220,6 +223,7 @@ public class BaseEntityAttribute {
         this.asOfAttribute = source.asOfAttribute;
         this.snapshotFields = source.snapshotFields == null ? new java.util.ArrayList<>() : new java.util.ArrayList<>(source.snapshotFields);
         this.linkedEntityLabel = source.linkedEntityLabel;
+        this.suggestionSource = source.suggestionSource;
         this.isLinkToDetails = source.isLinkToDetails;
         this.hideInTable = source.hideInTable;
         this.defaultAvatar = source.defaultAvatar;
