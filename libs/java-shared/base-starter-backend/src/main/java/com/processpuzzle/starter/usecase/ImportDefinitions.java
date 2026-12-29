@@ -162,7 +162,7 @@ public class ImportDefinitions {
     private List<KindPlan> plan(String orgKey, StarterBundle bundle, Scope scope, List<ImportReport.Error> errors) {
         Map<String, List<String>> filesByKind = new LinkedHashMap<>();
         bundle.manifest().contents().forEach((group, files) -> {
-            if (ContentGroups.RECORDS.equals(group)) {
+            if (ContentGroups.RECORDS.equals(group) || ContentGroups.CALENDAR_DEFINITIONS.equals(group)) {
                 return;
             }
             Optional<String> kind = ContentGroups.kindOf(group);
@@ -234,6 +234,9 @@ public class ImportDefinitions {
         List<String> warnings = new ArrayList<>();
         if (!manifest.contents().getOrDefault(ContentGroups.RECORDS, List.of()).isEmpty()) {
             warnings.add("The file's records are not imported here; records have their own import.");
+        }
+        if (!manifest.contents().getOrDefault(ContentGroups.CALENDAR_DEFINITIONS, List.of()).isEmpty()) {
+            warnings.add("The file's calendar definitions are shared starter content and are not imported into an organization.");
         }
         return warnings;
     }

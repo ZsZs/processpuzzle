@@ -1,6 +1,9 @@
 package com.processpuzzle.calendar.common;
 
 import com.processpuzzle.calendar.definition.usecases.exception.CalendarDefinitionNotFoundException;
+import com.processpuzzle.calendar.definition.usecases.exception.AmbiguousCalendarDefinitionException;
+import com.processpuzzle.calendar.definition.usecases.exception.CalendarDefinitionAccessDeniedException;
+import com.processpuzzle.calendar.definition.usecases.exception.CalendarDefinitionOwnerConflictException;
 import com.processpuzzle.calendar.definition.usecases.exception.InvalidCalendarDefinitionException;
 import com.processpuzzle.calendar.definition.usecases.exception.InvalidRevisionException;
 import com.processpuzzle.calendar.definition.usecases.exception.StaleCalendarDefinitionException;
@@ -35,6 +38,16 @@ public class CalendarApiExceptionHandler {
     @ExceptionHandler(CalendarDefinitionNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleDefinitionNotFound(CalendarDefinitionNotFoundException e) {
         return error(HttpStatus.NOT_FOUND, "calendar.definition.not-found", e.getMessage());
+    }
+
+    @ExceptionHandler({AmbiguousCalendarDefinitionException.class, CalendarDefinitionOwnerConflictException.class})
+    public ResponseEntity<ErrorResponse> handleDefinitionConflict(RuntimeException e) {
+        return error(HttpStatus.CONFLICT, "calendar.definition.conflict", e.getMessage());
+    }
+
+    @ExceptionHandler(CalendarDefinitionAccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleDefinitionAccessDenied(CalendarDefinitionAccessDeniedException e) {
+        return error(HttpStatus.FORBIDDEN, "calendar.definition.access-denied", e.getMessage());
     }
 
     @ExceptionHandler({StaleCalendarDefinitionException.class, StaleEntryException.class, ObjectOptimisticLockingFailureException.class})

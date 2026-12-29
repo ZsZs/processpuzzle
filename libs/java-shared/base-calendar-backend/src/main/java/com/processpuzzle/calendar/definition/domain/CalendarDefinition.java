@@ -8,9 +8,11 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.IdClass;
+import jakarta.persistence.PostLoad;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -46,7 +48,7 @@ import org.hibernate.type.SqlTypes;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@EqualsAndHashCode(of = {"orgKey", "definitionKey", "channel"})
+@EqualsAndHashCode(of = {"ownerScope", "ownerId", "definitionKey", "channel"})
 @ToString
 @Entity
 @Table(name = "calendar_definition")
@@ -61,11 +63,24 @@ public class CalendarDefinition {
     /** What a calendar accepts when its definition names no kinds. */
     public static final List<EntryKind> DEFAULT_KINDS = List.of(EntryKind.TIMED, EntryKind.ALL_DAY);
 
+    /** The legacy primary-key column is kept for an in-place schema upgrade. */
     @Id
     @Column(name = "org_key", nullable = false)
+    private String ownerKey;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "owner_scope", length = 16)
+    @Builder.Default
+    private CalendarDefinitionOwnerScope ownerScope = CalendarDefinitionOwnerScope.ORG;
+
+    @Column(name = "owner_id")
+    private String ownerId;
+
+    /** Compatibility property used by existing organization-facing use cases and the YAML mapper. */
+    @Transient
     private String orgKey;
 
-    /** Chosen by the author, unique per organization. */
+    /** Chosen by the author, unique within its owning catalog. */
     @Id
     @Column(name = "definition_key", nullable = false)
     private String definitionKey;
@@ -151,13 +166,42 @@ public class CalendarDefinition {
 
     @PrePersist
     void onCreate() {
+        prepareOwnerIdentity();
         createdAt = Instant.now();
         updatedAt = createdAt;
     }
 
     @PreUpdate
     void onUpdate() {
+        prepareOwnerIdentity();
         updatedAt = Instant.now();
+    }
+
+    @PostLoad
+    void restoreOrganizationKey() {
+        orgKey = ownerScope == CalendarDefinitionOwnerScope.ORG ? ownerId : null;
+    }
+
+    private void prepareOwnerIdentity() {
+        if (ownerScope == null) {
+            ownerScope = CalendarDefinitionOwnerScope.ORG;
+        }
+        if (ownerId == null && ownerScope == CalendarDefinitionOwnerScope.ORG) {
+            ownerId = orgKey != null ? orgKey : ownerKey;
+        }
+        if (ownerId == null || ownerId.isBlank()) {
+            throw new IllegalStateException("calendar definition owner id is required");
+        }
+        ownerKey = ownerScope.storageKey(ownerId);
+        orgKey = ownerScope == CalendarDefinitionOwnerScope.ORG ? ownerId : null;
+    }
+
+    /** Sets the organization identity used by existing organization-scoped use cases. */
+    public void setOrgKey(String orgKey) {
+        this.orgKey = orgKey;
+        this.ownerScope = CalendarDefinitionOwnerScope.ORG;
+        this.ownerId = orgKey;
+        this.ownerKey = orgKey;
     }
 
     // The lists are never null, also for a row stored before the column existed.
@@ -309,10 +353,24 @@ public class CalendarDefinition {
         return CanonicalJson.of(content, Set.of());
     }
 
+    /** Creates a definition owned by a starter catalog. */
+    public static CalendarDefinition starterOwned(String starterId, String definitionKey, Channel channel) {
+        CalendarDefinition definition = CalendarDefinition.builder()
+                .ownerKey(CalendarDefinitionOwnerScope.STARTER.storageKey(starterId))
+                .ownerScope(CalendarDefinitionOwnerScope.STARTER)
+                .ownerId(starterId)
+                .definitionKey(definitionKey)
+                .channel(channel)
+                .build();
+        definition.prepareOwnerIdentity();
+        return definition;
+    }
+
     /** A new released row with the draft's content: what a definition's first release creates. */
     public static CalendarDefinition releasedCopyOf(CalendarDefinition draft) {
         CalendarDefinition released = CalendarDefinition.builder()
-                .orgKey(draft.orgKey).definitionKey(draft.definitionKey).channel(Channel.RELEASED).build();
+                .ownerKey(draft.ownerKey).ownerScope(draft.ownerScope).ownerId(draft.ownerId).orgKey(draft.orgKey)
+                .definitionKey(draft.definitionKey).channel(Channel.RELEASED).build();
         released.replaceWith(draft);
         return released;
     }

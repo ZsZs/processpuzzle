@@ -3,8 +3,11 @@ package com.processpuzzle.calendar.definition.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.processpuzzle.core.definition.Channel;
+import com.processpuzzle.calendar.definition.adapters.outbound.CalendarDefinitionOwnerScopeMigration;
+import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
@@ -35,6 +38,12 @@ class CalendarDefinitionPersistenceTest {
 
     @Autowired
     private CalendarDefinitionRepository repository;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private EntityManager entityManager;
 
     @Test
     void roundTripsEveryFieldIncludingTheListsAndGetsVersionAndTimestamps() {
@@ -98,8 +107,43 @@ class CalendarDefinitionPersistenceTest {
     }
 
     @Test
+    void starterAndOrganizationOwnersMayUseTheSameDefinitionKey() {
+        CalendarDefinition organizationDefinition = CalendarDefinitionTest.definition("public-events");
+        CalendarDefinition starterDefinition = CalendarDefinition.starterOwned("org-1", "public-events", Channel.DRAFT);
+        starterDefinition.setName("Starter events");
+        repository.saveAndFlush(organizationDefinition);
+        repository.saveAndFlush(starterDefinition);
+
+        assertThat(repository.findByOrgKeyAndDefinitionKeyAndChannel("org-1", "public-events", Channel.DRAFT))
+                .get().extracting(CalendarDefinition::getName).isEqualTo("Team calendar");
+        assertThat(repository.findByOwnerScopeAndOwnerIdAndDefinitionKeyAndChannel(
+                CalendarDefinitionOwnerScope.STARTER, "org-1", "public-events", Channel.DRAFT))
+                .get().extracting(CalendarDefinition::getName).isEqualTo("Starter events");
+        assertThat(repository.findById(CalendarDefinitionKey.forStarter("org-1", "public-events", Channel.DRAFT)))
+                .contains(starterDefinition);
+    }
+
+    @Test
+    void backfillsLegacyOrganizationOwnerMetadataWithoutChangingThePrimaryKey() {
+        repository.saveAndFlush(CalendarDefinitionTest.definition("team-calendar"));
+        jdbc.update("update calendar_definition set owner_scope = null, owner_id = null where org_key = ?", "org-1");
+
+        new CalendarDefinitionOwnerScopeMigration(jdbc).afterPropertiesSet();
+        entityManager.clear();
+
+        CalendarDefinition migrated = repository.findByOrgKeyAndDefinitionKeyAndChannel(
+                "org-1", "team-calendar", Channel.DRAFT).orElseThrow();
+        assertThat(migrated.getOwnerScope()).isEqualTo(CalendarDefinitionOwnerScope.ORG);
+        assertThat(migrated.getOwnerId()).isEqualTo("org-1");
+        assertThat(migrated.getOwnerKey()).isEqualTo("org-1");
+    }
+
+    @Test
     void erasesOneTenantsDefinitionsInOneStatement() {
         repository.saveAndFlush(CalendarDefinitionTest.definition("a-calendar"));
+        CalendarDefinition starterOwned = CalendarDefinition.starterOwned("org-1", "a-calendar", Channel.DRAFT);
+        starterOwned.setName("Starter calendar");
+        repository.saveAndFlush(starterOwned);
         CalendarDefinition elsewhere = CalendarDefinitionTest.definition("a-calendar");
         elsewhere.setOrgKey("org-2");
         repository.saveAndFlush(elsewhere);
@@ -108,5 +152,7 @@ class CalendarDefinitionPersistenceTest {
 
         assertThat(repository.findByOrgKeyAndChannelOrderByDefinitionKeyAsc("org-1", Channel.DRAFT)).isEmpty();
         assertThat(repository.findByOrgKeyAndChannelOrderByDefinitionKeyAsc("org-2", Channel.DRAFT)).hasSize(1);
+        assertThat(repository.findByOwnerScopeAndOwnerIdAndDefinitionKeyAndChannel(
+                CalendarDefinitionOwnerScope.STARTER, "org-1", "a-calendar", Channel.DRAFT)).contains(starterOwned);
     }
 }

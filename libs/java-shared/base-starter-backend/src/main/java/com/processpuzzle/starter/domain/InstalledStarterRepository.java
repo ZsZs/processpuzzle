@@ -11,5 +11,7 @@ public interface InstalledStarterRepository extends JpaRepository<InstalledStart
 
     List<InstalledStarter> findByOrgKeyOrderByStarterId(String orgKey);
 
+    List<InstalledStarter> findByStarterIdOrderByOrgKey(String starterId);
+
     void deleteByOrgKey(String orgKey);
 }

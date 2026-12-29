@@ -247,6 +247,20 @@ class ImportBundleTest {
     }
 
     @Test
+    void acceptsStarterOwnedCalendarContentWithoutImportingItIntoTheTenant() {
+        Map<String, String> files = TestBundles.inventory();
+        files.put("manifest.yaml", TestBundles.MANIFEST
+                + "  calendarDefinitions:\n    - calendar-definitions/public-events.yaml\n");
+        files.put("calendar-definitions/public-events.yaml", "calendar-definitions:\n  - key: public-events\n");
+
+        ImportReport report = importBundle.execute("acme", zip(files), false, null);
+
+        assertThat(report.status()).isEqualTo(ImportReport.Status.APPLIED);
+        assertThat(installedStarterRepository.findByOrgKeyAndStarterId("acme", "inventory")).isPresent();
+        assertThat(calls).noneMatch(call -> call.contains("calendarDefinitions"));
+    }
+
+    @Test
     void replacesWhatTheOrganizationHad() {
         importBundle.execute("acme", bundle("item\nlocation\n", "positive-qty\n"), false, null);
         Map<String, String> other = TestBundles.inventory();

@@ -146,4 +146,17 @@ public class CalendarDefinitionTest {
         assertThat(target.getAllowedKinds()).containsExactly(EntryKind.TIMED);
         assertThat(target.getBookRoles()).containsExactly("staff").isNotSameAs(source.getBookRoles());
     }
+
+    @Test
+    void releasedCopyPreservesStarterOwnership() {
+        CalendarDefinition draft = CalendarDefinition.starterOwned("sail-race-control", "public-events", Channel.DRAFT);
+        draft.setName("Public events");
+
+        CalendarDefinition released = CalendarDefinition.releasedCopyOf(draft);
+
+        assertThat(released.getOwnerScope()).isEqualTo(CalendarDefinitionOwnerScope.STARTER);
+        assertThat(released.getOwnerId()).isEqualTo("sail-race-control");
+        assertThat(released.getOrgKey()).isNull();
+        assertThat(released.getChannel()).isEqualTo(Channel.RELEASED);
+    }
 }

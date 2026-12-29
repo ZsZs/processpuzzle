@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.processpuzzle.calendar.definition.domain.CalendarDefinition;
 import com.processpuzzle.calendar.definition.domain.CalendarDefinitionRepository;
+import com.processpuzzle.calendar.definition.domain.CalendarDefinitionOwnerScope;
 import com.processpuzzle.calendar.definition.domain.CalendarKind;
 import com.processpuzzle.calendar.definition.domain.CalendarVisibility;
 import com.processpuzzle.calendar.definition.domain.EntryKind;
@@ -17,12 +18,17 @@ import com.processpuzzle.calendar.definition.domain.PublicDetail;
 import com.processpuzzle.calendar.definition.usecases.inbound.EventSubscriptionCheck;
 import com.processpuzzle.calendar.definition.usecases.inbound.ImportCalendarDefinitions;
 import com.processpuzzle.calendar.definition.usecases.inbound.ImportOutcome;
+import com.processpuzzle.calendar.definition.usecases.outbound.InstalledCalendarStarterLookupPort;
 import com.processpuzzle.core.definition.Channel;
+import com.processpuzzle.core.tenancy.OrganizationGuard;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -164,5 +170,43 @@ class ImportCalendarDefinitionsTest {
 
         assertThat(importer.removeAll("org-1")).containsExactly("team-calendar");
         verify(repository).deleteAll(List.of(draft));
+    }
+
+    @Test
+    void importsStarterCalendarDefinitionsOnceAndUpdatesBothSharedChannelsIdempotently() throws IOException {
+        Map<Channel, CalendarDefinition> stored = new HashMap<>();
+        when(repository.findByOwnerScopeAndOwnerIdAndDefinitionKeyAndChannel(
+                CalendarDefinitionOwnerScope.STARTER, "sail-race-control", "public-events", Channel.DRAFT))
+                .thenAnswer(invocation -> Optional.ofNullable(stored.get(Channel.DRAFT)));
+        when(repository.findByOwnerScopeAndOwnerIdAndDefinitionKeyAndChannel(
+                CalendarDefinitionOwnerScope.STARTER, "sail-race-control", "public-events", Channel.RELEASED))
+                .thenAnswer(invocation -> Optional.ofNullable(stored.get(Channel.RELEASED)));
+        org.mockito.Mockito.doAnswer(invocation -> {
+            CalendarDefinition definition = invocation.getArgument(0);
+            stored.put(definition.getChannel(), definition);
+            return definition;
+        }).when(repository).save(any(CalendarDefinition.class));
+        InstalledCalendarStarterLookupPort installedStarters = mock(InstalledCalendarStarterLookupPort.class);
+        when(installedStarters.organizationsUsingStarter("sail-race-control")).thenReturn(List.of("org-a"));
+        when(installedStarters.installedStarterIds("org-a")).thenReturn(List.of("sail-race-control"));
+        OrganizationGuard guard = mock(OrganizationGuard.class);
+        ImportCalendarDefinitions starterImporter = new ImportCalendarDefinitions(
+                repository, noCatalog(), installedStarters, guard);
+        String yaml = "calendar-definitions:\n  - key: public-events\n    name: Public events\n";
+
+        ImportOutcome first = starterImporter.executeStarter("sail-race-control",
+                new ByteArrayInputStream(yaml.getBytes(StandardCharsets.UTF_8)), true);
+        ImportOutcome second = starterImporter.executeStarter("sail-race-control",
+                new ByteArrayInputStream(yaml.getBytes(StandardCharsets.UTF_8)), true);
+
+        assertThat(first.created()).isEqualTo(1);
+        assertThat(second.updated()).isEqualTo(1);
+        assertThat(stored).containsKeys(Channel.DRAFT, Channel.RELEASED);
+        assertThat(stored.values()).allSatisfy(definition -> {
+            assertThat(definition.getOwnerScope()).isEqualTo(CalendarDefinitionOwnerScope.STARTER);
+            assertThat(definition.getOwnerId()).isEqualTo("sail-race-control");
+            assertThat(definition.getOrgKey()).isNull();
+        });
+        verify(guard, times(2)).declareRoles("org-a", "starter calendar definition 'public-events'", Set.of());
     }
 }

@@ -14,6 +14,8 @@ import com.processpuzzle.calendar.definition.domain.CalendarDefinition;
 import com.processpuzzle.calendar.definition.domain.CalendarDefinitionRepository;
 import com.processpuzzle.calendar.definition.domain.CalendarDefinitionTest;
 import com.processpuzzle.calendar.definition.usecases.exception.InvalidCalendarDefinitionException;
+import com.processpuzzle.calendar.definition.usecases.exception.CalendarDefinitionOwnerConflictException;
+import com.processpuzzle.calendar.definition.usecases.inbound.FindCalendarDefinition;
 import com.processpuzzle.calendar.definition.usecases.exception.StaleCalendarDefinitionException;
 import com.processpuzzle.calendar.definition.usecases.inbound.SaveCalendarDefinition;
 import com.processpuzzle.core.definition.Channel;
@@ -30,14 +32,16 @@ class SaveCalendarDefinitionTest {
 
     private CalendarDefinitionRepository repository;
     private OrganizationGuard guard;
+    private FindCalendarDefinition definitions;
     private SaveCalendarDefinition save;
 
     @BeforeEach
     void setUp() {
         repository = mock(CalendarDefinitionRepository.class);
         guard = mock(OrganizationGuard.class);
+        definitions = mock(FindCalendarDefinition.class);
         when(repository.save(any(CalendarDefinition.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        save = new SaveCalendarDefinition(repository, guard, ImportCalendarDefinitionsTest.noCatalog());
+        save = new SaveCalendarDefinition(repository, guard, ImportCalendarDefinitionsTest.noCatalog(), definitions);
     }
 
     private static CalendarDefinition desired() {
@@ -132,5 +136,16 @@ class SaveCalendarDefinitionTest {
         assertThatThrownBy(() -> save.save("org-1", "team-calendar", desired()))
                 .isInstanceOf(OrganizationAccessDeniedException.class);
         verify(repository, never()).save(any());
+    }
+
+    @Test
+    void aTenantCannotCreateOrReplaceAStarterOwnedKey() {
+        when(definitions.starterOwnsKey("org-1", "public-events")).thenReturn(true);
+
+        assertThatThrownBy(() -> save.save("org-1", "public-events", desired()))
+                .isInstanceOf(CalendarDefinitionOwnerConflictException.class);
+
+        verify(repository, never()).save(any());
+        verify(repository, never()).findByOrgKeyAndDefinitionKeyAndChannel(any(), any(), any());
     }
 }
