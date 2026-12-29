@@ -160,40 +160,69 @@ public class ImportDefinitions {
 
     /** What the file and the organization each hold, per kind, in participant order. Only kinds that can be exported and upgraded. */
     private List<KindPlan> plan(String orgKey, StarterBundle bundle, Scope scope, List<ImportReport.Error> errors) {
-        Map<String, List<String>> filesByKind = new LinkedHashMap<>();
-        bundle.manifest().contents().forEach((group, files) -> {
-            if (ContentGroups.RECORDS.equals(group) || ContentGroups.CALENDAR_DEFINITIONS.equals(group)) {
-                return;
-            }
-            Optional<String> kind = ContentGroups.kindOf(group);
-            if (kind.isEmpty()) {
-                errors.add(new ImportReport.Error(BundleReader.MANIFEST, "Unknown contents group '" + group + "'."));
-            } else if (!files.isEmpty() && !canImport(kind.get())) {
-                errors.add(new ImportReport.Error(BundleReader.MANIFEST,
-                        "This platform cannot import '" + group + "' definitions into the draft yet."));
-            } else {
-                filesByKind.computeIfAbsent(kind.get(), k -> new ArrayList<>()).addAll(files);
-            }
-        });
-        Map<String, Set<String>> known = scope.starterId() == null ? Map.of()
-                : provenanceRepository.findByOrgKeyAndStarterId(orgKey, scope.starterId()).stream().collect(Collectors.groupingBy(
-                        DefinitionProvenance::getKind, Collectors.mapping(DefinitionProvenance::getKey, Collectors.toSet())));
+        Map<String, List<String>> filesByKind = filesByKind(bundle, errors);
+        Map<String, Set<String>> known = knownKeys(orgKey, scope);
         List<KindPlan> plan = new ArrayList<>();
         for (DefinitionImportParticipant participant : participants.inOrder()) {
             if (!participant.supportsUpgrade()) {
                 continue;
             }
-            Map<String, Set<String>> keysByFile = new LinkedHashMap<>();
-            for (String file : filesByKind.getOrDefault(participant.kind(), List.of())) {
-                keysByFile.put(file, new LinkedHashSet<>(participant.keysIn(file, bundle.file(file))));
-            }
-            Set<String> inScope = new LinkedHashSet<>(scope.starterId() == null && participant.supportsExport()
-                    ? participant.allKeys(orgKey) : known.getOrDefault(participant.kind(), Set.of()));
+            Map<String, Set<String>> keysByFile = keysByFile(participant, filesByKind, bundle);
+            Set<String> inScope = keysInScope(orgKey, scope, participant, known);
             if (!keysByFile.isEmpty() || !inScope.isEmpty()) {
                 plan.add(new KindPlan(participant, keysByFile, inScope));
             }
         }
         return plan;
+    }
+
+    private Map<String, List<String>> filesByKind(StarterBundle bundle, List<ImportReport.Error> errors) {
+        Map<String, List<String>> filesByKind = new LinkedHashMap<>();
+        for (Map.Entry<String, List<String>> contentGroup : bundle.manifest().contents().entrySet()) {
+            addFilesForGroup(contentGroup.getKey(), contentGroup.getValue(), filesByKind, errors);
+        }
+        return filesByKind;
+    }
+
+    private void addFilesForGroup(String group, List<String> files, Map<String, List<String>> filesByKind,
+                                  List<ImportReport.Error> errors) {
+        if (ContentGroups.RECORDS.equals(group) || ContentGroups.CALENDAR_DEFINITIONS.equals(group)) {
+            return;
+        }
+        Optional<String> kind = ContentGroups.kindOf(group);
+        if (kind.isEmpty()) {
+            errors.add(new ImportReport.Error(BundleReader.MANIFEST, "Unknown contents group '" + group + "'."));
+        } else if (!files.isEmpty() && !canImport(kind.get())) {
+            errors.add(new ImportReport.Error(BundleReader.MANIFEST,
+                    "This platform cannot import '" + group + "' definitions into the draft yet."));
+        } else {
+            filesByKind.computeIfAbsent(kind.get(), ignored -> new ArrayList<>()).addAll(files);
+        }
+    }
+
+    private Map<String, Set<String>> knownKeys(String orgKey, Scope scope) {
+        if (scope.starterId() == null) {
+            return Map.of();
+        }
+        return provenanceRepository.findByOrgKeyAndStarterId(orgKey, scope.starterId()).stream()
+                .collect(Collectors.groupingBy(DefinitionProvenance::getKind,
+                        Collectors.mapping(DefinitionProvenance::getKey, Collectors.toSet())));
+    }
+
+    private Map<String, Set<String>> keysByFile(DefinitionImportParticipant participant,
+                                                Map<String, List<String>> filesByKind, StarterBundle bundle) {
+        Map<String, Set<String>> keysByFile = new LinkedHashMap<>();
+        for (String file : filesByKind.getOrDefault(participant.kind(), List.of())) {
+            keysByFile.put(file, new LinkedHashSet<>(participant.keysIn(file, bundle.file(file))));
+        }
+        return keysByFile;
+    }
+
+    private Set<String> keysInScope(String orgKey, Scope scope, DefinitionImportParticipant participant,
+                                    Map<String, Set<String>> known) {
+        Set<String> keys = scope.starterId() == null && participant.supportsExport()
+                ? participant.allKeys(orgKey) : known.getOrDefault(participant.kind(), Set.of());
+        return new LinkedHashSet<>(keys);
     }
 
     private boolean canImport(String kind) {
