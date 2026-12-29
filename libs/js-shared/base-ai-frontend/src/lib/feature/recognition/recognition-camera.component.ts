@@ -270,8 +270,8 @@ export class RecognitionCameraComponent {
   protected async onPicked(picker: HTMLInputElement): Promise<void> {
     const frames = Array.from(picker.files ?? []).slice(0, RECOGNITION_MAX_FRAMES);
     picker.value = '';
-    const capturedAt = new Date(Math.min(...frames.map((frame) => frame.lastModified || Date.now()))).toISOString();
     if (frames.length === 0 || this.busy()) return;
+    const capturedAt = new Date(Math.min(...frames.map((frame) => frame.lastModified || Date.now()))).toISOString();
     const controller = this.begin();
     try {
       this.shotTaken.emit({ capturedAt, frames });

@@ -58,7 +58,8 @@ describe('base-ai translations', () => {
   it('has every key the recognition camera template uses', () => {
     const relative = RECOGNITION_CAMERA_I18N_SCOPE.replace(`${BASE_AI_TRANSLOCO_SCOPE}.`, '');
     // capturing / recognizing are the busy shot states, translated as `scope + '.' + shot()`.
-    const keys = ['noCamera', 'takePhoto', 'shoot', 'noCandidates', 'capturing', 'recognizing', 'cropAlt', 'noSubject', 'automatic', 'chosen', 'overrule', 'whoIsIt', 'read'];
+    const keys = ['noCamera', 'takePhoto', 'shoot', 'noCandidates', 'capturing', 'recognizing', 'cropAlt', 'noSubject', 'automatic', 'chosen', 'overrule', 'whoIsIt', 'read', 'cancel'];
     for (const key of keys) expect(english).toContain(`${relative}.${key}`);
+    expect(en.recognition_camera.cancel).toBe('Stop recognition');
   });
 });
