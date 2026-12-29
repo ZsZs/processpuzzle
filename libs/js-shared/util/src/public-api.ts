@@ -9,6 +9,9 @@ export { PLATFORM_ORGANIZATION_KEY, platformRootOf, serviceRootOf } from './lib/
 export { CentralErrorHandler } from './lib/error-handler/central-error-handler';
 export * from './lib/error-snackbar/error-snackbar.component';
 export { ErrorSnackbarService, provideErrorSnackbar } from './lib/error-snackbar/error-snackbar.service';
+export { BannerComponent } from './lib/banner/banner.component';
+export type { BannerMessage } from './lib/banner/banner-message';
+export { BannerService } from './lib/banner/banner.service';
 export { ERROR_MESSAGE_REPORTER } from './lib/error-handler/error-message-reporter';
 export type { ErrorMessageReporter } from './lib/error-handler/error-message-reporter';
 export { formatHttpError, httpErrorBodyMessage, httpErrorId, httpErrorMessage, isErrorResponse } from './lib/error-handler/error-response';
