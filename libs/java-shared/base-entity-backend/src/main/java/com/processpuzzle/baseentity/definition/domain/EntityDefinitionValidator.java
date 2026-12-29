@@ -244,6 +244,7 @@ public class EntityDefinitionValidator {
         validateDateFormat(attribute, violations);
         validateSnapshot(attribute, violations);
         validateLinkedEntityLabel(attribute, violations);
+        validateSuggestionSource(attribute, violations);
         validateMultiplicity(attribute, violations);
         validateComments(attribute, violations);
         validateCreationTime(attribute, violations);
@@ -352,6 +353,20 @@ public class EntityDefinitionValidator {
         }
         if (fields.stream().distinct().count() != fields.size()) {
             violations.add(new Violation(attribute.getCode(), "snapshotFields must not name an attribute twice"));
+        }
+    }
+
+    /** A suggestion source belongs to a DROPDOWN, and names one: a blank name would offer nothing and hide the mistake. */
+    private void validateSuggestionSource(BaseEntityAttribute attribute, List<Violation> violations) {
+        String source = attribute.getSuggestionSource();
+        if (source == null) {
+            return;
+        }
+        if (attribute.getFormControlType() != FormControlType.DROPDOWN) {
+            violations.add(new Violation(attribute.getCode(), "suggestionSource is only for a DROPDOWN"));
+        }
+        if (source.isBlank()) {
+            violations.add(new Violation(attribute.getCode(), "suggestionSource must not be blank"));
         }
     }
 

@@ -64,6 +64,8 @@ tags:
     description: The tenant's user directory.
   - name: Organization Roles
     description: The realm roles a tenant declares, and their assignment.
+  - name: Organization Members
+    description: The members of an organization, listed for every member so a picker can offer them.
   - name: Role Catalog
     description: The roles an organization member may refer to when authoring.
   - name: Organization Settings
@@ -457,6 +459,33 @@ paths:
         "503":
           $ref: "#/components/responses/IdentityProviderUnavailable"
 
+  /organizations/{orgKey}/members:
+    parameters:
+      - $ref: "#/components/parameters/OrgKeyParam"
+    get:
+      operationId: listMembers
+      tags: [ Organization Members ]
+      summary: List the enabled members of the organization
+      description: >-
+        The organization's enabled users that have an e-mail address, with their names and nothing else — no
+        roles, no username, no account state. Open to every member, so a picker in a record can offer them
+        (for example a race's principal race officer). At most 500 members are returned, by e-mail.
+      responses:
+        "200":
+          description: The members, sorted by e-mail.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OrganizationMember"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/IdentityProviderUnavailable"
+
   /organizations/{orgKey}/role-catalog:
     parameters:
       - $ref: "#/components/parameters/OrgKeyParam"
@@ -789,6 +818,17 @@ components:
         enabled:
           type: boolean
 
+    OrganizationMember:
+      type: object
+      required: [ email ]
+      properties:
+        email:
+          type: string
+          example: anna.lee@example.com
+        firstName:
+          type: string
+        lastName:
+          type: string
     OrganizationRole:
       type: object
       required: [ name ]

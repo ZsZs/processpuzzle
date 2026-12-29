@@ -1606,6 +1606,12 @@ components:
             For a REFERENCE to a linked type: the label a foreign-key control shows instead of the linked type's name.
             Translated under the attribute's own key when the translations have one; this text is the fallback. Empty
             or absent means the linked type's name.
+        suggestionSource:
+          type: string
+          description: >
+            For a DROPDOWN: the key of the suggestion source whose values the control offers, such as the organization's
+            members. The values come from the frontend's source registry; without a registered source the dropdown offers
+            nothing. Empty or absent means a static dropdown of enumValues.
         isLinkToDetails:
           type: boolean
           default: false

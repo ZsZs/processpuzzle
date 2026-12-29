@@ -217,6 +217,22 @@ class EntityDefinitionValidatorTest {
     }
 
     @Test
+    void validate_suggestionSourceOnADropdown_passes() {
+        validator.validate(definitionWith(suggestionAttribute(FormControlType.DROPDOWN, "organization-members")));
+    }
+
+    @Test
+    void validate_suggestionSourceOnANonDropdown_throwsValidationException() {
+        assertSingleViolation(suggestionAttribute(FormControlType.TEXT, "organization-members"),
+                "suggestionSource is only for a DROPDOWN");
+    }
+
+    @Test
+    void validate_blankSuggestionSource_throwsValidationException() {
+        assertSingleViolation(suggestionAttribute(FormControlType.DROPDOWN, "  "), "suggestionSource must not be blank");
+    }
+
+    @Test
     void validate_snapshotOnAReference_passes() {
         validator.validate(definitionWith(snapshotAttribute(ValueKind.REFERENCE, "boat", List.of("sailNumber", "name"))));
     }
@@ -343,6 +359,16 @@ class EntityDefinitionValidatorTest {
                 .formControlType(FormControlType.FOREIGN_KEY)
                 .linkedEntityType("Document")
                 .linkedEntityLabel(label)
+                .build();
+    }
+
+    private static BaseEntityAttribute suggestionAttribute(FormControlType formControlType, String suggestionSource) {
+        return BaseEntityAttribute.builder()
+                .code("principalRaceOfficer")
+                .name("Principal race officer")
+                .valueKind(ValueKind.TEXT)
+                .formControlType(formControlType)
+                .suggestionSource(suggestionSource)
                 .build();
     }
 

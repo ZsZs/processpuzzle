@@ -39,6 +39,7 @@ class BaseEntityAttributeCopyTest {
             .dateFormat(new DateFormat(DateStyle.SHORT, TimeStyle.SHORT))
             .linkedEntityType("currency")
             .linkedEntityLabel("Currency")
+            .suggestionSource("organization-members")
             .asOfAttribute("invoiceDate")
             .isLinkToDetails(true)
             .hideInTable(true)

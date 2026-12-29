@@ -204,6 +204,8 @@ function attrDescriptorOf(attribute: EntityAttributeDefinition, lookup: Definiti
   const linkedEntityName = attribute.linkedEntityType ? lookup(attribute.linkedEntityType)?.name : undefined;
   if (linkedEntityName) attrDescriptor.linkedEntityType = linkedEntityName;
   if (attribute.linkedEntityLabel) attrDescriptor.linkedEntityLabel = attribute.linkedEntityLabel;
+  // A DROPDOWN's suggestion source is the descriptor's tagSuggestions, the key the form's source registry is searched by.
+  if (attribute.suggestionSource) attrDescriptor.tagSuggestions = attribute.suggestionSource;
   if (attribute.asOfAttribute) attrDescriptor.asOfAttribute = attribute.asOfAttribute;
 
   if (attrDescriptor.formControlType === FormControlType.EMBEDDED_COMPONENTS) {
