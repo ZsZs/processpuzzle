@@ -141,8 +141,9 @@ class SaveCalendarDefinitionTest {
     @Test
     void aTenantCannotCreateOrReplaceAStarterOwnedKey() {
         when(definitions.starterOwnsKey("org-1", "public-events")).thenReturn(true);
+        CalendarDefinition input = desired();
 
-        assertThatThrownBy(() -> save.save("org-1", "public-events", desired()))
+        assertThatThrownBy(() -> save.save("org-1", "public-events", input))
                 .isInstanceOf(CalendarDefinitionOwnerConflictException.class);
 
         verify(repository, never()).save(any());

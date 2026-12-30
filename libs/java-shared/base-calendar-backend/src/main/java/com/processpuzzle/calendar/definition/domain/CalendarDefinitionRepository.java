@@ -13,12 +13,16 @@ import org.springframework.data.repository.query.Param;
 /** Finds definitions by explicit owner scope; organization operations never include starter-owned rows. */
 public interface CalendarDefinitionRepository extends JpaRepository<CalendarDefinition, CalendarDefinitionKey> {
 
-    @Query("select d from CalendarDefinition d where d.ownerScope = com.processpuzzle.calendar.definition.domain.CalendarDefinitionOwnerScope.ORG and d.ownerId = :orgKey and d.definitionKey = :definitionKey and d.channel = :channel")
+    @Query("select d from CalendarDefinition d "
+            + "where d.ownerScope = com.processpuzzle.calendar.definition.domain.CalendarDefinitionOwnerScope.ORG "
+            + "and d.ownerId = :orgKey and d.definitionKey = :definitionKey and d.channel = :channel")
     Optional<CalendarDefinition> findByOrgKeyAndDefinitionKeyAndChannel(@Param("orgKey") String orgKey,
                                                                         @Param("definitionKey") String definitionKey,
                                                                         @Param("channel") Channel channel);
 
-    @Query("select d from CalendarDefinition d where d.ownerScope = com.processpuzzle.calendar.definition.domain.CalendarDefinitionOwnerScope.ORG and d.ownerId = :orgKey and d.channel = :channel order by d.definitionKey asc")
+    @Query("select d from CalendarDefinition d "
+            + "where d.ownerScope = com.processpuzzle.calendar.definition.domain.CalendarDefinitionOwnerScope.ORG "
+            + "and d.ownerId = :orgKey and d.channel = :channel order by d.definitionKey asc")
     List<CalendarDefinition> findByOrgKeyAndChannelOrderByDefinitionKeyAsc(@Param("orgKey") String orgKey,
                                                                            @Param("channel") Channel channel);
 
@@ -39,11 +43,16 @@ public interface CalendarDefinitionRepository extends JpaRepository<CalendarDefi
      * behind this lock, so each one counts the others that are already in place.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select d from CalendarDefinition d where d.ownerScope = com.processpuzzle.calendar.definition.domain.CalendarDefinitionOwnerScope.ORG and d.ownerId = :orgKey and d.definitionKey = :definitionKey and d.channel = com.processpuzzle.core.definition.Channel.RELEASED")
+    @Query("select d from CalendarDefinition d "
+            + "where d.ownerScope = com.processpuzzle.calendar.definition.domain.CalendarDefinitionOwnerScope.ORG "
+            + "and d.ownerId = :orgKey and d.definitionKey = :definitionKey "
+            + "and d.channel = com.processpuzzle.core.definition.Channel.RELEASED")
     Optional<CalendarDefinition> lockReleased(@Param("orgKey") String orgKey, @Param("definitionKey") String definitionKey);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select d from CalendarDefinition d where d.ownerScope = :ownerScope and d.ownerId = :ownerId and d.definitionKey = :definitionKey and d.channel = com.processpuzzle.core.definition.Channel.RELEASED")
+    @Query("select d from CalendarDefinition d "
+            + "where d.ownerScope = :ownerScope and d.ownerId = :ownerId "
+            + "and d.definitionKey = :definitionKey and d.channel = com.processpuzzle.core.definition.Channel.RELEASED")
     Optional<CalendarDefinition> lockReleased(@Param("ownerScope") CalendarDefinitionOwnerScope ownerScope,
                                               @Param("ownerId") String ownerId,
                                               @Param("definitionKey") String definitionKey);

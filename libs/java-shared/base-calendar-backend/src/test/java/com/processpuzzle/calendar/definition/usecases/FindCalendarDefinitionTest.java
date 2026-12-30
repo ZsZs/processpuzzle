@@ -128,10 +128,12 @@ class FindCalendarDefinitionTest {
     void listsSharedDefinitionsAndKeepsOrganizationDefinitionsForOtherKeys() {
         CalendarDefinition shared = CalendarDefinition.starterOwned("sail-race-control", "public-events", Channel.RELEASED);
         CalendarDefinition tenant = CalendarDefinitionTest.definition("team-calendar");
+        CalendarDefinition shadow = CalendarDefinitionTest.definition("public-events");
         when(installedStarters.installedStarterIds("org-1")).thenReturn(List.of("sail-race-control"));
         when(repository.findByOwnerScopeAndOwnerIdOrderByDefinitionKeyAsc(
                 CalendarDefinitionOwnerScope.STARTER, "sail-race-control")).thenReturn(List.of(shared));
-        when(repository.findByOrgKeyAndChannelOrderByDefinitionKeyAsc("org-1", Channel.RELEASED)).thenReturn(List.of(tenant));
+        when(repository.findByOrgKeyAndChannelOrderByDefinitionKeyAsc("org-1", Channel.RELEASED))
+                .thenReturn(List.of(tenant, shadow));
 
         assertThat(find.findAll("org-1", Channel.RELEASED)).containsExactly(shared, tenant);
     }
@@ -164,5 +166,48 @@ class FindCalendarDefinitionTest {
 
         assertThatThrownBy(() -> find.find("org-1", "public-events", Channel.RELEASED))
                 .isInstanceOf(CalendarDefinitionNotFoundException.class);
+    }
+
+    @Test
+    void findAllRejectsDuplicateKeysAcrossInstalledStarterCatalogs() {
+        when(installedStarters.installedStarterIds("org-1")).thenReturn(List.of("starter-a", "starter-b"));
+        when(repository.findByOwnerScopeAndOwnerIdOrderByDefinitionKeyAsc(
+                CalendarDefinitionOwnerScope.STARTER, "starter-a"))
+                .thenReturn(List.of(CalendarDefinition.starterOwned("starter-a", "public-events", Channel.RELEASED)));
+        when(repository.findByOwnerScopeAndOwnerIdOrderByDefinitionKeyAsc(
+                CalendarDefinitionOwnerScope.STARTER, "starter-b"))
+                .thenReturn(List.of(CalendarDefinition.starterOwned("starter-b", "public-events", Channel.RELEASED)));
+
+        assertThatThrownBy(() -> find.findAll("org-1", Channel.RELEASED))
+                .isInstanceOf(AmbiguousCalendarDefinitionException.class);
+    }
+
+    @Test
+    void locksTheReleasedStarterDefinitionUsingItsOwnerIdentity() {
+        CalendarDefinition shared = CalendarDefinition.starterOwned(
+                "sail-race-control", "public-events", Channel.RELEASED);
+        when(installedStarters.installedStarterIds("org-1")).thenReturn(List.of("sail-race-control"));
+        when(repository.findByOwnerScopeAndOwnerIdOrderByDefinitionKeyAsc(
+                CalendarDefinitionOwnerScope.STARTER, "sail-race-control")).thenReturn(List.of(shared));
+
+        find.lockReleased("org-1", "public-events");
+
+        verify(repository).lockReleased(CalendarDefinitionOwnerScope.STARTER, "sail-race-control", "public-events");
+    }
+
+    @Test
+    void starterOwnsKeyIncludesReleasedDefinitionsAndReturnsFalseWithoutInstalledStarters() {
+        CalendarDefinition released = CalendarDefinition.starterOwned(
+                "sail-race-control", "public-events", Channel.RELEASED);
+        when(installedStarters.installedStarterIds("org-1")).thenReturn(List.of("sail-race-control"));
+        when(repository.findByOwnerScopeAndOwnerIdAndDefinitionKeyAndChannel(
+                CalendarDefinitionOwnerScope.STARTER, "sail-race-control", "public-events", Channel.DRAFT))
+                .thenReturn(Optional.empty());
+        when(repository.findByOwnerScopeAndOwnerIdAndDefinitionKeyAndChannel(
+                CalendarDefinitionOwnerScope.STARTER, "sail-race-control", "public-events", Channel.RELEASED))
+                .thenReturn(Optional.of(released));
+
+        assertThat(find.starterOwnsKey("org-1", "public-events")).isTrue();
+        assertThat(find.starterOwnsKey("org-2", "public-events")).isFalse();
     }
 }

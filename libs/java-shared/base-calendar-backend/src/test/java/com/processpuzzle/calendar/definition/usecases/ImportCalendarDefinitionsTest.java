@@ -76,6 +76,11 @@ class ImportCalendarDefinitionsTest {
         return importer.execute("org-1", new ByteArrayInputStream(yaml.getBytes(StandardCharsets.UTF_8)), release);
     }
 
+    private ImportOutcome runStarter(String starterId, String yaml, boolean release) throws IOException {
+        return importer.executeStarter(starterId,
+                new ByteArrayInputStream(yaml.getBytes(StandardCharsets.UTF_8)), release);
+    }
+
     @Test
     void createsTheDraftsWithTheCautiousDefaultsAndTheListedFields() throws IOException {
         ImportOutcome outcome = run(TWO, false);
@@ -208,5 +213,54 @@ class ImportCalendarDefinitionsTest {
             assertThat(definition.getOrgKey()).isNull();
         });
         verify(guard, times(2)).declareRoles("org-a", "starter calendar definition 'public-events'", Set.of());
+    }
+
+    @Test
+    void rejectsDuplicateKeysInStarterContentWithoutWritingAnyRows() throws IOException {
+        ImportOutcome outcome = runStarter("sail-race-control", """
+                calendar-definitions:
+                  - key: public-events
+                    name: Public events
+                  - key: public-events
+                    name: Duplicate events
+                """, true);
+
+        assertThat(outcome.errors()).anyMatch(error -> error.contains("Duplicate key"));
+        verify(repository, never()).save(any(CalendarDefinition.class));
+    }
+
+    @Test
+    void starterImportWithoutInstalledOrganizationsNeedsNoRoleGuard() throws IOException {
+        ImportOutcome outcome = runStarter("sail-race-control", """
+                calendar-definitions:
+                  - key: public-events
+                    name: Public events
+                """, false);
+
+        assertThat(outcome.created()).isEqualTo(1);
+        assertThat(outcome.written()).containsExactly("public-events");
+        ArgumentCaptor<CalendarDefinition> saved = ArgumentCaptor.forClass(CalendarDefinition.class);
+        verify(repository).save(saved.capture());
+        assertThat(saved.getValue().getOwnerScope()).isEqualTo(CalendarDefinitionOwnerScope.STARTER);
+        assertThat(saved.getValue().getChannel()).isEqualTo(Channel.DRAFT);
+    }
+
+    @Test
+    void starterImportRejectsAKeyOwnedByAnotherInstalledStarter() throws IOException {
+        InstalledCalendarStarterLookupPort installedStarters = mock(InstalledCalendarStarterLookupPort.class);
+        when(installedStarters.organizationsUsingStarter("sail-race-control")).thenReturn(List.of("org-a"));
+        when(installedStarters.installedStarterIds("org-a")).thenReturn(List.of("sail-race-control", "other-starter"));
+        CalendarDefinition conflict = CalendarDefinition.starterOwned("other-starter", "public-events", Channel.DRAFT);
+        when(repository.findByOwnerScopeAndOwnerIdAndDefinitionKeyAndChannel(
+                CalendarDefinitionOwnerScope.STARTER, "other-starter", "public-events", Channel.DRAFT))
+                .thenReturn(Optional.of(conflict));
+        ImportCalendarDefinitions starterImporter = new ImportCalendarDefinitions(
+                repository, noCatalog(), installedStarters, mock(OrganizationGuard.class));
+
+        ImportOutcome outcome = starterImporter.executeStarter("sail-race-control", new ByteArrayInputStream(
+                "calendar-definitions:\n  - key: public-events\n    name: Public events\n".getBytes(StandardCharsets.UTF_8)), false);
+
+        assertThat(outcome.errors()).anyMatch(error -> error.contains("other-starter"));
+        verify(repository, never()).save(any(CalendarDefinition.class));
     }
 }
