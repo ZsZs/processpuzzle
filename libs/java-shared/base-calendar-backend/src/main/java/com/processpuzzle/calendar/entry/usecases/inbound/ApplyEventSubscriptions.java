@@ -1,14 +1,13 @@
 package com.processpuzzle.calendar.entry.usecases.inbound;
 
 import com.processpuzzle.calendar.definition.domain.CalendarDefinition;
-import com.processpuzzle.calendar.definition.domain.CalendarDefinitionRepository;
 import com.processpuzzle.calendar.definition.domain.CalendarKind;
 import com.processpuzzle.calendar.definition.domain.EntryKind;
 import com.processpuzzle.calendar.definition.domain.EventSubscription;
+import com.processpuzzle.calendar.definition.usecases.inbound.FindCalendarDefinition;
 import com.processpuzzle.calendar.entry.domain.CalendarEntry;
 import com.processpuzzle.calendar.entry.domain.CalendarEntryRepository;
 import com.processpuzzle.calendar.entry.domain.EntryVisibility;
-import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.shared.event.DefinedEventOccurred;
 import com.processpuzzle.shared.event.OccurredParameter;
 import java.time.DateTimeException;
@@ -39,12 +38,12 @@ public class ApplyEventSubscriptions {
 
     private static final Logger LOG = LoggerFactory.getLogger(ApplyEventSubscriptions.class);
 
-    private final CalendarDefinitionRepository definitions;
+    private final FindCalendarDefinition definitions;
     private final CalendarEntryRepository entries;
     private final OrganizationTimeZone zones;
     private final EntryPlatformFacts facts;
 
-    public ApplyEventSubscriptions(CalendarDefinitionRepository definitions, CalendarEntryRepository entries,
+    public ApplyEventSubscriptions(FindCalendarDefinition definitions, CalendarEntryRepository entries,
                                    OrganizationTimeZone zones, EntryPlatformFacts facts) {
         this.definitions = definitions;
         this.entries = entries;
@@ -54,8 +53,7 @@ public class ApplyEventSubscriptions {
 
     public void apply(DefinedEventOccurred occurred) {
         ZoneId zone = zones.of(occurred.orgKey());
-        for (CalendarDefinition calendar : definitions.findByOrgKeyAndChannelOrderByDefinitionKeyAsc(occurred.orgKey(),
-                Channel.RELEASED)) {
+        for (CalendarDefinition calendar : definitions.findReleasedForEventSubscriptions(occurred.orgKey())) {
             if (calendar.getKind() != CalendarKind.TEAM) {
                 continue;
             }

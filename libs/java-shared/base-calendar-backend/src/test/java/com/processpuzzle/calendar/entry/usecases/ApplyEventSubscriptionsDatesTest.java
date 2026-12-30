@@ -14,12 +14,14 @@ import com.processpuzzle.calendar.definition.domain.EventSubscription.Action;
 import com.processpuzzle.calendar.definition.domain.EventSubscription.EntryKindName;
 import com.processpuzzle.calendar.definition.domain.EventSubscription.EntryTemplate;
 import com.processpuzzle.calendar.definition.domain.EventSubscription.Mapping;
+import com.processpuzzle.calendar.definition.usecases.inbound.FindCalendarDefinition;
 import com.processpuzzle.calendar.entry.domain.CalendarEntry;
 import com.processpuzzle.calendar.entry.domain.CalendarEntryRepository;
 import com.processpuzzle.calendar.entry.usecases.inbound.ApplyEventSubscriptions;
 import com.processpuzzle.calendar.entry.usecases.inbound.EntryPlatformFacts;
 import com.processpuzzle.calendar.entry.usecases.inbound.OrganizationTimeZone;
 import com.processpuzzle.core.definition.Channel;
+import com.processpuzzle.core.tenancy.OrganizationGuard;
 import com.processpuzzle.shared.event.DefinedEventOccurred;
 import com.processpuzzle.shared.event.EventParameterType;
 import com.processpuzzle.shared.event.OccurredParameter;
@@ -55,7 +57,9 @@ class ApplyEventSubscriptionsDatesTest {
         });
         when(entries.findByOrgKeyAndCalendarKeyAndSourceSubscriptionIdAndSourceSubjectId(anyString(), anyString(),
                 anyString(), anyString())).thenReturn(Optional.empty());
-        return new ApplyEventSubscriptions(definitions, entries, zones, mock(EntryPlatformFacts.class));
+        FindCalendarDefinition find = new FindCalendarDefinition(definitions, mock(OrganizationGuard.class),
+                orgKey -> List.of());
+        return new ApplyEventSubscriptions(find, entries, zones, mock(EntryPlatformFacts.class));
     }
 
     @Test
