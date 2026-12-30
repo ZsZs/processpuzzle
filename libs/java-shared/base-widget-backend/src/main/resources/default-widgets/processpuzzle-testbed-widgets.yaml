@@ -455,6 +455,16 @@ widgetDefinitions:
           title: Maximum items
           description: A longer trail keeps its first and last items and collapses the middle into "…". 0, the default, shows all.
       additionalProperties: false
+  - key: context-breadcrumb
+    name: Context breadcrumb
+    translocoId: base_widget.context_breadcrumb.name
+    description: The working context as a breadcrumb. Each active context has a menu to switch it, open its entity or clear it.
+    category: Navigation
+    icon: account_tree
+    propsSchema:
+      type: object
+      properties: {}
+      additionalProperties: false
   - key: navigate-back
     name: Navigate back
     translocoId: base_widget.navigate_back.name

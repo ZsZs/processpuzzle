@@ -15,7 +15,7 @@ import { matchesConditions } from './working-context-attributes';
 import { EntityRouteRegistry } from '../base-form-navigator/entity-route.registry';
 import { BaseFormNavigatorSingletonStore, snakeCaseName } from '../base-form-navigator/base-form-navigator.store';
 import { chosenContexts } from '../base-form-navigator/routing-request';
-import { readWorkingContextLevels, UNKNOWN_CONTEXT_OBJECT_ID, WORKING_CONTEXT_SEGMENT, WorkingContextRouteLevel } from './working-context.url';
+import { readWorkingContextLevels, switchContextInUrl, UNKNOWN_CONTEXT_OBJECT_ID, WORKING_CONTEXT_SEGMENT, WorkingContextRouteLevel } from './working-context.url';
 
 /** A context the URL currently names, with what is known about its entity. */
 export interface ActiveWorkingContext {
@@ -273,6 +273,12 @@ export class WorkingContextService {
       return true;
     }
 
+    const inPlace = this.inPlaceUrlFor(name, id);
+    if (inPlace !== undefined) {
+      this.remember(name, id, scope);
+      return this.router.navigateByUrl(inPlace);
+    }
+
     const url = definition.aggregate ? this.aggregateUrlFor(definition, id) : this.urlFor(definition, id);
     if (url === undefined) return false;
     this.remember(name, id, scope);
@@ -451,6 +457,22 @@ export class WorkingContextService {
 
     // Outside the context (the aggregate's own list), with nowhere asked for: remember only.
     return null;
+  }
+
+  /**
+   * A context object switched on a feature page (not its own list): the same page with the object replaced, so the user
+   * stays on it. `undefined` for anything else, which keeps the list and application-context rules.
+   */
+  private inPlaceUrlFor(name: string, id: string): string | undefined {
+    if (this.pendingTarget(name)) return undefined;
+    const url = this.router.url;
+    if (url.split('?')[0].endsWith('/list')) return undefined;
+    const levels = this.levels();
+    const index = levels.findIndex((level) => level.name === name);
+    if (index < 0 || !levels[index].aggregate) return undefined;
+    // A child context below the one being switched addressed the entity being left, so the existing rule drops it.
+    if (levels.slice(index + 1).some((level) => !level.aggregate && level.id !== undefined)) return undefined;
+    return switchContextInUrl(url, levels, name, id);
   }
 
   /** The first segment of the view inside a context — not a nested `ctx`, which belongs to the entity being left. */

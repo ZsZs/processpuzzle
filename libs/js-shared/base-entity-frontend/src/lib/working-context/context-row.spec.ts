@@ -96,6 +96,7 @@ const ROUTES = [
                 canActivate: [contextRowGuard, embeddedAggregateGuard],
                 children: [
                   { path: '', pathMatch: 'full' as const, redirectTo: 'participant/list' },
+                  { path: 'replay', component: ViewStubComponent },
                   {
                     path: 'participant',
                     data: { entityName: 'Participant' },
@@ -139,6 +140,15 @@ describe('a context row: an embedded row picked inside its owner', () => {
     expect(service().active().map((context) => context.name)).toEqual(['race', 'lap']);
     expect(service().current('lap')).toMatchObject({ id: 'L1', entity: { name: 'L1' } });
     expect(service().definitionOf('lap')).toMatchObject({ entityName: 'Lap', aggregate: true, row: true, parent: 'race' });
+  });
+
+  it('switches the lap on a feature page, replacing only the lap segment', async () => {
+    await RouterTestingHarness.create('/races/r1/lap/L1/replay');
+
+    await service().select('lap', 'L2');
+
+    expect(url()).toBe('/races/r1/lap/L2/replay');
+    expect(service().active().map((context) => context.name)).toEqual(['race', 'lap']);
   });
 
   it('remembers the row per owner', async () => {
