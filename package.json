@@ -256,7 +256,7 @@
     "node-fetch": "^3.3.2",
     "prismjs": "^1.30.0",
     "rxjs": "~7.8.2",
-    "temporal-polyfill": "^1.0.8",
+    "temporal-polyfill": "^1.0.9",
     "tslib": "^2.9.1",
     "uuid": "^14.0.3",
     "yaml": "^2.9.1"
