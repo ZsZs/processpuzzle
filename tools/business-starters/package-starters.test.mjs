@@ -115,6 +115,16 @@ test('a recognition profile of a prefixed entity type is accepted, one of anothe
   })), refusalContaining("'boat'"));
 });
 
+test('calendar definitions are included in starter bundle content', () => {
+  const calendarDefinitions = '  calendarDefinitions:\n    - calendar-definitions/public-events.yaml\n';
+  const { files } = readStarter(starter({
+    'manifest.yaml': HEAD + CONTENTS + calendarDefinitions,
+    'calendar-definitions/public-events.yaml': 'calendar-definitions: []\n',
+  }));
+
+  assert.ok(files.includes('calendar-definitions/public-events.yaml'));
+});
+
 test('an event key outside the prefix is refused', () => {
   assert.throws(() => readStarter(starter({
     'manifest.yaml': HEAD + 'contents:\n  events:\n    - events/e.yaml\n',
