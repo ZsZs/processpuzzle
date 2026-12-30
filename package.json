@@ -266,7 +266,7 @@
     "@angular-devkit/core": "~22.3.0",
     "@angular-devkit/schematics": "~22.3.0",
     "@angular-eslint/eslint-plugin": "^22.8.0",
-    "@angular-eslint/eslint-plugin-template": "^22.8.0",
+    "@angular-eslint/eslint-plugin-template": "^22.9.0",
     "@angular-eslint/template-parser": "^22.8.0",
     "@angular/build": "~22.3.1",
     "@angular/cdk": "~22.2.7",
