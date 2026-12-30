@@ -45,7 +45,7 @@ describe('WorkingContextCrumbsComponent', () => {
     fixture.componentRef.setInput('contexts', [raceContext, lapContext]);
     fixture.detectChanges();
 
-    expect(host.querySelectorAll('[data-testid="race-context-crumb"]').length).toBe(1);
+    expect(host.querySelectorAll('[data-testid="race-context-crumb"]')).toHaveLength(1);
     expect(host.textContent).toContain('Spring Cup');
     expect(host.textContent).toContain('Lap 3');
   });
