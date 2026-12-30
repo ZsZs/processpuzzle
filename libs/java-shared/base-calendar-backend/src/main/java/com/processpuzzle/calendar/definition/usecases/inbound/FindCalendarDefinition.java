@@ -55,6 +55,15 @@ public class FindCalendarDefinition {
 
     public List<CalendarDefinition> findAll(String orgKey, Channel channel) {
         requireRead(orgKey, channel);
+        return resolveAll(orgKey, channel);
+    }
+
+    /** The trusted event-subscription workflow reads the released catalog without a caller session. */
+    public List<CalendarDefinition> findReleasedForEventSubscriptions(String orgKey) {
+        return resolveAll(orgKey, Channel.RELEASED);
+    }
+
+    private List<CalendarDefinition> resolveAll(String orgKey, Channel channel) {
         Map<String, CalendarDefinition> resolved = new TreeMap<>();
         Map<String, String> starterOwnerByKey = new HashMap<>();
         Set<String> starterOwnedKeys = new HashSet<>();

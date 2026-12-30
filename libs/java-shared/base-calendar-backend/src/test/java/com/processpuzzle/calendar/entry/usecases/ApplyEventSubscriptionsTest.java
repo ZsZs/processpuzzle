@@ -9,18 +9,22 @@ import static org.mockito.Mockito.when;
 
 import com.processpuzzle.calendar.definition.domain.CalendarDefinition;
 import com.processpuzzle.calendar.definition.domain.CalendarDefinitionRepository;
+import com.processpuzzle.calendar.definition.domain.CalendarDefinitionOwnerScope;
 import com.processpuzzle.calendar.definition.domain.CalendarKind;
 import com.processpuzzle.calendar.definition.domain.EventSubscription;
 import com.processpuzzle.calendar.definition.domain.EventSubscription.Action;
 import com.processpuzzle.calendar.definition.domain.EventSubscription.EntryKindName;
 import com.processpuzzle.calendar.definition.domain.EventSubscription.EntryTemplate;
 import com.processpuzzle.calendar.definition.domain.EventSubscription.Mapping;
+import com.processpuzzle.calendar.definition.usecases.inbound.FindCalendarDefinition;
+import com.processpuzzle.calendar.definition.usecases.outbound.InstalledCalendarStarterLookupPort;
 import com.processpuzzle.calendar.entry.domain.CalendarEntry;
 import com.processpuzzle.calendar.entry.domain.CalendarEntryRepository;
 import com.processpuzzle.calendar.entry.usecases.inbound.ApplyEventSubscriptions;
 import com.processpuzzle.calendar.entry.usecases.inbound.EntryPlatformFacts;
 import com.processpuzzle.calendar.entry.usecases.inbound.OrganizationTimeZone;
 import com.processpuzzle.core.definition.Channel;
+import com.processpuzzle.core.tenancy.OrganizationGuard;
 import com.processpuzzle.shared.event.DefinedEventOccurred;
 import com.processpuzzle.shared.event.EventParameterType;
 import com.processpuzzle.shared.event.OccurredParameter;
@@ -40,15 +44,21 @@ class ApplyEventSubscriptionsTest {
 
     private final List<CalendarEntry> store = new ArrayList<>();
     private final EntryPlatformFacts facts = mock(EntryPlatformFacts.class);
+    private CalendarDefinitionRepository definitions;
+    private InstalledCalendarStarterLookupPort installedStarters;
+    private OrganizationTimeZone zones;
     private ApplyEventSubscriptions apply;
 
     @BeforeEach
     void setUp() {
-        CalendarDefinitionRepository definitions = mock(CalendarDefinitionRepository.class);
+        definitions = mock(CalendarDefinitionRepository.class);
         CalendarEntryRepository entries = mock(CalendarEntryRepository.class);
-        OrganizationTimeZone zones = mock(OrganizationTimeZone.class);
+        zones = mock(OrganizationTimeZone.class);
+        installedStarters = mock(InstalledCalendarStarterLookupPort.class);
         when(zones.of("acme")).thenReturn(ZoneId.of("Europe/Budapest"));
-        when(definitions.findByOrgKeyAndChannelOrderByDefinitionKeyAsc("acme", Channel.RELEASED))
+        when(installedStarters.installedStarterIds("acme")).thenReturn(List.of("sail-race-control"));
+        when(definitions.findByOwnerScopeAndOwnerIdOrderByDefinitionKeyAsc(
+                CalendarDefinitionOwnerScope.STARTER, "sail-race-control"))
                 .thenReturn(List.of(clubCalendar()));
         when(entries.save(any(CalendarEntry.class))).thenAnswer(call -> {
             CalendarEntry entry = call.getArgument(0);
@@ -62,11 +72,13 @@ class ApplyEventSubscriptionsTest {
         });
         when(entries.findByOrgKeyAndCalendarKeyAndSourceSubscriptionIdAndSourceSubjectId(anyString(), anyString(),
                 anyString(), anyString())).thenAnswer(call -> store.stream()
-                .filter(entry -> call.getArgument(1).equals(entry.getCalendarKey())
+                .filter(entry -> call.getArgument(0).equals(entry.getOrgKey())
+                        && call.getArgument(1).equals(entry.getCalendarKey())
                         && call.getArgument(2).equals(entry.getSourceSubscriptionId())
                         && call.getArgument(3).equals(entry.getSourceSubjectId()))
                 .findFirst());
-        apply = new ApplyEventSubscriptions(definitions, entries, zones, facts);
+        FindCalendarDefinition find = new FindCalendarDefinition(definitions, mock(OrganizationGuard.class), installedStarters);
+        apply = new ApplyEventSubscriptions(find, entries, zones, facts);
     }
 
     @Test
@@ -135,8 +147,33 @@ class ApplyEventSubscriptionsTest {
         assertThat(store).isEmpty();
     }
 
+    @Test
+    void anInstalledStarterSharesItsDefinitionButKeepsEntriesOrganizationScoped() {
+        when(installedStarters.installedStarterIds("org-b")).thenReturn(List.of("sail-race-control"));
+        when(zones.of("org-b")).thenReturn(ZoneId.of("Europe/Budapest"));
+
+        apply.apply(announced("race-1", "Spring Cup", T0));
+        apply.apply(announced("org-b", "race-1", "Spring Cup", T0));
+
+        assertThat(store).extracting(CalendarEntry::getOrgKey).containsExactly("acme", "org-b");
+        assertThat(store).extracting(CalendarEntry::getCalendarKey).containsOnly("public-events");
+    }
+
+    @Test
+    void anOrganizationWithoutTheStarterDoesNotApplyItsCalendarSubscription() {
+        when(zones.of("org-without-starter")).thenReturn(ZoneId.of("Europe/Budapest"));
+
+        apply.apply(announced("org-without-starter", "race-1", "Spring Cup", T0));
+
+        assertThat(store).isEmpty();
+    }
+
     private static DefinedEventOccurred announced(String raceId, String title, Instant at) {
-        return new DefinedEventOccurred("acme", ANNOUNCED, "sailrc-race", raceId, java.util.Map.of(), at, List.of(
+        return announced("acme", raceId, title, at);
+    }
+
+    private static DefinedEventOccurred announced(String orgKey, String raceId, String title, Instant at) {
+        return new DefinedEventOccurred(orgKey, ANNOUNCED, "sailrc-race", raceId, java.util.Map.of(), at, List.of(
                 new OccurredParameter("title", EventParameterType.STRING, null, title),
                 new OccurredParameter("fromDate", EventParameterType.STRING, null, "2026-12-01T10:00:00Z"),
                 new OccurredParameter("toDate", EventParameterType.STRING, null, "2026-12-01T12:00:00Z")));
@@ -152,8 +189,11 @@ class ApplyEventSubscriptionsTest {
                         new Mapping(null, "race"), param("sailingPlace"), true), null);
         EventSubscription cancel = new EventSubscription("race-canceled", CANCELED, Action.CANCEL, null,
                 "race-announced");
-        return CalendarDefinition.builder().orgKey("acme").definitionKey("club-calendar").channel(Channel.RELEASED)
-                .kind(CalendarKind.TEAM).eventSubscriptions(List.of(announce, cancel)).build();
+        CalendarDefinition calendar = CalendarDefinition.starterOwned(
+                "sail-race-control", "public-events", Channel.RELEASED);
+        calendar.setKind(CalendarKind.TEAM);
+        calendar.setEventSubscriptions(List.of(announce, cancel));
+        return calendar;
     }
 
     private static Mapping param(String name) {
