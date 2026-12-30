@@ -144,6 +144,9 @@
     "name": "Morzsamenü",
     "home": "Kezdőlap"
   },
+  "context_breadcrumb": {
+    "name": "Kontext-morzsamenü"
+  },
   "navigate_back": {
     "name": "Vissza"
   },

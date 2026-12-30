@@ -144,6 +144,9 @@
     "name": "Fil d'Ariane",
     "home": "Accueil"
   },
+  "context_breadcrumb": {
+    "name": "Fil d'Ariane du contexte"
+  },
   "navigate_back": {
     "name": "Retour"
   },

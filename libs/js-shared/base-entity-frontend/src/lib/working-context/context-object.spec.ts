@@ -57,6 +57,7 @@ const ROUTES = [
           { path: '', pathMatch: 'full' as const, redirectTo: 'rounds/list' },
           { path: 'rounds/list', component: ViewStubComponent },
           { path: 'scores/list', component: ViewStubComponent },
+          { path: 'finish', component: ViewStubComponent },
         ],
       },
     ],
@@ -162,6 +163,15 @@ describe('a context object: the aggregate as its own context', () => {
     await service().select('race', 'r2');
 
     expect(url()).toBe('/races/r2/scores/list');
+  });
+
+  it('switches on a feature page, staying on the page with the object replaced', async () => {
+    await RouterTestingHarness.create('/races/r1/finish');
+
+    expect(await service().select('race', 'r2')).toBe(true);
+
+    expect(url()).toBe('/races/r2/finish');
+    expect(service().lastId('race')).toBe('r2');
   });
 
   it('clears into the same view, which asks for an object again', async () => {
