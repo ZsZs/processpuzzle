@@ -118,6 +118,8 @@ export { SidenavToggleComponent } from './sidenav-toggle/sidenav-toggle.componen
 export { BreadcrumbsComponent } from './breadcrumbs/breadcrumbs.component';
 export { readBreadcrumbTrail } from './breadcrumbs/breadcrumb-trail';
 export type { BreadcrumbItem } from './breadcrumbs/breadcrumb-trail';
+export { ContextBreadcrumbComponent } from './context-breadcrumb/context-breadcrumb.component';
+export { CONTEXT_BREADCRUMB_WIDGET_REGISTRATION } from './context-breadcrumb/context-breadcrumb.widget';
 export { ThemesButtonComponent } from './themes-button/themes-button.component';
 export { VersionButtonComponent } from './version-button/version-button.component';
 export { WIDGET_PLACEMENTS, WidgetInstance, WidgetPlacement } from './widget-registry/widget-instance';

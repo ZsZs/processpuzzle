@@ -1,4 +1,4 @@
-import { Component, computed, inject, Signal } from '@angular/core';
+import { Component, computed, inject, input, Signal } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatDialog } from '@angular/material/dialog';
@@ -10,7 +10,6 @@ import { translateLabel } from '../i18n/entity-label.pipe';
 import { contextLabel, renderTemplate, valueAt } from './working-context-attributes';
 import { WORKING_CONTEXT_DRAWER_CONFIG, WorkingContextPickerDialog, WorkingContextPickerDialogData } from './working-context-picker.dialog';
 import { EntityStateSnapshot } from './entity-state-actions';
-import { BaseEntityStatusbarService } from '../base-statusbar/base-entity-statusbar.service';
 import { ActiveWorkingContext, WorkingContextService } from './working-context.service';
 
 /** An active working context as it is rendered: one crumb, with its badge and its extra text. */
@@ -151,14 +150,14 @@ interface ContextCrumb {
   ],
 })
 export class WorkingContextCrumbsComponent {
-  readonly crumbs: Signal<ContextCrumb[]> = computed(() =>
-    this.statusbar
-      .breadcrumb()
-      .contexts()
-      .map((context) => this.crumbOf(context)),
-  );
+  /**
+   * The contexts to show, outermost first. Absent, the crumbs show the active contexts of the application: the same
+   * list whichever host renders them, so no host needs the status bar's strategy to draw them.
+   */
+  readonly contexts = input<readonly ActiveWorkingContext[] | undefined>(undefined);
 
-  private readonly statusbar = inject(BaseEntityStatusbarService);
+  readonly crumbs: Signal<ContextCrumb[]> = computed(() => (this.contexts() ?? this.workingContext.active()).map((context) => this.crumbOf(context)));
+
   private readonly workingContext = inject(WorkingContextService);
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);

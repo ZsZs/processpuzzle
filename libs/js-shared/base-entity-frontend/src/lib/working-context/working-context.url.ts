@@ -73,3 +73,33 @@ export function readWorkingContextLevels(snapshot: ActivatedRouteSnapshot | null
   for (const level of levels) level.rest = url.slice(level.url.length);
   return levels;
 }
+
+/**
+ * The current URL with one context's id replaced: everything else (the view below it, the query) is kept as it is. Deeper
+ * context objects of the same URL go back to {@link UNKNOWN_CONTEXT_OBJECT_ID}, since they belonged to the object being left.
+ * `undefined` when the level has no id in the URL (an empty state, or a level the URL does not carry), so the caller falls back.
+ */
+export function switchContextInUrl(
+  currentUrl: string,
+  levels: readonly WorkingContextRouteLevel[],
+  name: string,
+  id: string,
+): string | undefined {
+  const index = levels.findIndex((level) => level.name === name && level.id !== undefined);
+  if (index < 0) return undefined;
+  const level = levels[index];
+  const oldSegment = '/' + encodeURIComponent(level.id as string);
+  if (!level.url.endsWith(oldSegment) || !currentUrl.startsWith(level.url)) return undefined;
+
+  let tail = currentUrl.slice(level.url.length);
+  for (const deeper of levels.slice(index + 1)) {
+    if (!deeper.aggregate || deeper.id === undefined) continue;
+    const segment = '/' + escapeRegExp(encodeURIComponent(deeper.id));
+    tail = tail.replace(new RegExp(segment + '(?=[/?#]|$)'), '/' + UNKNOWN_CONTEXT_OBJECT_ID);
+  }
+  return level.url.slice(0, -oldSegment.length) + '/' + encodeURIComponent(id) + tail;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}

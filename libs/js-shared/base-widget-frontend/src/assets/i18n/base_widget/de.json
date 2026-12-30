@@ -144,6 +144,9 @@
     "name": "Brotkrumennavigation",
     "home": "Start"
   },
+  "context_breadcrumb": {
+    "name": "Kontext-Navigation"
+  },
   "navigate_back": {
     "name": "Zurück"
   },
