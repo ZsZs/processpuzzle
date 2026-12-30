@@ -43,6 +43,105 @@ servers:
 
 paths:
 
+  /starters/{starterId}/calendar/definitions:
+    parameters:
+      - $ref: "#/components/parameters/StarterIdParam"
+    get:
+      operationId: listStarterCalendarDefinitions
+      tags: [ Calendar Definitions ]
+      summary: List a starter's shared calendar definitions
+      description: Requires a platform maintainer.
+      parameters:
+        - $ref: "#/components/parameters/RevisionParam"
+      responses:
+        "200":
+          description: Starter calendar definitions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CalendarDefinition"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /starters/{starterId}/calendar/definitions/{definitionKey}:
+    parameters:
+      - $ref: "#/components/parameters/StarterIdParam"
+      - $ref: "#/components/parameters/DefinitionKeyParam"
+    get:
+      operationId: getStarterCalendarDefinition
+      tags: [ Calendar Definitions ]
+      summary: Get one shared starter calendar definition
+      description: Requires a platform maintainer.
+      parameters:
+        - $ref: "#/components/parameters/RevisionParam"
+      responses:
+        "200":
+          description: Starter calendar definition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarDefinition"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: saveStarterCalendarDefinition
+      tags: [ Calendar Definitions ]
+      summary: Create or replace a starter-owned calendar draft
+      description: Requires a platform maintainer; organization designers cannot change this shared catalog.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CalendarDefinitionInput"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarDefinition"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      operationId: deleteStarterCalendarDefinition
+      tags: [ Calendar Definitions ]
+      summary: Delete a starter-owned draft
+      description: Requires a platform maintainer. The released row remains until the starter catalog is released.
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /starters/{starterId}/calendar/definitions/release:
+    parameters:
+      - $ref: "#/components/parameters/StarterIdParam"
+    post:
+      operationId: releaseStarterCalendarDefinitions
+      tags: [ Calendar Definitions ]
+      summary: Release a starter's calendar definitions
+      description: Makes the starter's drafts the shared released catalog. Requires a platform maintainer.
+      responses:
+        "204":
+          description: Released
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
   /organizations/{orgKey}/calendar/definitions:
     parameters:
       - $ref: "#/components/parameters/OrgKeyParam"
@@ -416,6 +515,12 @@ paths:
 components:
 
   parameters:
+    StarterIdParam:
+      name: starterId
+      in: path
+      required: true
+      schema:
+        type: string
     OrgKeyParam:
       name: orgKey
       in: path

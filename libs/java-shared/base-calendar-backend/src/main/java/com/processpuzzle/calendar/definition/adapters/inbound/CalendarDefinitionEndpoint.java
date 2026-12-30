@@ -5,6 +5,7 @@ import com.processpuzzle.calendar.definition.usecases.exception.InvalidRevisionE
 import com.processpuzzle.calendar.definition.usecases.inbound.DeleteCalendarDefinition;
 import com.processpuzzle.calendar.definition.usecases.inbound.FindCalendarDefinition;
 import com.processpuzzle.calendar.definition.usecases.inbound.SaveCalendarDefinition;
+import com.processpuzzle.calendar.definition.usecases.inbound.StarterCalendarDefinitions;
 import com.processpuzzle.calendar.model.CalendarDefinition;
 import com.processpuzzle.calendar.model.CalendarDefinitionInput;
 import com.processpuzzle.core.definition.Channel;
@@ -22,13 +23,16 @@ public class CalendarDefinitionEndpoint implements CalendarDefinitionsApi {
     private final FindCalendarDefinition find;
     private final SaveCalendarDefinition save;
     private final DeleteCalendarDefinition delete;
+    private final StarterCalendarDefinitions starterCatalog;
     private final CalendarDefinitionMapper mapper;
 
     public CalendarDefinitionEndpoint(FindCalendarDefinition find, SaveCalendarDefinition save,
-                                      DeleteCalendarDefinition delete, CalendarDefinitionMapper mapper) {
+                                      DeleteCalendarDefinition delete, StarterCalendarDefinitions starterCatalog,
+                                      CalendarDefinitionMapper mapper) {
         this.find = find;
         this.save = save;
         this.delete = delete;
+        this.starterCatalog = starterCatalog;
         this.mapper = mapper;
     }
 
@@ -51,6 +55,37 @@ public class CalendarDefinitionEndpoint implements CalendarDefinitionsApi {
     @Override
     public ResponseEntity<Void> deleteCalendarDefinition(String orgKey, String definitionKey) {
         delete.delete(orgKey, definitionKey);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public ResponseEntity<List<CalendarDefinition>> listStarterCalendarDefinitions(String starterId, String revision) {
+        return ResponseEntity.ok(starterCatalog.findAll(starterId, channelOf(revision)).stream()
+                .map(mapper::toModel).toList());
+    }
+
+    @Override
+    public ResponseEntity<CalendarDefinition> getStarterCalendarDefinition(String starterId, String definitionKey,
+                                                                            String revision) {
+        return ResponseEntity.ok(mapper.toModel(starterCatalog.find(starterId, definitionKey, channelOf(revision))));
+    }
+
+    @Override
+    public ResponseEntity<CalendarDefinition> saveStarterCalendarDefinition(String starterId, String definitionKey,
+                                                                             CalendarDefinitionInput input) {
+        return ResponseEntity.ok(mapper.toModel(
+                starterCatalog.save(starterId, definitionKey, mapper.toDomain(input))));
+    }
+
+    @Override
+    public ResponseEntity<Void> deleteStarterCalendarDefinition(String starterId, String definitionKey) {
+        starterCatalog.delete(starterId, definitionKey);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public ResponseEntity<Void> releaseStarterCalendarDefinitions(String starterId) {
+        starterCatalog.release(starterId);
         return ResponseEntity.noContent().build();
     }
 

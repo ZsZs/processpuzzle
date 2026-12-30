@@ -557,6 +557,9 @@ public class ImportBundle {
     private Map<DefinitionImportParticipant, List<String>> plan(StarterManifest manifest, List<ImportReport.Error> errors) {
         Map<String, List<String>> filesByKind = new LinkedHashMap<>();
         manifest.contents().forEach((group, files) -> {
+            if (ContentGroups.CALENDAR_DEFINITIONS.equals(group)) {
+                return; // handled by the platform's starter-catalog rollout, not copied into an installing tenant
+            }
             if (ContentGroups.RECORDS.equals(group)) {
                 if (!files.isEmpty() && participants.records().isEmpty()) {
                     errors.add(new ImportReport.Error(BundleReader.MANIFEST, "This platform cannot import 'records' yet."));
