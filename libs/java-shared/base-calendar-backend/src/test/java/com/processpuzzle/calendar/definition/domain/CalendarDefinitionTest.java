@@ -1,6 +1,7 @@
 package com.processpuzzle.calendar.definition.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.processpuzzle.core.definition.Channel;
 import java.util.ArrayList;
@@ -145,5 +146,49 @@ public class CalendarDefinitionTest {
         assertThat(target.getVisibility()).isEqualTo(CalendarVisibility.PUBLIC);
         assertThat(target.getAllowedKinds()).containsExactly(EntryKind.TIMED);
         assertThat(target.getBookRoles()).containsExactly("staff").isNotSameAs(source.getBookRoles());
+    }
+
+    @Test
+    void releasedCopyPreservesStarterOwnership() {
+        CalendarDefinition draft = CalendarDefinition.starterOwned("sail-race-control", "public-events", Channel.DRAFT);
+        draft.setName("Public events");
+
+        CalendarDefinition released = CalendarDefinition.releasedCopyOf(draft);
+
+        assertThat(released.getOwnerScope()).isEqualTo(CalendarDefinitionOwnerScope.STARTER);
+        assertThat(released.getOwnerId()).isEqualTo("sail-race-control");
+        assertThat(released.getOrgKey()).isNull();
+        assertThat(released.getChannel()).isEqualTo(Channel.RELEASED);
+    }
+
+    @Test
+    void persistenceCallbacksPrepareAndRestoreOwnerIdentity() {
+        CalendarDefinition organization = CalendarDefinition.builder()
+                .orgKey("org-1").definitionKey("team-calendar").name("Team calendar").build();
+
+        organization.onCreate();
+
+        assertThat(organization.getOwnerScope()).isEqualTo(CalendarDefinitionOwnerScope.ORG);
+        assertThat(organization.getOwnerId()).isEqualTo("org-1");
+        assertThat(organization.getOwnerKey()).isEqualTo("org-1");
+        assertThat(organization.getOrgKey()).isEqualTo("org-1");
+
+        CalendarDefinition starter = CalendarDefinition.starterOwned("sail-race-control", "public-events", Channel.DRAFT);
+        starter.onUpdate();
+
+        assertThat(starter.getOwnerKey()).isEqualTo(CalendarDefinitionOwnerScope.STARTER.storageKey("sail-race-control"));
+        assertThat(starter.getOrgKey()).isNull();
+
+        CalendarDefinition loadedStarter = CalendarDefinition.builder()
+                .ownerScope(CalendarDefinitionOwnerScope.STARTER).ownerId("sail-race-control").orgKey("legacy-org").build();
+        loadedStarter.restoreOrganizationKey();
+        assertThat(loadedStarter.getOrgKey()).isNull();
+    }
+
+    @Test
+    void persistenceRejectsDefinitionsWithoutAnOwner() {
+        CalendarDefinition definition = CalendarDefinition.builder().definitionKey("team-calendar").name("Team").build();
+
+        assertThatThrownBy(definition::onCreate).isInstanceOf(IllegalStateException.class);
     }
 }

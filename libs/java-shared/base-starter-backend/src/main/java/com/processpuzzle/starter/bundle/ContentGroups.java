@@ -32,6 +32,9 @@ public final class ContentGroups {
      */
     public static final String RECORDS = "records";
 
+    /** Starter-owned calendar definitions are rolled out to the shared starter catalog, never tenant-imported. */
+    public static final String CALENDAR_DEFINITIONS = "calendarDefinitions";
+
     private ContentGroups() {
     }
 

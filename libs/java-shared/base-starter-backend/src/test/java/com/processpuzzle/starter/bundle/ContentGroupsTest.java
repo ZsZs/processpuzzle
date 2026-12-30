@@ -55,4 +55,10 @@ class ContentGroupsTest {
     void anUnknownGroupHasNoKind() {
         assertThat(ContentGroups.kindOf("themes")).isEmpty();
     }
+
+    @Test
+    void calendarDefinitionsAreAStarterOwnedGroupRatherThanATenantDefinitionKind() {
+        assertThat(ContentGroups.CALENDAR_DEFINITIONS).isEqualTo("calendarDefinitions");
+        assertThat(ContentGroups.kindOf(ContentGroups.CALENDAR_DEFINITIONS)).isEmpty();
+    }
 }

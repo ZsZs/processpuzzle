@@ -3,6 +3,7 @@ package com.processpuzzle.calendar.definition.usecases.inbound;
 import com.processpuzzle.calendar.definition.domain.CalendarDefinition;
 import com.processpuzzle.calendar.definition.domain.CalendarDefinitionRepository;
 import com.processpuzzle.calendar.definition.usecases.exception.InvalidCalendarDefinitionException;
+import com.processpuzzle.calendar.definition.usecases.exception.CalendarDefinitionOwnerConflictException;
 import com.processpuzzle.calendar.definition.usecases.exception.StaleCalendarDefinitionException;
 import com.processpuzzle.core.definition.Channel;
 import com.processpuzzle.core.tenancy.OrganizationGuard;
@@ -25,16 +26,21 @@ public class SaveCalendarDefinition {
     private final OrganizationGuard guard;
 
     private final EventSubscriptionCheck eventSubscriptions;
+    private final FindCalendarDefinition definitions;
 
     public SaveCalendarDefinition(CalendarDefinitionRepository repository, OrganizationGuard guard,
-                                  EventSubscriptionCheck eventSubscriptions) {
+                                  EventSubscriptionCheck eventSubscriptions, FindCalendarDefinition definitions) {
         this.repository = repository;
         this.guard = guard;
         this.eventSubscriptions = eventSubscriptions;
+        this.definitions = definitions;
     }
 
     public CalendarDefinition save(String orgKey, String definitionKey, CalendarDefinition desiredState) {
         guard.requireDesign(orgKey);
+        if (definitions.starterOwnsKey(orgKey, definitionKey)) {
+            throw new CalendarDefinitionOwnerConflictException(definitionKey);
+        }
         CalendarDefinition definition = repository.findByOrgKeyAndDefinitionKeyAndChannel(orgKey, definitionKey, Channel.DRAFT)
                 .map(existing -> replace(existing, desiredState))
                 .orElseGet(() -> create(orgKey, definitionKey, desiredState));

@@ -24,6 +24,7 @@ import com.processpuzzle.calendar.definition.usecases.exception.StaleCalendarDef
 import com.processpuzzle.calendar.definition.usecases.inbound.DeleteCalendarDefinition;
 import com.processpuzzle.calendar.definition.usecases.inbound.FindCalendarDefinition;
 import com.processpuzzle.calendar.definition.usecases.inbound.SaveCalendarDefinition;
+import com.processpuzzle.calendar.definition.usecases.inbound.StarterCalendarDefinitions;
 import com.processpuzzle.core.definition.Channel;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -39,6 +40,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 class CalendarDefinitionEndpointTest {
 
     private static final String BASE = "/organizations/org-1/calendar/definitions";
+    private static final String STARTER_BASE = "/starters/sail-race-control/calendar/definitions";
     private static final String BODY = """
             {"name":"Meeting room A","kind":"RESOURCE","visibility":"ROLES","readRoles":["staff"],
              "bookRoles":["staff"],"manageRoles":["office-admin"],"publicDetail":"FULL","allowedKinds":["TIMED"],
@@ -48,6 +50,7 @@ class CalendarDefinitionEndpointTest {
     private FindCalendarDefinition find;
     private SaveCalendarDefinition save;
     private DeleteCalendarDefinition delete;
+    private StarterCalendarDefinitions starterCatalog;
     private MockMvc mvc;
 
     @BeforeEach
@@ -55,7 +58,9 @@ class CalendarDefinitionEndpointTest {
         find = mock(FindCalendarDefinition.class);
         save = mock(SaveCalendarDefinition.class);
         delete = mock(DeleteCalendarDefinition.class);
-        mvc = MockMvcBuilders.standaloneSetup(new CalendarDefinitionEndpoint(find, save, delete, new CalendarDefinitionMapper()))
+        starterCatalog = mock(StarterCalendarDefinitions.class);
+        mvc = MockMvcBuilders.standaloneSetup(new CalendarDefinitionEndpoint(
+                        find, save, delete, starterCatalog, new CalendarDefinitionMapper()))
                 .setControllerAdvice(new CalendarApiExceptionHandler())
                 .build();
     }
@@ -154,6 +159,37 @@ class CalendarDefinitionEndpointTest {
         mvc.perform(delete(BASE + "/team-calendar")).andExpect(status().isNoContent());
 
         verify(delete).delete("org-1", "team-calendar");
+    }
+
+    @Test
+    void listsAndGetsStarterOwnedDefinitionsAtTheStarterBoundary() throws Exception {
+        when(starterCatalog.findAll("sail-race-control", Channel.DRAFT)).thenReturn(List.of(stored()));
+        when(starterCatalog.find("sail-race-control", "team-calendar", Channel.RELEASED)).thenReturn(stored());
+
+        mvc.perform(get(STARTER_BASE)).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].key").value("team-calendar"));
+        mvc.perform(get(STARTER_BASE + "/team-calendar").param("revision", "released"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.key").value("team-calendar"));
+
+        verify(starterCatalog).findAll("sail-race-control", Channel.DRAFT);
+        verify(starterCatalog).find("sail-race-control", "team-calendar", Channel.RELEASED);
+    }
+
+    @Test
+    void savesDeletesAndReleasesThroughTheStarterCatalog() throws Exception {
+        when(starterCatalog.save(eq("sail-race-control"), eq("team-calendar"), any(CalendarDefinition.class)))
+                .thenReturn(stored());
+
+        mvc.perform(put(STARTER_BASE + "/team-calendar").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Team\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(delete(STARTER_BASE + "/team-calendar")).andExpect(status().isNoContent());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(STARTER_BASE + "/release"))
+                .andExpect(status().isNoContent());
+
+        verify(starterCatalog).save(eq("sail-race-control"), eq("team-calendar"), any(CalendarDefinition.class));
+        verify(starterCatalog).delete("sail-race-control", "team-calendar");
+        verify(starterCatalog).release("sail-race-control");
     }
 
 }
