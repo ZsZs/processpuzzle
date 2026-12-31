@@ -14,4 +14,13 @@ package com.processpuzzle.workflow.execution.usecases.outbound;
 public interface RoleMembershipPort {
 
     boolean isMember(String orgKey, String userId, String entityRoleId);
+
+    /**
+     * Whether a role without an {@code entityRoleId} is to be checked too, under its {@code RoleDefinition} id. True
+     * for a host whose organization role catalog holds the workflow roles under those ids, so that a task is
+     * protected without its author linking anything.
+     */
+    default boolean checksDefinitionRoles() {
+        return false;
+    }
 }

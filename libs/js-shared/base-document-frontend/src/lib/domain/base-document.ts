@@ -128,6 +128,8 @@ export interface DocumentSignature extends DocumentSignatureSubject {
   locale: string;
   revision: number;
   contentHash: string;
+  /** The data-field values the signer was shown, by field path; absent for a document without fields. */
+  fieldValues?: Record<string, string> | null;
   signedBy: string;
   /**
    * The signer's id in the identity provider, which is what tells the signature of the person looking at it from

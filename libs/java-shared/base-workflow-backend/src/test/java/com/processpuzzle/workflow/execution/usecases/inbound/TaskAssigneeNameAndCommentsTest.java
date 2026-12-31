@@ -1,7 +1,9 @@
 package com.processpuzzle.workflow.execution.usecases.inbound;
 
 import com.processpuzzle.workflow.common.ConflictException;
+import com.processpuzzle.workflow.common.ForbiddenException;
 import com.processpuzzle.workflow.common.ValidationException;
+import com.processpuzzle.workflow.definition.domain.RoleDefinition;
 import com.processpuzzle.workflow.definition.domain.TaskDefinition;
 import com.processpuzzle.workflow.definition.domain.TaskUse;
 import com.processpuzzle.workflow.definition.usecases.inbound.ResolveWorkflowUseCase;
@@ -24,6 +26,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -69,8 +72,92 @@ class TaskAssigneeNameAndCommentsTest {
     }
 
     @Test
+    void aHostThatChecksDefinitionRolesRefusesAUserWithoutTheRole() {
+        requireRole("new-hire", null);
+
+        assertThatThrownBy(() -> assignUseCase(membership(true, "hr-coordinator")).assign(ORG, INSTANCE_ID, TASK, "user-1"))
+                .isInstanceOf(ValidationException.class);
+        assertThat(assignUseCase(membership(true, "new-hire")).assign(ORG, INSTANCE_ID, TASK, "user-1").getAssignedTo()).isEqualTo("user-1");
+    }
+
+    @Test
+    void anUnlinkedRoleIsNotCheckedUnlessTheHostAsksForIt() {
+        requireRole("new-hire", null);
+
+        assertThat(assignUseCase(membership(false, "nothing")).assign(ORG, INSTANCE_ID, TASK, "user-1").getAssignedTo()).isEqualTo("user-1");
+    }
+
+    @Test
+    void aLinkedEntityRoleIsCheckedInsteadOfTheRoleId() {
+        requireRole("new-hire", "staff");
+
+        assertThatThrownBy(() -> assignUseCase(membership(true, "new-hire")).assign(ORG, INSTANCE_ID, TASK, "user-1"))
+                .isInstanceOf(ValidationException.class);
+    }
+
+    @Test
+    void onlyAHolderOfTheRoleMayCompleteOrSkip() {
+        requireRole("new-hire", null);
+        TaskActorGuard guard = actorGuard(membership(true, "hr-coordinator"));
+
+        assertThatThrownBy(() -> guard.requireMayComplete(ORG, INSTANCE_ID, TASK)).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> guard.requireMaySkip(ORG, INSTANCE_ID, TASK)).isInstanceOf(ForbiddenException.class);
+        assertThatNoException().isThrownBy(() -> actorGuard(membership(true, "new-hire")).requireMayComplete(ORG, INSTANCE_ID, TASK));
+    }
+
+    @Test
+    void aTaskSomebodyElseHoldsIsNotFinishedEvenByAColleagueOfTheSameRole() {
+        requireRole("new-hire", null);
+        task.setAssignedTo("user-2");
+
+        assertThatThrownBy(() -> actorGuard(membership(true, "new-hire")).requireMayComplete(ORG, INSTANCE_ID, TASK))
+                .isInstanceOf(ForbiddenException.class);
+    }
+
+    @Test
+    void theProcessOwnerMaySkipButNotCompleteSomebodyElsesTask() {
+        requireRole("new-hire", null);
+        task.setAssignedTo("user-2");
+        TaskActorGuard guard = actorGuard(membership(true, "process-owner"));
+
+        assertThatNoException().isThrownBy(() -> guard.requireMaySkip(ORG, INSTANCE_ID, TASK));
+        assertThatThrownBy(() -> guard.requireMayComplete(ORG, INSTANCE_ID, TASK)).isInstanceOf(ForbiddenException.class);
+    }
+
+    @Test
+    void aHostThatChecksNoRolesPermitsAsBefore() {
+        requireRole("new-hire", null);
+        task.setAssignedTo("user-2");
+
+        assertThatNoException().isThrownBy(() -> actorGuard(null).requireMayComplete(ORG, INSTANCE_ID, TASK));
+    }
+
+    private TaskActorGuard actorGuard(RoleMembershipPort port) {
+        return new TaskActorGuard(workflowInstances, resolveWorkflow, taskInstances, provider(port), provider(principal));
+    }
+
+    private void requireRole(String roleId, String entityRoleId) {
+        ResolvedWorkflow workflow = resolveWorkflow.resolveByOrgKeyAndId(ORG, "wf");
+        when(workflow.findRole(any())).thenReturn(Optional.of(RoleDefinition.builder().orgKey(ORG).id(roleId).name(roleId).entityRoleId(entityRoleId).build()));
+    }
+
+    private static RoleMembershipPort membership(boolean checksDefinitionRoles, String heldRole) {
+        return new RoleMembershipPort() {
+            @Override
+            public boolean isMember(String orgKey, String userId, String role) {
+                return heldRole.equals(role);
+            }
+
+            @Override
+            public boolean checksDefinitionRoles() {
+                return checksDefinitionRoles;
+            }
+        };
+    }
+
+    @Test
     void aUserClaimingForThemselvesIsNamedFromTheirToken() {
-        assertThat(assignUseCase(null).assign(ORG, INSTANCE_ID, TASK, "user-1").getAssigneeName()).isEqualTo("Ada Lovelace");
+        assertThat(assignUseCase((UserNamePort) null).assign(ORG, INSTANCE_ID, TASK, "user-1").getAssigneeName()).isEqualTo("Ada Lovelace");
     }
 
     @Test
@@ -82,7 +169,7 @@ class TaskAssigneeNameAndCommentsTest {
 
     @Test
     void someoneElseWithoutADirectoryIsLeftUnnamedRatherThanGivenTheCallersName() {
-        assertThat(assignUseCase(null).assign(ORG, INSTANCE_ID, TASK, "user-2").getAssigneeName()).isNull();
+        assertThat(assignUseCase((UserNamePort) null).assign(ORG, INSTANCE_ID, TASK, "user-2").getAssigneeName()).isNull();
     }
 
     @Test
@@ -120,6 +207,10 @@ class TaskAssigneeNameAndCommentsTest {
         task.setComments(null);
 
         assertThat(task.getComments()).isEmpty();
+    }
+
+    private AssignTaskUseCase assignUseCase(RoleMembershipPort port) {
+        return new AssignTaskUseCase(workflowInstances, resolveWorkflow, taskInstances, provider(port), provider(null), provider(principal));
     }
 
     private AssignTaskUseCase assignUseCase(UserNamePort directory) {

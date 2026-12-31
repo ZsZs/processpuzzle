@@ -112,8 +112,13 @@ export class BaseDocumentService extends BaseEntityRestService<Document> {
    * omitted) for `subject`. The server answers an existing signature for a repeat rather than a second one,
    * so calling this twice is safe.
    */
-  async sign(documentId: string, subject: DocumentSignatureSubject, locale?: string): Promise<DocumentSignature> {
-    const body = { subjectType: subject.subjectType, subjectId: subject.subjectId, ...(locale ? { locale } : {}) };
+  async sign(documentId: string, subject: DocumentSignatureSubject, locale?: string, fieldValues?: Record<string, string>): Promise<DocumentSignature> {
+    const body = {
+      subjectType: subject.subjectType,
+      subjectId: subject.subjectId,
+      ...(locale ? { locale } : {}),
+      ...(fieldValues && Object.keys(fieldValues).length > 0 ? { fieldValues } : {}),
+    };
     return firstValueFrom(this.httpClient.post<DocumentSignature>(this.signaturesUrl(documentId), body, { headers: this.headers }));
   }
 

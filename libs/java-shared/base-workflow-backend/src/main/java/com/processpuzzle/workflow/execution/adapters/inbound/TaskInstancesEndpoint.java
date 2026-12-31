@@ -8,6 +8,7 @@ import com.processpuzzle.workflow.execution.usecases.inbound.CompleteTaskUseCase
 import com.processpuzzle.workflow.execution.usecases.inbound.FindTaskInstanceUseCase;
 import com.processpuzzle.workflow.execution.usecases.inbound.ListTaskInstancesUseCase;
 import com.processpuzzle.workflow.execution.usecases.inbound.SkipTaskUseCase;
+import com.processpuzzle.workflow.execution.usecases.inbound.TaskActorGuard;
 import com.processpuzzle.workflow.model.AddTaskCommentRequest;
 import com.processpuzzle.workflow.model.AssignTaskRequest;
 import com.processpuzzle.workflow.model.CancelWorkflowInstanceRequest;
@@ -34,6 +35,7 @@ public class TaskInstancesEndpoint implements TaskInstancesApi {
     private final AddTaskCommentUseCase addTaskComment;
     private final CompleteTaskUseCase completeTask;
     private final SkipTaskUseCase skipTask;
+    private final TaskActorGuard taskActors;
     private final WorkflowExecutionMapper mapper;
 
     public TaskInstancesEndpoint(ListTaskInstancesUseCase listTaskInstances,
@@ -42,6 +44,7 @@ public class TaskInstancesEndpoint implements TaskInstancesApi {
                                   AddTaskCommentUseCase addTaskComment,
                                   CompleteTaskUseCase completeTask,
                                   SkipTaskUseCase skipTask,
+                                  TaskActorGuard taskActors,
                                   WorkflowExecutionMapper mapper) {
         this.listTaskInstances = listTaskInstances;
         this.findTaskInstance = findTaskInstance;
@@ -49,6 +52,7 @@ public class TaskInstancesEndpoint implements TaskInstancesApi {
         this.addTaskComment = addTaskComment;
         this.completeTask = completeTask;
         this.skipTask = skipTask;
+        this.taskActors = taskActors;
         this.mapper = mapper;
     }
 
@@ -86,6 +90,7 @@ public class TaskInstancesEndpoint implements TaskInstancesApi {
     @Override
     public ResponseEntity<CompleteTaskResponse> completeTask(String orgKey, String instanceId, String taskId, CompleteTaskRequest request) {
         Map<String, Object> context = request == null || request.getContext() == null ? Map.of() : request.getContext();
+        taskActors.requireMayComplete(orgKey, UUID.fromString(instanceId), taskId);
         var result = completeTask.complete(orgKey, UUID.fromString(instanceId), taskId, context);
         return ResponseEntity.ok(mapper.toModel(result));
     }
@@ -93,6 +98,7 @@ public class TaskInstancesEndpoint implements TaskInstancesApi {
     @Override
     public ResponseEntity<TaskInstance> skipTask(String orgKey, String instanceId, String taskId, CancelWorkflowInstanceRequest request) {
         String reason = request == null ? null : request.getReason();
+        taskActors.requireMaySkip(orgKey, UUID.fromString(instanceId), taskId);
         var task = skipTask.skip(orgKey, UUID.fromString(instanceId), taskId, reason);
         return ResponseEntity.ok(mapper.toModel(task));
     }

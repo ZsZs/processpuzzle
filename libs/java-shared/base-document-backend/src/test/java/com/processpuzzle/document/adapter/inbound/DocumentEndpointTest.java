@@ -395,7 +395,7 @@ class DocumentEndpointTest {
 
     @Test
     void aNewSignatureAnswers201() {
-        when(signDocument.execute(ORG, ID, "employee", "e-1", null))
+        when(signDocument.execute(ORG, ID, "employee", "e-1", null, Map.of()))
                 .thenReturn(new SignDocument.Outcome(signature(), true));
 
         var response = endpoint.signDocument(ORG, DOCUMENT_ID,
@@ -410,7 +410,7 @@ class DocumentEndpointTest {
 
     @Test
     void signingAgainAnswers200WithTheExistingSignature() {
-        when(signDocument.execute(ORG, ID, "employee", "e-1", "de"))
+        when(signDocument.execute(ORG, ID, "employee", "e-1", "de", Map.of()))
                 .thenReturn(new SignDocument.Outcome(signature(), false));
 
         var response = endpoint.signDocument(ORG, DOCUMENT_ID,

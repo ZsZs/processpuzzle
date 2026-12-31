@@ -313,7 +313,7 @@ public class DocumentEndpoint implements BaseDocumentApi {
                                                           DocumentSignatureInput documentSignatureInput) {
         SignDocument.Outcome outcome = signDocument.execute(orgKey, documentId.toString(),
                 documentSignatureInput.getSubjectType(), documentSignatureInput.getSubjectId(),
-                documentSignatureInput.getLocale());
+                documentSignatureInput.getLocale(), documentSignatureInput.getFieldValues());
         return ResponseEntity.status(outcome.created() ? HttpStatus.CREATED : HttpStatus.OK)
                 .body(mapper.toSignatureModel(outcome.signature()));
     }
