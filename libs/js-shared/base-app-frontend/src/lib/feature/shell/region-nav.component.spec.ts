@@ -74,6 +74,44 @@ describe('activeNavPath', () => {
 
     expect(activeNavPath(rows, '/org/app/sailrc/settings')).toEqual([]);
   });
+
+  it('matches a placeholder route against a URL with chosen context ids, expanding its group', () => {
+    const items: NavItem[] = [
+      { id: 'plan', label: 'Plan Race', routePath: 'plan-race', children: [{ id: 'races', label: 'Races', routePath: 'race' }] },
+      {
+        id: 'conduct',
+        label: 'Conduct Race',
+        routePath: 'conduct-race',
+        children: [{ id: 'start', label: 'Start', routePath: 'race/unknown/lap/unknown/start' }],
+      },
+    ];
+    const rows = toNavRows(items, ['plan-race', 'race', 'conduct-race', 'race/unknown/lap/unknown/start']);
+
+    expect(activeNavPath(rows, '/org/app/sailrc/race/70cd47d5-67c2-4da9-af08-3a530a9af66e/lap/1/start')).toEqual(['conduct', 'start']);
+  });
+
+  it('still matches a plain list route with no placeholder, and prefers the deeper placeholder route over a shorter literal one', () => {
+    const items: NavItem[] = [
+      { id: 'plan', label: 'Plan Race', routePath: 'plan-race', children: [{ id: 'races', label: 'Races', routePath: 'race' }] },
+      {
+        id: 'conduct',
+        label: 'Conduct Race',
+        routePath: 'conduct-race',
+        children: [{ id: 'start', label: 'Start', routePath: 'race/unknown/lap/unknown/start' }],
+      },
+    ];
+    const rows = toNavRows(items, ['plan-race', 'race', 'conduct-race', 'race/unknown/lap/unknown/start']);
+
+    expect(activeNavPath(rows, '/org/app/sailrc/race')).toEqual(['plan', 'races']);
+    expect(activeNavPath(rows, '/org/app/sailrc/race/70cd/lap/1/start')).toEqual(['conduct', 'start']);
+  });
+
+  it('does not match a placeholder route when a literal segment of it is missing from the URL', () => {
+    const items: NavItem[] = [{ id: 'start', label: 'Start', routePath: 'race/unknown/lap/unknown/start' }];
+    const rows = toNavRows(items, ['race/unknown/lap/unknown/start']);
+
+    expect(activeNavPath(rows, '/org/app/sailrc/race/70cd/start')).toEqual([]);
+  });
 });
 
 describe('RegionNavComponent', () => {
