@@ -44,7 +44,9 @@
       "button": "Firmar",
       "signed": "Firmado por {{ signer }} el {{ date }}.",
       "signatures": "Firmas",
-      "none": "Nadie ha firmado este documento todavía."
+      "none": "Nadie ha firmado este documento todavía.",
+      "changed": "El registro ha cambiado desde que firmó. Valores en el momento de la firma:",
+      "data_missing": "No se pudieron cargar los datos de este documento, por lo que no se puede firmar."
     },
     "widget_settings": {
       "title": "Ajustes del widget",

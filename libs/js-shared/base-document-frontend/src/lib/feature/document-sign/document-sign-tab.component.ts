@@ -1,14 +1,19 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, Injector, input, OnInit, signal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatIcon } from '@angular/material/icon';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { EntityDefinitionRegistry } from '@processpuzzle/base-entity';
 import { SessionUser } from '@processpuzzle/util';
-import { Document, DocumentBlock, DocumentSignature, DocumentSignatureSubject } from '../../domain/base-document';
+import { formatValue } from '@processpuzzle/widgets';
+import { firstValueFrom } from 'rxjs';
+import { Document, DocumentBlock, DocumentSignature, DocumentSignatureSubject, PortType } from '../../domain/base-document';
 import { BaseDocumentService } from '../../domain/base-document.service';
 import { BaseDocumentStore } from '../../domain/base-document.store';
+import { DATA_FIELD_NODE } from '../document-editor/data-field-node';
+import { DocumentDataContext } from '../report/document-data-context';
 import { DocumentReaderComponent } from './document-reader.component';
 
 /**
@@ -30,6 +35,8 @@ import { DocumentReaderComponent } from './document-reader.component';
   selector: 'pp-document-sign-tab',
   standalone: true,
   imports: [DatePipe, DocumentReaderComponent, MatButton, MatCheckbox, MatIcon, TranslocoPipe],
+  // What the reader's data fields resolve against: the object the document is signed for.
+  providers: [DocumentDataContext],
   template: `
     <div class="pp-document-sign">
       @if (isLoading()) {
@@ -49,14 +56,27 @@ import { DocumentReaderComponent } from './document-reader.component';
                 <mat-icon>verified</mat-icon>
                 {{ 'base_document.document.sign.signed' | transloco: { signer: signature.signedBy, date: (signature.signedAt | date: 'medium') } }}
               </p>
+              @if (changedSinceSigned().length > 0) {
+                <div data-testid="document-sign-changed">
+                  <p>{{ 'base_document.document.sign.changed' | transloco }}</p>
+                  <ul class="pp-document-sign__list">
+                    @for (field of changedSinceSigned(); track field.path) {
+                      <li>{{ field.path }}: {{ field.value }}</li>
+                    }
+                  </ul>
+                </div>
+              }
             } @else {
               <mat-checkbox data-testid="document-sign-accept" [checked]="accepted()" (change)="accepted.set($event.checked)">
                 {{ 'base_document.document.sign.accept' | transloco }}
               </mat-checkbox>
-              <button mat-flat-button type="button" data-testid="document-sign-button" [disabled]="!accepted() || isSigning()" (click)="onSign()">
+              <button mat-flat-button type="button" data-testid="document-sign-button" [disabled]="!accepted() || isSigning() || !dataReady()" (click)="onSign()">
                 <mat-icon>draw</mat-icon>
                 {{ 'base_document.document.sign.button' | transloco }}
               </button>
+            }
+            @if (dataProblem()) {
+              <p class="pp-document-sign__error" role="alert" data-testid="document-sign-data-problem">{{ 'base_document.document.sign.data_missing' | transloco }}</p>
             }
             @if (signError(); as error) {
               <p class="pp-document-sign__error" role="alert">{{ error }}</p>
@@ -70,7 +90,13 @@ import { DocumentReaderComponent } from './document-reader.component';
             <ul class="pp-document-sign__list">
               @for (signature of signatures(); track signature.id) {
                 <li [attr.data-testid]="'document-signature-' + signature.id">
-                  {{ signature.signedBy }} · {{ signature.signedAt | date: 'medium' }} · {{ signature.subjectType }} {{ signature.subjectId }} · r{{ signature.revision }}
+                  {{ signature.signedBy }} · {{ signature.signedAt | date: 'medium' }}
+                  @if (subjectLabels()[signature.subjectId]; as label) {
+                    · {{ label }}
+                  } @else {
+                    · {{ signature.subjectType }}
+                  }
+                  · r{{ signature.revision }}
                 </li>
               }
             </ul>
@@ -125,10 +151,14 @@ export class DocumentSignTabComponent implements OnInit {
   private readonly store = inject(BaseDocumentStore);
   private readonly transloco = inject(TranslocoService);
   private readonly sessionUser = inject(SessionUser);
+  private readonly injector = inject(Injector);
+  private readonly dataContext = inject(DocumentDataContext);
 
   protected readonly locale = signal(this.transloco.getActiveLang());
   protected readonly blocks = signal<DocumentBlock[]>([]);
   protected readonly signatures = signal<DocumentSignature[]>([]);
+  /** Readable names of the objects signed for, by id. */
+  protected readonly subjectLabels = signal<Readonly<Record<string, string>>>({});
   protected readonly isLoading = signal(true);
   protected readonly notPublished = signal(false);
   protected readonly loadError = signal<string | undefined>(undefined);
@@ -145,6 +175,19 @@ export class DocumentSignTabComponent implements OnInit {
   protected readonly ownSignature = computed<DocumentSignature | undefined>(() => {
     const userId = this.sessionUser.userId();
     return this.signedNow() ?? (userId ? this.signatures().find((signature) => signature.signedById === userId) : undefined);
+  });
+
+  /** The record could not be read, or a required port has nothing to show: signing would be signing blanks. */
+  protected readonly dataProblem = computed(() => this.dataContext.error() !== undefined || !this.dataContext.isComplete());
+  protected readonly dataReady = computed(() => !this.dataContext.loading() && !this.dataProblem());
+  /** The fields whose value is no longer what the signer was shown, with the value as signed. */
+  protected readonly changedSinceSigned = computed(() => {
+    const signed = this.ownSignature()?.fieldValues;
+    if (!signed || !this.dataReady()) return [];
+    const current = this.displayedValues();
+    return Object.entries(signed)
+      .filter(([path, value]) => path in current && current[path] !== value)
+      .map(([path, value]) => ({ path, value }));
   });
 
   protected readonly title = computed(() => (this.store.currentEntity() as Document | undefined)?.title ?? '');
@@ -165,9 +208,10 @@ export class DocumentSignTabComponent implements OnInit {
     this.isSigning.set(true);
     this.signError.set(undefined);
     try {
-      const signature = await this.documentService.sign(this.entityId(), subject, this.locale());
+      const signature = await this.documentService.sign(this.entityId(), subject, this.locale(), this.displayedValues());
       this.signedNow.set(signature);
       this.signatures.update((list) => [signature, ...list.filter((existing) => existing.id !== signature.id)]);
+      void this.describeSubjects();
     } catch (error) {
       this.signError.set(messageOf(error));
     } finally {
@@ -179,13 +223,63 @@ export class DocumentSignTabComponent implements OnInit {
     try {
       await this.loadPublishedContent();
       if (!this.notPublished()) {
+        await this.bindData();
         this.signatures.set(await this.documentService.listSignatures(this.entityId(), this.subject()));
+        void this.describeSubjects();
       }
     } catch (error) {
       this.loadError.set(messageOf(error));
     } finally {
       this.isLoading.set(false);
     }
+  }
+
+  /**
+   * Fills the document's input ports with the object it is signed for: each `ENTITY_REF` port of the subject's type
+   * gets the subject's id, every other port its default. Without a subject there is nothing to fill them with.
+   */
+  private async bindData(): Promise<void> {
+    const subject = this.subject();
+    if (!subject) return;
+    const document = await firstValueFrom(this.documentService.findById(this.entityId()));
+    const ports = (document as Document | undefined)?.inputPorts ?? [];
+    if (ports.length === 0) return;
+    const registry = this.injector.get(EntityDefinitionRegistry);
+    const values: Record<string, string> = {};
+    for (const port of ports.filter((candidate) => candidate.type === PortType.ENTITY_REF)) {
+      const definition = await registry.byName(port.entityType);
+      const names = [port.entityType, definition?.code, definition?.name].map((name) => name?.toLowerCase());
+      if (names.includes(subject.subjectType.toLowerCase())) values[port.name] = subject.subjectId;
+    }
+    await this.dataContext.bind(ports, values);
+  }
+
+  private async describeSubjects(): Promise<void> {
+    const unnamed = new Map(
+      this.signatures()
+        .filter((signature) => !(signature.subjectId in this.subjectLabels()))
+        .map((signature) => [signature.subjectId, signature.subjectType]),
+    );
+    await Promise.all(
+      [...unnamed].map(async ([id, type]) => {
+        const label = await this.dataContext.describeObject(type, id);
+        if (label) this.subjectLabels.update((labels) => ({ ...labels, [id]: label }));
+      }),
+    );
+  }
+
+  /** Every data field of the published content, formatted as its node shows it. */
+  private displayedValues(): Record<string, string> {
+    const values: Record<string, string> = {};
+    const visit = (node: unknown): void => {
+      if (Array.isArray(node)) return node.forEach(visit);
+      if (!node || typeof node !== 'object') return;
+      const { type, attrs, content } = node as { type?: string; attrs?: { path?: string; format?: string }; content?: unknown };
+      if (type === DATA_FIELD_NODE && attrs?.path) values[attrs.path] = formatValue(this.dataContext.resolve(attrs.path), attrs.format ?? 'text', this.locale());
+      visit(content);
+    };
+    this.blocks().forEach((block) => visit(block.content));
+    return values;
   }
 
   /**

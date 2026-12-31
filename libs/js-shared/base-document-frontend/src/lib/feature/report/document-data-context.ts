@@ -98,6 +98,24 @@ export class DocumentDataContext {
       .map((object) => ({ id: object['id'] as string, label: String((titleAttribute && object[titleAttribute]) ?? object['id']) }));
   }
 
+  /**
+   * A readable name for one object — `Employee: Maria Lopez` — from the attribute that titles an instance. The type
+   * is a definition's code or name. Undefined when the object cannot be read, so a caller never has to show an id.
+   */
+  async describeObject(entityType: string, id: string): Promise<string | undefined> {
+    try {
+      const definition = (await this.registry.byCode(entityType)) ?? (await this.registry.byName(entityType));
+      const service = await this.serviceFor(definition?.name);
+      if (!definition || !service) return undefined;
+      const titleAttribute = definition.attributes?.find((attribute) => attribute.isLinkToDetails)?.code ?? definition.attributes?.[0]?.code;
+      const object = (await firstValueFrom(service.findById(id))) as Record<string, unknown> | undefined;
+      const title = titleAttribute ? object?.[titleAttribute] : undefined;
+      return hasText(title) ? `${definition.name}: ${title}` : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   private async resolvePort(port: DocumentInputPort, value: string | undefined): Promise<unknown> {
     const given = hasText(value) ? value : port.defaultValue;
     if (port.type !== PortType.ENTITY_REF) return given;

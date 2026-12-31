@@ -23,6 +23,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -75,6 +76,16 @@ class SignDocumentTest {
         assertThat(signature.getTitle()).isEqualTo("Employment contract");
         assertThat(signature.getSubjectType()).isEqualTo("employee");
         assertThat(signature.getSubjectId()).isEqualTo("e-1");
+    }
+
+    @Test
+    void recordsTheValuesTheSignerWasShown() {
+        stub(document(), snapshot(4L, "intro"));
+
+        DocumentSignature signature = useCase()
+                .execute(ORG, ID, "employee", "e-1", null, Map.of("employee.name", "Maria Lopez")).signature();
+
+        assertThat(signature.getFieldValues()).containsExactly(Map.entry("employee.name", "Maria Lopez"));
     }
 
     @Test

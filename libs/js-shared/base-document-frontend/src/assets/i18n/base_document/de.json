@@ -44,7 +44,9 @@
       "button": "Unterschreiben",
       "signed": "Unterschrieben von {{ signer }} am {{ date }}.",
       "signatures": "Unterschriften",
-      "none": "Dieses Dokument hat noch niemand unterschrieben."
+      "none": "Dieses Dokument hat noch niemand unterschrieben.",
+      "changed": "Der Datensatz wurde seit Ihrer Unterschrift geändert. Werte bei der Unterschrift:",
+      "data_missing": "Die Daten dieses Dokuments konnten nicht geladen werden, daher kann es nicht unterschrieben werden."
     },
     "widget_settings": {
       "title": "Widget-Einstellungen",

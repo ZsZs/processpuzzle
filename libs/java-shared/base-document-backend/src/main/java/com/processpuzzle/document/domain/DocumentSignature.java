@@ -5,8 +5,11 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.util.Map;
 
 /**
  * One person's acceptance of one published revision of a document, given for one object — a simple
@@ -77,6 +80,11 @@ public class DocumentSignature {
     @Column(name = "signed_at", nullable = false)
     private Instant signedAt;
 
+    /** The data-field values the signer was shown, as displayed; the content hash covers only the template. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "field_values")
+    private Map<String, String> fieldValues;
+
     @Column(name = "pdf_bucket", length = 100)
     private String pdfBucket;
 
@@ -120,6 +128,15 @@ public class DocumentSignature {
                              String signedById, Instant signedAt) {
         this(id, orgKey, documentId, title, locale, revision, contentHash, subjectType, subjectId, signedBy, signedAt);
         this.signedById = signedById;
+    }
+
+    /** Set once, before the signature is first saved. */
+    public void recordFieldValues(Map<String, String> values) {
+        this.fieldValues = values == null || values.isEmpty() ? null : Map.copyOf(values);
+    }
+
+    public Map<String, String> getFieldValues() {
+        return fieldValues == null ? Map.of() : Map.copyOf(fieldValues);
     }
 
     public String getId() {

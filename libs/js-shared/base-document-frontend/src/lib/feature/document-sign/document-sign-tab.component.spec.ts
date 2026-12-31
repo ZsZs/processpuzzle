@@ -1,10 +1,13 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { EntityDefinitionRegistry } from '@processpuzzle/base-entity';
 import { provideTranslocoTesting } from '@processpuzzle/test-util';
 import { NGXLogger, RUNTIME_CONFIGURATION, SessionUser } from '@processpuzzle/util';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DocumentDataContext } from '../report/document-data-context';
 import { DocumentReaderComponent } from './document-reader.component';
 import { DocumentSignTabComponent } from './document-sign-tab.component';
 
@@ -27,15 +30,17 @@ describe('DocumentSignTabComponent', () => {
   let fixture: ComponentFixture<DocumentSignTabComponent>;
   let controller: HttpTestingController;
 
+  const providers = () => [
+    provideHttpClient(),
+    provideHttpClientTesting(),
+    provideTranslocoTesting({ translations: { en: { 'base_document.document.sign.button': 'Sign' } } }),
+    { provide: NGXLogger, useValue: { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn() } },
+    { provide: RUNTIME_CONFIGURATION, useValue: { BASE_CONFIGURATION: { BACKEND_SERVICE_ROOT: SERVICE_ROOT } } },
+  ];
+
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        provideTranslocoTesting({ translations: { en: { 'base_document.document.sign.button': 'Sign' } } }),
-        { provide: NGXLogger, useValue: { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn() } },
-        { provide: RUNTIME_CONFIGURATION, useValue: { BASE_CONFIGURATION: { BACKEND_SERVICE_ROOT: SERVICE_ROOT } } },
-      ],
+      providers: providers(),
     });
     fixture = TestBed.createComponent(DocumentSignTabComponent);
     controller = TestBed.inject(HttpTestingController);
@@ -68,12 +73,19 @@ describe('DocumentSignTabComponent', () => {
     return fixture.nativeElement.querySelector(`[data-testid="${id}"]`);
   }
 
+  /** With a subject, the tab reads the document for its input ports before it lists the signatures. */
+  async function answerDocument(inputPorts: unknown[] = []) {
+    controller.match((candidate) => candidate.url === `${SERVICE_ROOT}/documents/contract`).forEach((request) => request.flush({ id: 'contract', title: 'Contract', sourceLocale: 'en', inputPorts }));
+    await settle();
+  }
+
   async function publishedWith(signatures: unknown[], subject?: { subjectType: string; subjectId: string }) {
     await render(subject);
     const content = expectPublished();
     expect(content.request.params.get('draft')).toBe('false');
     content.flush({ locale: 'en', status: 'PUBLISHED', blocks: [{ id: 'intro', kind: 'TEXT', content: { type: 'doc', content: [] } }] });
     await settle();
+    await answerDocument();
     expectSignatures().flush(signatures);
     await settle();
   }
@@ -99,6 +111,7 @@ describe('DocumentSignTabComponent', () => {
     await render({ subjectType: 'employee', subjectId: 'e-1' });
     expectPublished().flush({ locale: 'en', status: 'PUBLISHED', blocks: [] });
     await settle();
+    await answerDocument();
     const list = expectSignatures();
     expect(list.request.params.get('subjectId')).toBe('e-1');
     list.flush([]);
@@ -174,6 +187,41 @@ describe('DocumentSignTabComponent', () => {
 
     expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('Nothing to sign');
     expect(byTestId('document-sign-button')).not.toBeNull();
+  });
+
+  it('fills the data fields from the subject and signs with the values shown', async () => {
+    const context = {
+      loading: signal(false),
+      error: signal(undefined),
+      isComplete: signal(true),
+      bind: vi.fn(),
+      resolve: () => 'Maria Lopez',
+      describeObject: vi.fn(async () => 'Employee: Maria Lopez'),
+    };
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [...providers(), { provide: EntityDefinitionRegistry, useValue: { byName: async () => ({ code: 'employee', name: 'Employee' }) } }],
+    }).overrideComponent(DocumentSignTabComponent, { set: { providers: [{ provide: DocumentDataContext, useValue: context }] } });
+    fixture = TestBed.createComponent(DocumentSignTabComponent);
+    controller = TestBed.inject(HttpTestingController);
+    const ports = [{ name: 'employee', type: 'ENTITY_REF', entityType: 'Employee' }];
+    const field = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'dataField', attrs: { path: 'employee.name', format: 'text' } }] }] };
+
+    await render({ subjectType: 'employee', subjectId: 'e-1' });
+    expectPublished().flush({ locale: 'en', status: 'PUBLISHED', blocks: [{ id: 'intro', kind: 'TEXT', content: field }] });
+    await settle();
+    await answerDocument(ports);
+    expectSignatures().flush([signature('s-0', 'Grace')]);
+    await settle();
+    expect(byTestId('document-signature-s-0')?.textContent).toContain('Employee: Maria Lopez');
+    expect(byTestId('document-signature-s-0')?.textContent).not.toContain('e-1');
+    (byTestId('document-sign-accept')?.querySelector('input') as HTMLInputElement).click();
+    fixture.detectChanges();
+    (byTestId('document-sign-button') as HTMLButtonElement).click();
+
+    expect(context.bind).toHaveBeenCalledWith(expect.anything(), { employee: 'e-1' });
+    const post = controller.expectOne((candidate) => candidate.url === SIGNATURES && candidate.method === 'POST');
+    expect(post.request.body.fieldValues).toEqual({ 'employee.name': 'Maria Lopez' });
   });
 
   it('says so when nothing is published', async () => {

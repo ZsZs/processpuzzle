@@ -506,6 +506,7 @@ public class DocumentMapper {
                 .locale(signature.getLocale())
                 .revision(signature.getRevision())
                 .contentHash(signature.getContentHash())
+                .fieldValues(signature.getFieldValues().isEmpty() ? null : signature.getFieldValues())
                 .subjectType(signature.getSubjectType())
                 .subjectId(signature.getSubjectId())
                 .signedBy(signature.getSignedBy())
