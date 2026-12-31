@@ -468,6 +468,16 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       storeRoutingRequest(undefined);
     }
 
+    /**
+     * Replaces the routing request with `request` without navigating, and expects the navigation to `pendingUrl` as the store's own. Used when
+     * choices were filled in from what was remembered before the guard redirects.
+     */
+    function adoptRoutingRequest(request: RoutingRequest, pendingUrl: string): void {
+      patchState(store, { routingRequest: request });
+      storeRoutingRequest(request);
+      pendingNavigatorUrl = pendingUrl;
+    }
+
     function restoreStoredRoutingRequest(): void {
       const request = readStoredRoutingRequest();
       if (request && !store.routingRequest()) patchState(store, { routingRequest: request });
@@ -769,6 +779,7 @@ export const BaseFormNavigatorSingletonStore = signalStore(
       chooseRoutingContext,
       rechooseRoutingContext,
       clearRoutingRequest,
+      adoptRoutingRequest,
     };
   }),
   withHooks((store) => ({
@@ -818,6 +829,7 @@ export function BaseFormNavigatorStore(entityName: string) {
         beginRoutingRequest: navigatorStore.beginRoutingRequest,
         chooseRoutingContext: navigatorStore.chooseRoutingContext,
         clearRoutingRequest: navigatorStore.clearRoutingRequest,
+        adoptRoutingRequest: navigatorStore.adoptRoutingRequest,
       };
     }),
   );

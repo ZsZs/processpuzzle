@@ -51,6 +51,17 @@ export function openEntitySegment(request: RoutingRequest): string | undefined {
   return index > 0 ? request.segments[index - 1] : undefined;
 }
 
+/**
+ * The id of the context object the open one belongs to: the `<id>` in `race/<id>/lap/unknown/…`, whether it was chosen by the
+ * request or named by the URL. `undefined` when the open object has no owner segment before it.
+ */
+export function openOwnerId(request: RoutingRequest): string | undefined {
+  const index = openIndex(request);
+  if (index < 2) return undefined;
+  const segment = resolvedSegments(request)[index - 2];
+  return decodeURIComponent(segment);
+}
+
 /** The segments with every chosen id put in its place. */
 function resolvedSegments(request: RoutingRequest): string[] {
   const segments = [...request.segments];

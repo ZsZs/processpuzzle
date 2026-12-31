@@ -15,13 +15,13 @@ describe('routingRequestGuard', () => {
     TestBed.configureTestingModule({ providers: [provideLocationMocks(), provideRouter([])] });
   });
 
-  it('lets a URL without a context object through, and starts no request', () => {
-    expect(check('/registration/list')).toBe(true);
+  it('lets a URL without a context object through, and starts no request', async () => {
+    expect(await check('/registration/list')).toBe(true);
     expect(TestBed.inject(BaseFormNavigatorSingletonStore).routingRequest()).toBeUndefined();
   });
 
-  it('redirects a URL that needs a context object to the list offering it, and records the request', () => {
-    const result = check('/race/unknown/registration/list');
+  it('redirects a URL that needs a context object to the list offering it, and records the request', async () => {
+    const result = await check('/race/unknown/registration/list');
 
     expect(result).toBeInstanceOf(UrlTree);
     expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe('/race/list');

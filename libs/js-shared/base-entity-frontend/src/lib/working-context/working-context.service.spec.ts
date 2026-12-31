@@ -255,4 +255,28 @@ describe('WorkingContextService', () => {
 
     expect(service().recent('race')).toEqual(['r1', 'r3']);
   });
+
+  it('fills a routing request from the remembered object, and goes straight to the URL asked for', async () => {
+    service().remember('race', 'r2');
+    TestBed.inject(BaseFormNavigatorSingletonStore).beginRoutingRequest('/race/unknown/registration/list');
+
+    expect(await service().resolveRememberedRequest()).toBe('/race/r2/registration/list');
+    expect(TestBed.inject(BaseFormNavigatorSingletonStore).routingRequest()).toMatchObject({ chosen: [{ index: 1, id: 'r2' }] });
+  });
+
+  it('leaves the request open at the list when nothing is remembered, and forgets a remembered object that no longer exists', async () => {
+    service().remember('race', 'gone');
+    TestBed.inject(BaseFormNavigatorSingletonStore).beginRoutingRequest('/race/unknown/registration/list');
+
+    expect(await service().resolveRememberedRequest()).toBe('/race/list');
+    expect(service().lastId('race')).toBeUndefined();
+    expect(TestBed.inject(BaseFormNavigatorSingletonStore).routingRequest()?.chosen).toEqual([]);
+  });
+
+  it('remembers the object chosen for a routing request, so the next request fills it in', async () => {
+    TestBed.inject(BaseFormNavigatorSingletonStore).beginRoutingRequest('/race/unknown/registration/list');
+    await service().chooseRequested('r3');
+
+    expect(service().lastId('race')).toBe('r3');
+  });
 });
