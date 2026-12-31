@@ -14,7 +14,7 @@ import { ENTITY_STATE_ACTIONS, EntityStateSnapshot } from './entity-state-action
 import { matchesConditions } from './working-context-attributes';
 import { EntityRouteRegistry } from '../base-form-navigator/entity-route.registry';
 import { BaseFormNavigatorSingletonStore, snakeCaseName } from '../base-form-navigator/base-form-navigator.store';
-import { chosenContexts } from '../base-form-navigator/routing-request';
+import { choose, chosenContexts, isComplete, openEntitySegment, openListUrl, openOwnerId, type RoutingRequest, targetUrl } from '../base-form-navigator/routing-request';
 import { readWorkingContextLevels, switchContextInUrl, UNKNOWN_CONTEXT_OBJECT_ID, WORKING_CONTEXT_SEGMENT, WorkingContextRouteLevel } from './working-context.url';
 
 /** A context the URL currently names, with what is known about its entity. */
@@ -238,6 +238,56 @@ export class WorkingContextService {
   // region active context
   current(name: string): ActiveWorkingContext | undefined {
     return this.active().find((context) => context.name === name);
+  }
+
+  /**
+   * The id remembered for the context, once checked against what the store holds: a stale id is forgotten and `undefined` returned. A row
+   * is checked among the rows of its owner, so a row context needs the owner's `scope` (its id).
+   */
+  async rememberedId(name: string, scope?: string): Promise<string | undefined> {
+    const id = this.lastId(name, scope);
+    const definition = this.definitionOf(name);
+    if (id === undefined || !definition) return undefined;
+
+    let valid: boolean;
+    if (!definition.row) valid = (await this.load(name, id)) !== undefined;
+    else valid = scope !== undefined && (await this.load(definition.parent ?? '', scope)) !== undefined && this.candidates(name).some((candidate) => candidate.id === id);
+    if (valid) return id;
+    this.forget(name, id, scope);
+    return undefined;
+  }
+
+  /**
+   * Fills the open context objects of the routing request the navigator holds from what was remembered, in order, and stops at the first
+   * one with nothing remembered. Each filled choice is adopted into the request, so the next can be checked against it. Resolves the URL
+   * to go to: the target once every object is chosen, otherwise the list that offers the first open one.
+   */
+  async resolveRememberedRequest(): Promise<string | undefined> {
+    let request = this.navigator.routingRequest();
+    if (!request) return undefined;
+    while (!isComplete(request)) {
+      const name = openEntitySegment(request);
+      const id = name === undefined ? undefined : await this.rememberedId(name, this.requestScope(name, request));
+      if (id === undefined) break;
+      request = choose(request, id);
+      this.navigator.adoptRoutingRequest(request, targetUrl(request));
+    }
+    const url = isComplete(request) ? targetUrl(request) : openListUrl(request);
+    if (url !== undefined) this.navigator.adoptRoutingRequest(request, url);
+    return url;
+  }
+
+  /** Chooses `id` for the routing request's open context object, and remembers it, so the next request for that object can fill it in. */
+  chooseRequested(id: string): Promise<void> {
+    const request = this.navigator.routingRequest();
+    const name = request && openEntitySegment(request);
+    if (request && name !== undefined) this.remember(name, id, this.requestScope(name, request));
+    return this.navigator.chooseRoutingContext(id);
+  }
+
+  /** The owner id a row context is remembered under, when `name` is a row of the open object of `request`; `undefined` otherwise. */
+  private requestScope(name: string, request: RoutingRequest): string | undefined {
+    return this.definitionOf(name)?.row ? openOwnerId(request) : undefined;
   }
 
   /** The entity behind an id, from its store or — when the store does not hold it yet — loaded into it. */
