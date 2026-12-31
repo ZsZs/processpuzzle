@@ -33,6 +33,15 @@ describe('AssistantPanelComponent', () => {
     textarea().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ...init, cancelable: true }));
   }
 
+  it('takes its words from the translation scope it is given', () => {
+    fixture.componentRef.setInput('i18nScope', 'sailrc_widgets.tactical_advisor');
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('.pp-assistant__title')).nativeElement.textContent.trim()).toBe(
+      'sailrc_widgets.tactical_advisor.title',
+    );
+  });
+
   it('sends the message on Enter', async () => {
     type('Define an invoice.');
 
