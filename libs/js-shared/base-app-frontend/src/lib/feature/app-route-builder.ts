@@ -5,7 +5,7 @@ import { ModuleMount, RouteDefinition } from '../domain/app-definition';
 import { MODULE_ASSET_CONTEXT, ModuleAssetContext } from '@processpuzzle/widgets';
 import { ModuleDefinition, moduleRouteTranslocoId, moduleTranslocoScope } from '../domain/module-definition';
 import { BASE_APP_TRANSLOCO_SCOPE, BASE_ENTITY_TRANSLOCO_SCOPE } from '../base-app.i18n';
-import { type EmbeddedChildRoute, routingRequestGuard, UNKNOWN_CONTEXT_OBJECT_ID, workingContextRoutes, type WorkingContextAggregate } from '@processpuzzle/base-entity';
+import { CONTEXT_OBJECTS_ROUTE_DATA_KEY, type EmbeddedChildRoute, contextObjectsGuard, routingRequestGuard, UNKNOWN_CONTEXT_OBJECT_ID, workingContextRoutes, type WorkingContextAggregate } from '@processpuzzle/base-entity';
 
 /** What the builder needs to know of a context: its name, and the one it is nested in. */
 export interface ContextRef {
@@ -294,8 +294,16 @@ async function emitNode(node: TrieNode, prefix: string[], renderRoute: RouteRend
   const authoredChildren = await emitLevel(nested, [], renderRoute, contexts);
   const rendered = await renderRoute(definition);
   // First of the guards: a URL that still names a context object is sent to the list that offers it, before anything else runs.
-  const route: Route = { ...rendered, path: routePathOf(path, definition.path), canActivate: [routingRequestGuard, ...(rendered.canActivate ?? [])] };
+  const contextObjects = contextObjectsOf(path, definition.path);
+  const namesContextObjects = Object.keys(contextObjects).length > 0;
+  const route: Route = {
+    ...rendered,
+    path: routePathOf(path, definition.path),
+    // The context objects a placeholder names are activated from the URL, after the guards the renderer asks for.
+    canActivate: [routingRequestGuard, ...(rendered.canActivate ?? []), ...(namesContextObjects ? [contextObjectsGuard] : [])],
+  };
   if (node.definition.requiresContext) route.data = { ...rendered.data, [REQUIRES_CONTEXT_DATA_KEY]: node.definition.requiresContext };
+  if (namesContextObjects) route.data = { ...route.data, [CONTEXT_OBJECTS_ROUTE_DATA_KEY]: contextObjects };
   // The renderer's own children come first and the authored ones after, rather than the authored ones
   // replacing them. An `ENTITY` route contributes the List and Details routes of its entity *and* may be
   // the path prefix of other authored routes; overwriting would silently drop whichever of the two the
@@ -316,6 +324,20 @@ function detachesFromEntityScreens(node: TrieNode, parent: RouteDefinition): boo
 
 function segmentsOf(path: string | undefined): string[] {
   return (path ?? '').split('/').filter((segment) => segment.length > 0);
+}
+
+/**
+ * The context each `unknown` placeholder names: the segment before it, keyed by the parameter the placeholder becomes
+ * (see {@link routePathOf}). A placeholder with no name before it names none.
+ */
+export function contextObjectsOf(path: string[], authoredPath: string | undefined): Record<string, string> {
+  const offset = Math.max(0, segmentsOf(authoredPath).length - path.length);
+  const objects: Record<string, string> = {};
+  path.forEach((segment, index) => {
+    const previous = path[index - 1];
+    if (segment === UNKNOWN_CONTEXT_OBJECT_ID && previous && previous !== UNKNOWN_CONTEXT_OBJECT_ID) objects[`contextObject${offset + index}`] = previous;
+  });
+  return objects;
 }
 
 /** Registers an `unknown` context placeholder as a parameter so the selected id still matches the destination route. */
