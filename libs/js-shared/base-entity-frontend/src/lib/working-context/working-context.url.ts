@@ -9,6 +9,11 @@ export const WORKING_CONTEXT_ID_PARAM = 'contextId';
 export const AGGREGATE_ID_PARAM = 'entityId';
 /** What an aggregate's id is while no context object is known — see {@link UNKNOWN_CONTEXT_OBJECT_ID}'s guard. */
 export const UNKNOWN_CONTEXT_OBJECT_ID = 'unknown';
+/**
+ * Route data on a route with `unknown` placeholders: the context each placeholder parameter names, by parameter, e.g.
+ * `{ contextObject1: 'race', contextObject3: 'lap' }` for `race/unknown/lap/unknown/analyse`.
+ */
+export const CONTEXT_OBJECTS_ROUTE_DATA_KEY = 'contextObjects';
 
 /** A route that names the working context its id segment selects. */
 export interface WorkingContextRoute {
@@ -59,6 +64,7 @@ export function readWorkingContextLevels(snapshot: ActivatedRouteSnapshot | null
   for (const current of snapshots) {
     const baseUrl = url;
     url += (current.url ?? []).map((segment) => '/' + segment.path).join('');
+    levels.push(...contextObjectLevels(current, baseUrl));
     const aggregateRoute = workingContextOfRoute(current);
     if (aggregateRoute?.aggregate) {
       levels.push({ name: aggregateRoute.name, aggregate: true, id: current.params[AGGREGATE_ID_PARAM] as string, url, baseUrl, rest: '' });
@@ -98,6 +104,27 @@ export function switchContextInUrl(
     tail = tail.replace(new RegExp(segment + '(?=[/?#]|$)'), '/' + UNKNOWN_CONTEXT_OBJECT_ID);
   }
   return level.url.slice(0, -oldSegment.length) + '/' + encodeURIComponent(id) + tail;
+}
+
+/**
+ * The context objects a route names by its placeholder parameters, read from the URL it matched. A placeholder still
+ * `unknown` names none. `before` is the URL before the route, so each level's URL ends at its own id segment.
+ */
+export function contextObjectLevels(snapshot: ActivatedRouteSnapshot, before: string): WorkingContextRouteLevel[] {
+  const objects = snapshot.routeConfig?.data?.[CONTEXT_OBJECTS_ROUTE_DATA_KEY] as Record<string, string> | undefined;
+  if (!objects) return [];
+  const segments = snapshot.url ?? [];
+  const configSegments = (snapshot.routeConfig?.path ?? '').split('/');
+  const urlUpTo = (end: number) => segments.slice(0, end).map((segment) => '/' + segment.path).join('');
+  const levels: WorkingContextRouteLevel[] = [];
+  for (const [param, name] of Object.entries(objects)) {
+    const id = snapshot.params[param];
+    const at = configSegments.indexOf(':' + param);
+    if (typeof id !== 'string' || id === UNKNOWN_CONTEXT_OBJECT_ID || at < 1 || segments.length <= at) continue;
+    // The segment before the placeholder is the context's own name, so the level's base URL stops before it.
+    levels.push({ name, aggregate: true, id, url: before + urlUpTo(at + 1), baseUrl: before + urlUpTo(at - 1), rest: '' });
+  }
+  return levels;
 }
 
 function escapeRegExp(value: string): string {
