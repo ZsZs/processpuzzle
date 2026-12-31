@@ -27,23 +27,23 @@ import type { AssistantScope } from '../../domain/assistant/assistant.service';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="pp-assistant" [attr.aria-label]="scope + '.title' | transloco">
-      <h3 class="pp-assistant__title">{{ scope + '.title' | transloco }}</h3>
+    <section class="pp-assistant" [attr.aria-label]="scope() + '.title' | transloco">
+      <h3 class="pp-assistant__title">{{ scope() + '.title' | transloco }}</h3>
 
       <ol class="pp-assistant__lines" aria-live="polite">
         @for (line of facade.lines(); track $index) {
           <li class="pp-assistant__line pp-assistant__line--{{ line.role }}">
             <span class="material-symbols-outlined pp-assistant__icon" aria-hidden="true">{{ line.role === 'designer' ? 'person' : 'smart_toy' }}</span>
-            <span class="pp-assistant__speaker">{{ scope + '.' + line.role | transloco }}</span>
+            <span class="pp-assistant__speaker">{{ scope() + '.' + line.role | transloco }}</span>
             <markdown class="pp-assistant__text" [data]="line.text"></markdown>
           </li>
         } @empty {
-          <li class="pp-assistant__hint">{{ scope + '.empty' | transloco }}</li>
+          <li class="pp-assistant__hint">{{ scope() + '.empty' | transloco }}</li>
         }
       </ol>
 
       @if (facade.failure(); as failure) {
-        <p class="pp-assistant__failure" role="alert">{{ scope + '.failures.' + failure | transloco }}</p>
+        <p class="pp-assistant__failure" role="alert">{{ scope() + '.failures.' + failure | transloco }}</p>
       }
 
       <form class="pp-assistant__form" (ngSubmit)="send()">
@@ -52,18 +52,18 @@ import type { AssistantScope } from '../../domain/assistant/assistant.service';
           name="message"
           rows="3"
           maxlength="4000"
-          [attr.aria-label]="scope + '.input' | transloco"
-          [placeholder]="scope + '.placeholder' | transloco"
+          [attr.aria-label]="scope() + '.input' | transloco"
+          [placeholder]="scope() + '.placeholder' | transloco"
           [(ngModel)]="draft"
           [disabled]="facade.busy()"
           (keydown.enter)="onEnter($event)"
         ></textarea>
         <div class="pp-assistant__actions">
           <button matButton="outlined" type="button" [disabled]="facade.busy()" (click)="facade.reset()">
-            {{ scope + '.new' | transloco }}
+            {{ scope() + '.new' | transloco }}
           </button>
           <button matButton="filled" type="submit" [disabled]="facade.busy() || !draft.trim()">
-            {{ scope + (facade.busy() ? '.working' : '.send') | transloco }}
+            {{ scope() + (facade.busy() ? '.working' : '.send') | transloco }}
           </button>
         </div>
       </form>
@@ -153,7 +153,9 @@ import type { AssistantScope } from '../../domain/assistant/assistant.service';
 })
 export class AssistantPanelComponent {
   protected readonly facade = inject(AssistantPanelFacade);
-  protected readonly scope = ASSISTANT_I18N_SCOPE;
+  /** The translation scope of the panel's words; a host that is not the design assistant gives its own. */
+  readonly i18nScope = input<string>(ASSISTANT_I18N_SCOPE);
+  protected readonly scope = computed(() => this.i18nScope());
   protected draft = '';
 
   /** The topic the conversation is about; omitted, the panel is the design assistant. */
