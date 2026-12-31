@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { provideTranslocoScope, TranslocoPipe } from '@jsverse/transloco';
-import { AssistantPanelComponent } from '@processpuzzle/base-ai';
+import { AssistantPanelComponent, BASE_AI_TRANSLOCO_SCOPE } from '@processpuzzle/base-ai';
 
 /**
  * The AI Designer section: the design assistant on a page of its own, reached from the Designer Home card. The
@@ -11,7 +11,11 @@ import { AssistantPanelComponent } from '@processpuzzle/base-ai';
 @Component({
   selector: 'pp-ai-designer',
   imports: [AssistantPanelComponent, TranslocoPipe],
-  providers: [provideTranslocoScope({ scope: 'design' })],
+  providers: [
+    provideTranslocoScope({ scope: 'design' }),
+    // The panel reads its words in the base_ai scope, which this host gives it (the panel provides none itself).
+    provideTranslocoScope({ scope: BASE_AI_TRANSLOCO_SCOPE, alias: BASE_AI_TRANSLOCO_SCOPE }),
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p class="pp-ai-designer__requirement">{{ 'design.assistant_requirement' | transloco }}</p>

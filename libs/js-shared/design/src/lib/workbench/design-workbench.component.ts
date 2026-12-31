@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { MatMiniFabButton } from '@angular/material/button';
 import { MatSidenav, MatSidenavContainer, MatSidenavContent } from '@angular/material/sidenav';
 import { RouterOutlet } from '@angular/router';
-import { TranslocoDirective } from '@jsverse/transloco';
-import { AssistantPanelComponent } from '@processpuzzle/base-ai';
+import { provideTranslocoScope, TranslocoDirective } from '@jsverse/transloco';
+import { AssistantPanelComponent, BASE_AI_TRANSLOCO_SCOPE } from '@processpuzzle/base-ai';
 import { DESIGN_ASSISTANT_ENABLED } from './design-assistant.provider';
 
 /**
@@ -19,6 +19,9 @@ import { DESIGN_ASSISTANT_ENABLED } from './design-assistant.provider';
 @Component({
   selector: 'pp-design-workbench',
   imports: [AssistantPanelComponent, MatMiniFabButton, MatSidenav, MatSidenavContainer, MatSidenavContent, RouterOutlet, TranslocoDirective],
+  // The drawer's panel reads its words in the base_ai scope; the workbench gives it to the panel. The section's own
+  // scope is named explicitly by the directive below, so it is not affected.
+  providers: [provideTranslocoScope({ scope: BASE_AI_TRANSLOCO_SCOPE, alias: BASE_AI_TRANSLOCO_SCOPE })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <mat-sidenav-container class="pp-design-workbench" [hasBackdrop]="false">
