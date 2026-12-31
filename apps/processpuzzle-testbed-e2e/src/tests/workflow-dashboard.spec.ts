@@ -63,8 +63,13 @@ test.describe('Task dashboard @auth', () => {
   const row = (page: Page, task: TaskInstanceSummary) => page.getByTestId(`task-row-${task.id}`);
   const reviewTaskNow = async () => (await platform.workflowInstance(runId)).tasks.find((task) => task.id === tasks.review.id);
 
-  const openTeamQueue = async (page: Page) => {
+  const openDashboard = async (page: Page) => {
     await page.goto(DASHBOARD);
+    await page.locator('pp-workflow-dashboard').waitFor({ state: 'attached' });
+  };
+
+  const openTeamQueue = async (page: Page) => {
+    await openDashboard(page);
     await page.getByTestId('dashboard-scope-team').click();
     await expect(row(page, tasks.review)).toBeVisible({ timeout: 20_000 });
   };
@@ -77,7 +82,7 @@ test.describe('Task dashboard @auth', () => {
 
   /** The dashboard reads what it shows when it loads, so a change made elsewhere needs a fresh visit. */
   const openMine = async (page: Page) => {
-    await page.goto(DASHBOARD);
+    await openDashboard(page);
     await page.getByTestId('dashboard-scope-mine').click();
     await expect(row(page, tasks.review)).toBeVisible({ timeout: 20_000 });
     await row(page, tasks.review).click();
@@ -150,7 +155,7 @@ test.describe('Task dashboard @auth', () => {
   });
 
   test('the process view follows one run, its tasks grouped by where they stand', async ({ page }) => {
-    await page.goto(DASHBOARD);
+    await openDashboard(page);
     await page.getByTestId('dashboard-scope-process').click();
     await expect(page.getByTestId('dashboard-run').locator(`option[value="${runId}"]`)).toHaveCount(1, { timeout: 20_000 });
     await page.getByTestId('dashboard-run').selectOption(runId);
@@ -173,7 +178,7 @@ test.describe('Task dashboard @auth', () => {
     await finished.work('confirm-delivery');
     await expect.poll(async () => (await finished.state()).status).toBe('COMPLETED');
 
-    await page.goto(DASHBOARD);
+    await openDashboard(page);
     await page.getByTestId('dashboard-scope-process').click();
     const picker = page.getByTestId('dashboard-run');
 
