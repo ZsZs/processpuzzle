@@ -29,8 +29,30 @@ describe('AssistantPanelFacade', () => {
       { role: 'designer', text: 'Rename it.' },
       { role: 'assistant', text: 'Renamed.' },
     ]);
-    expect(turn).toHaveBeenNthCalledWith(1, 'Define an invoice.', undefined, expect.any(Function));
-    expect(turn).toHaveBeenNthCalledWith(2, 'Rename it.', 's-1', expect.any(Function));
+    expect(turn).toHaveBeenNthCalledWith(1, 'Define an invoice.', undefined, expect.any(Function), undefined);
+    expect(turn).toHaveBeenNthCalledWith(2, 'Rename it.', 's-1', expect.any(Function), undefined);
+  });
+
+  it('asks about the scope it is given, and starts a new conversation when the scope changes', async () => {
+    turn
+      .mockResolvedValueOnce({ sessionId: 's-1', reply: 'Lap one.' })
+      .mockResolvedValueOnce({ sessionId: 's-2', reply: 'Lap two.' });
+
+    await facade.send('Where did I lose time?', { topic: 'race-advice', target: 'race-1#reg-S#1' });
+    await facade.send('And on lap two?', { topic: 'race-advice', target: 'race-1#reg-S#2' });
+
+    expect(turn).toHaveBeenNthCalledWith(1, 'Where did I lose time?', undefined, expect.any(Function), {
+      topic: 'race-advice',
+      target: 'race-1#reg-S#1',
+    });
+    expect(turn).toHaveBeenNthCalledWith(2, 'And on lap two?', undefined, expect.any(Function), {
+      topic: 'race-advice',
+      target: 'race-1#reg-S#2',
+    });
+    expect(facade.lines()).toEqual([
+      { role: 'designer', text: 'And on lap two?' },
+      { role: 'assistant', text: 'Lap two.' },
+    ]);
   });
 
   it("shows the assistant's line as it arrives, piece by piece, then the whole reply", async () => {
@@ -70,7 +92,7 @@ describe('AssistantPanelFacade', () => {
     await facade.send('Rename it.');
 
     expect(facade.failure()).toBe('quota');
-    expect(turn).toHaveBeenLastCalledWith('Rename it.', 's-1', expect.any(Function));
+    expect(turn).toHaveBeenLastCalledWith('Rename it.', 's-1', expect.any(Function), undefined);
   });
 
   it('starts again after the server no longer knows the conversation', async () => {
@@ -83,7 +105,7 @@ describe('AssistantPanelFacade', () => {
     await facade.send('Start over.');
 
     expect(facade.failure()).toBeUndefined();
-    expect(turn).toHaveBeenLastCalledWith('Start over.', undefined, expect.any(Function));
+    expect(turn).toHaveBeenLastCalledWith('Start over.', undefined, expect.any(Function), undefined);
   });
 
   it('is busy while a turn runs, and ignores a message sent in the meantime', async () => {
@@ -116,6 +138,6 @@ describe('AssistantPanelFacade', () => {
       { role: 'designer', text: 'Start over.' },
       { role: 'assistant', text: 'New.' },
     ]);
-    expect(turn).toHaveBeenLastCalledWith('Start over.', undefined, expect.any(Function));
+    expect(turn).toHaveBeenLastCalledWith('Start over.', undefined, expect.any(Function), undefined);
   });
 });

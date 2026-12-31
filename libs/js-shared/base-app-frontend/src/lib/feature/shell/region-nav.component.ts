@@ -458,6 +458,14 @@ function pathSegments(path: string | undefined): string[] {
   return trimSlashes(withoutQueryOrFragment).split('/').filter(Boolean);
 }
 
+const CONTEXT_PLACEHOLDER = 'unknown';
+
+/**
+ * True when `candidate` occurs as a run of `path`. A `unknown` segment in the candidate is the routing placeholder for
+ * a context object (see `routing-context-redesign.md`), so it matches any single URL segment: the nav row
+ * `race/unknown/lap/unknown/start` is active on `race/<id>/lap/<id>/start`.
+ */
 function containsSegments(path: string[], candidate: string[]): boolean {
-  return candidate.length <= path.length && path.some((_, index) => candidate.every((segment, offset) => path[index + offset] === segment));
+  const matches = (segment: string, urlSegment: string) => segment === CONTEXT_PLACEHOLDER || segment === urlSegment;
+  return candidate.length <= path.length && path.some((_, index) => candidate.every((segment, offset) => matches(segment, path[index + offset])));
 }

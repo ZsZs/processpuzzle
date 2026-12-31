@@ -25,6 +25,15 @@ export class AssistantTurnError extends Error {
 export type AssistantDeltaListener = (text: string) => void;
 
 /**
+ * What a conversation is about: a topic the assistant offers, and optionally the target of that topic (for a race
+ * debrief, the race, the boat and the lap). Without one the conversation is the design assistant's.
+ */
+export interface AssistantScope {
+  topic: string;
+  target?: string;
+}
+
+/**
  * Runs one turn of the design assistant against base-ai's turn endpoint.
  *
  * The request goes through the application's `HttpClient`, so the auth interceptor attaches the token, and the
@@ -42,10 +51,11 @@ export class AssistantService {
    *
    * @param sessionId the conversation to continue; omitted, the turn opens a new one
    * @param onDelta   told each piece of the answer as it arrives; the pieces concatenate to the reply
+   * @param scope     the topic the conversation is about and, optionally, its target; omitted, the design assistant
    * @throws AssistantTurnError when the turn does not complete
    */
-  async turn(message: string, sessionId?: string, onDelta?: AssistantDeltaListener): Promise<AssistantTurn> {
-    const body = await this.post(message, sessionId, onDelta);
+  async turn(message: string, sessionId?: string, onDelta?: AssistantDeltaListener, scope?: AssistantScope): Promise<AssistantTurn> {
+    const body = await this.post(message, sessionId, onDelta, scope);
     const events = parseAssistantEvents(body);
     const session = events.find((event) => event.name === 'session');
     const reply = events.find((event) => event.name === 'reply');
@@ -55,11 +65,16 @@ export class AssistantService {
     return { sessionId: session.data, reply: reply.data };
   }
 
-  private post(message: string, sessionId: string | undefined, onDelta: AssistantDeltaListener | undefined): Promise<string> {
+  private post(
+    message: string,
+    sessionId: string | undefined,
+    onDelta: AssistantDeltaListener | undefined,
+    scope: AssistantScope | undefined,
+  ): Promise<string> {
     const deltas = new DeltaRelay(onDelta);
     return new Promise((resolve, reject) => {
       this.http
-        .post(`${this.root}/assistant/turns`, { message, sessionId }, {
+        .post(`${this.root}/assistant/turns`, { message, sessionId, topic: scope?.topic, target: scope?.target }, {
           headers: { Accept: 'text/event-stream' },
           observe: 'events',
           reportProgress: true,

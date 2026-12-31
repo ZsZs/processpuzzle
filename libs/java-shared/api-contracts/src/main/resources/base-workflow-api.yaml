@@ -1021,6 +1021,8 @@ paths:
             schema:
               $ref: "#/components/schemas/CompleteTaskRequest"
       responses:
+        "403":
+          description: The caller does not hold the task's role, or somebody else holds the task.
         "200":
           description: Completion accepted (postcondition passed) or rejected (postcondition failed)
           content:
@@ -1092,6 +1094,8 @@ paths:
                 reason:
                   type: string
       responses:
+        "403":
+          description: The caller does not hold the task's role, or somebody else holds the task.
         "200":
           description: Skipped
           content:

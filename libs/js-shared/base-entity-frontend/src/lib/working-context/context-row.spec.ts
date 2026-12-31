@@ -12,6 +12,7 @@ import { BaseEntityDescriptor } from '../base-entity/base-entity.descriptor';
 import { embeddedAggregateGuard } from '../base-entity-embedded/embedded-aggregate.guard';
 import { BASE_ENTITY_FACADE_REGISTRY } from '../base-entity-facade/base-entity-facade-registry';
 import { EntityRouteRegistry } from '../base-form-navigator/entity-route.registry';
+import { BaseFormNavigatorSingletonStore } from '../base-form-navigator/base-form-navigator.store';
 import { contextObjectGuard, CONTEXT_OBJECT_ENTITY_ROUTE_DATA_KEY } from './context-object.guard';
 import { contextRowGuard } from './context-row.guard';
 import { WorkingContextService } from './working-context.service';
@@ -228,5 +229,42 @@ describe('a context row: an embedded row picked inside its owner', () => {
     expect(service().candidates('lap').map((candidate) => candidate.id)).toEqual(['L1']);
     expect(service().recent('lap', 'r2')).toEqual(['L1']);
     expect(service().recent('lap', 'r1')).toEqual([]);
+  });
+
+  describe('a routing request through a race to its lap', () => {
+    const LAP_URL = '/race/unknown/lap/unknown/participant/list';
+
+    beforeEach(() => {
+      service().ensureAggregate('Race');
+      service().ensureContextRow('Lap', 'Race');
+    });
+
+    it('fills the lap from the one remembered for the race chosen, and goes straight to the target', async () => {
+      service().remember('race', 'r1');
+      service().remember('lap', 'L2', 'r1');
+      TestBed.inject(BaseFormNavigatorSingletonStore).beginRoutingRequest(LAP_URL);
+
+      expect(await service().resolveRememberedRequest()).toBe('/race/r1/lap/L2/participant/list');
+      expect(TestBed.inject(BaseFormNavigatorSingletonStore).routingRequest()?.chosen.map(({ id }) => id)).toEqual(['r1', 'L2']);
+    });
+
+    it('does not use a lap remembered for another race, and stops at the lap list of the race chosen', async () => {
+      service().remember('race', 'r1');
+      service().remember('lap', 'L1', 'r2');
+      TestBed.inject(BaseFormNavigatorSingletonStore).beginRoutingRequest(LAP_URL);
+
+      expect(await service().resolveRememberedRequest()).toBe('/race/r1/lap/list');
+      expect(service().lastId('lap', 'r1')).toBeUndefined();
+      expect(TestBed.inject(BaseFormNavigatorSingletonStore).routingRequest()?.chosen.map(({ id }) => id)).toEqual(['r1']);
+    });
+
+    it('forgets a remembered lap the race no longer has, and asks for the lap', async () => {
+      service().remember('race', 'r1');
+      service().remember('lap', 'L9', 'r1');
+      TestBed.inject(BaseFormNavigatorSingletonStore).beginRoutingRequest(LAP_URL);
+
+      expect(await service().resolveRememberedRequest()).toBe('/race/r1/lap/list');
+      expect(service().lastId('lap', 'r1')).toBeUndefined();
+    });
   });
 });

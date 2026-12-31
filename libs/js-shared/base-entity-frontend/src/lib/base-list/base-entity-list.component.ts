@@ -224,7 +224,7 @@ export class BaseEntityListComponent<Entity extends BaseEntity> implements After
       const id = this.keyOf(entity);
       this.cancelSelections();
       this.store.clearCurrentEntity();
-      return this.formNavigator.chooseRoutingContext(id);
+      return this.workingContext.chooseRequested(id);
     }
     await this.onSetActive(this.workingContexts()[0], entity);
   }

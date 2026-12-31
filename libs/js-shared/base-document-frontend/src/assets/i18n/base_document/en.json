@@ -44,7 +44,9 @@
       "button": "Sign",
       "signed": "Signed by {{ signer }} on {{ date }}.",
       "signatures": "Signatures",
-      "none": "Nobody has signed this document yet."
+      "none": "Nobody has signed this document yet.",
+      "changed": "The record has changed since you signed. Values at signing:",
+      "data_missing": "The data this document shows could not be loaded, so it cannot be signed."
     },
     "widget_settings": {
       "title": "Widget settings",

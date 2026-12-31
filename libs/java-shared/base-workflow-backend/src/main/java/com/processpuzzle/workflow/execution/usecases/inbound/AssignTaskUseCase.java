@@ -3,6 +3,7 @@ package com.processpuzzle.workflow.execution.usecases.inbound;
 import com.processpuzzle.workflow.common.ConflictException;
 import com.processpuzzle.workflow.common.NotFoundException;
 import com.processpuzzle.workflow.common.ValidationException;
+import com.processpuzzle.workflow.definition.domain.RoleDefinition;
 import com.processpuzzle.workflow.definition.usecases.inbound.ResolveWorkflowUseCase;
 import com.processpuzzle.workflow.definition.usecases.inbound.ResolvedWorkflow;
 import com.processpuzzle.workflow.execution.domain.WorkflowInstance;
@@ -25,7 +26,7 @@ import java.util.UUID;
 /**
  * Assigns a user to an ACTIVE task. The role is the one this workflow pins for the task
  * ({@code TaskUse.performedBy}), not one of the several the shared task definition
- * merely permits. If that role has an {@code entityRoleId} configured, membership is checked via {@link RoleMembershipPort}
+ * merely permits. Membership of that role (its {@code entityRoleId}, or its own id where the port asks for that) is checked via {@link RoleMembershipPort}
  * (implemented by the host application — see that port's Javadoc) and rejected with a 400 (not
  * 403) per base-workflow-api.yaml's declared response codes for {@code assignTask}.
  *
@@ -81,8 +82,8 @@ public class AssignTaskUseCase {
                 .orElseThrow(() -> new NotFoundException("Task definition '%s' no longer exists".formatted(taskDefinitionId)));
         var role = definition.findRole(task.performedBy()).orElse(null);
 
-        if (role != null && role.getEntityRoleId() != null
-                && !roleMembershipPort.isMember(orgKey, userId, role.getEntityRoleId())) {
+        String requiredRole = TaskActorGuard.requiredRoleOf(role, roleMembershipPort);
+        if (requiredRole != null && !roleMembershipPort.isMember(orgKey, userId, requiredRole)) {
             throw new ValidationException(
                     "User '%s' does not hold role '%s' required for task '%s'".formatted(userId, role.getId(), taskDefinitionId));
         }

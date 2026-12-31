@@ -44,7 +44,9 @@
       "button": "Aláírás",
       "signed": "Aláírta: {{ signer }}, {{ date }}.",
       "signatures": "Aláírások",
-      "none": "Ezt a dokumentumot még senki nem írta alá."
+      "none": "Ezt a dokumentumot még senki nem írta alá.",
+      "changed": "A rekord az aláírás óta megváltozott. Az aláíráskori értékek:",
+      "data_missing": "A dokumentum adatai nem tölthetők be, ezért nem írható alá."
     },
     "widget_settings": {
       "title": "Widget beállításai",

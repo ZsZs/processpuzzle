@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { choose, isComplete, openEntitySegment, openListUrl, requestFor, restoredRequest, staysInChain, targetUrl, type RoutingRequest } from './routing-request';
+import { choose, isComplete, openEntitySegment, openListUrl, openOwnerId, requestFor, restoredRequest, staysInChain, targetUrl, type RoutingRequest } from './routing-request';
 
 /** The request a URL needs; the URL of every spec here names an `unknown` segment, so none is absent. */
 function requestOf(url: string): RoutingRequest {
@@ -88,5 +88,13 @@ describe('routing request route predicates', () => {
     expect(staysInChain(request, '/registration/list')).toBe(false);
     expect(staysInChain(request, '/race-calendar/list')).toBe(false);
     expect(staysInChain(request, '/racetrack/list')).toBe(false);
+  });
+});
+
+describe('routing request — the owner of the open context object', () => {
+  it('is the id before the entity of the open placeholder, chosen or named by the URL', () => {
+    expect(openOwnerId(requestOf('/race/unknown/lap/unknown/start'))).toBeUndefined();
+    expect(openOwnerId(choose(requestOf('/race/unknown/lap/unknown/start'), 'r1'))).toBe('r1');
+    expect(openOwnerId(requestOf('/race/r%202/lap/unknown/start'))).toBe('r 2');
   });
 });

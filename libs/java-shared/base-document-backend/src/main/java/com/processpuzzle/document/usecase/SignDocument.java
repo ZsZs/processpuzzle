@@ -22,6 +22,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -77,6 +78,12 @@ public class SignDocument {
     /** @param requestedLocale the locale read; the document's {@code sourceLocale} when null */
     public Outcome execute(String orgKey, String documentId, String subjectType, String subjectId,
                            String requestedLocale) {
+        return execute(orgKey, documentId, subjectType, subjectId, requestedLocale, Map.of());
+    }
+
+    /** @param fieldValues the data-field values the signer was shown; recorded with a new signature */
+    public Outcome execute(String orgKey, String documentId, String subjectType, String subjectId,
+                           String requestedLocale, Map<String, String> fieldValues) {
         Document document = repository.findByOrgKeyAndId(orgKey, documentId)
                 .orElseThrow(() -> new DocumentNotFoundException(orgKey, documentId));
         if (!guard.canRead(document)) {
@@ -101,10 +108,12 @@ public class SignDocument {
             return new Outcome(existing.get(), false);
         }
 
-        DocumentSignature signature = signatureRepository.save(new DocumentSignature(
+        DocumentSignature created = new DocumentSignature(
                 UUID.randomUUID().toString(), orgKey, documentId, document.getTitle(), locale,
                 snapshot.getPublishedRevision(), hashOf(snapshot), subjectType, subjectId, signer.name(), signer.id(),
-                Instant.now()));
+                Instant.now());
+        created.recordFieldValues(fieldValues);
+        DocumentSignature signature = signatureRepository.save(created);
         facts.signed(document, signature);
         return new Outcome(signature, true);
     }

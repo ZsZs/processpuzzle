@@ -44,7 +44,9 @@
       "button": "Signer",
       "signed": "Signé par {{ signer }} le {{ date }}.",
       "signatures": "Signatures",
-      "none": "Personne n'a encore signé ce document."
+      "none": "Personne n'a encore signé ce document.",
+      "changed": "L'enregistrement a changé depuis votre signature. Valeurs au moment de la signature :",
+      "data_missing": "Les données de ce document n'ont pas pu être chargées ; il ne peut pas être signé."
     },
     "widget_settings": {
       "title": "Paramètres du widget",

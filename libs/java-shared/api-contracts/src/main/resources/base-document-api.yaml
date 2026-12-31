@@ -2236,6 +2236,15 @@ components:
           allOf:
             - $ref: "#/components/schemas/Locale"
           description: The locale read and signed. Defaults to the document's `sourceLocale`.
+        fieldValues:
+          type: object
+          maxProperties: 200
+          additionalProperties:
+            type: string
+            maxLength: 2000
+          description: >-
+            The data-field values the signer was shown, by field path, as displayed. The server cannot verify them
+            (it knows nothing of the objects), so they record what the signer's screen showed.
 
     DocumentSignature:
       type: object
@@ -2259,6 +2268,11 @@ components:
         contentHash:
           type: string
           description: Hex SHA-256 of the signed revision's block list, as stored.
+        fieldValues:
+          type: object
+          additionalProperties:
+            type: string
+          description: The data-field values shown to the signer, by field path; absent for a document without fields.
         subjectType:
           type: string
         subjectId:

@@ -21,6 +21,7 @@ import com.processpuzzle.workflow.execution.usecases.inbound.ListTaskInstancesUs
 import com.processpuzzle.workflow.execution.usecases.inbound.ListArtifactInstancesUseCase;
 import com.processpuzzle.workflow.execution.usecases.inbound.ListEventInstancesUseCase;
 import com.processpuzzle.workflow.execution.usecases.inbound.SkipTaskUseCase;
+import com.processpuzzle.workflow.execution.usecases.inbound.TaskActorGuard;
 import com.processpuzzle.workflow.execution.usecases.inbound.StartWorkflowInstanceUseCase;
 import com.processpuzzle.workflow.model.AddTaskCommentRequest;
 import com.processpuzzle.workflow.model.AssignTaskRequest;
@@ -125,7 +126,7 @@ class WorkflowExecutionEndpointsTest {
         SkipTaskUseCase skipUseCase = mock(SkipTaskUseCase.class);
 
         TaskInstancesEndpoint endpoint = new TaskInstancesEndpoint(
-                listTasksUseCase, findTaskUseCase, assignUseCase, commentUseCase, completeUseCase, skipUseCase, mapper);
+                listTasksUseCase, findTaskUseCase, assignUseCase, commentUseCase, completeUseCase, skipUseCase, mock(TaskActorGuard.class), mapper);
 
         UUID instanceId = UUID.randomUUID();
         UUID taskId = UUID.randomUUID();
