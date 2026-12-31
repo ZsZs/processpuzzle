@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { provideTranslocoScope, TranslocoPipe } from '@jsverse/transloco';
 import { MarkdownComponent, provideMarkdown } from 'ngx-markdown';
 import { ASSISTANT_I18N_SCOPE, BASE_AI_TRANSLOCO_SCOPE } from '../../base-ai.i18n';
 import { AssistantPanelFacade } from './assistant-panel.facade';
+import type { AssistantScope } from '../../domain/assistant/assistant.service';
 
 /**
  * The design assistant as a side panel: a conversation with the assistant, where it drafts definitions for the
@@ -155,10 +156,20 @@ export class AssistantPanelComponent {
   protected readonly scope = ASSISTANT_I18N_SCOPE;
   protected draft = '';
 
+  /** The topic the conversation is about; omitted, the panel is the design assistant. */
+  readonly topic = input<string>();
+  /** What the topic's conversation is about, such as a race, a boat and a lap; omitted, the topic's whole subject. */
+  readonly target = input<string>();
+
+  private readonly assistantScope = computed<AssistantScope | undefined>(() => {
+    const topic = this.topic();
+    return topic ? { topic, target: this.target() } : undefined;
+  });
+
   protected async send(): Promise<void> {
     const text = this.draft;
     this.draft = '';
-    await this.facade.send(text);
+    await this.facade.send(text, this.assistantScope());
   }
 
   /** Enter sends the message; Shift+Enter starts a new line, and Enter while an IME composes text is left alone. */

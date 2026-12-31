@@ -39,7 +39,7 @@ describe('AssistantPanelComponent', () => {
     press({});
     await fixture.whenStable();
 
-    expect(turn).toHaveBeenCalledWith('Define an invoice.', undefined, expect.any(Function));
+    expect(turn).toHaveBeenCalledWith('Define an invoice.', undefined, expect.any(Function), undefined);
   });
 
   it('starts a new line on Shift+Enter instead of sending', async () => {

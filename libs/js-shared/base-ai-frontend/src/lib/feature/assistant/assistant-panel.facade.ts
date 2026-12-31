@@ -1,5 +1,5 @@
 import { inject, Injectable, signal } from '@angular/core';
-import { AssistantFailureKind, AssistantService, AssistantTurnError } from '../../domain/assistant/assistant.service';
+import { AssistantFailureKind, AssistantScope, AssistantService, AssistantTurnError } from '../../domain/assistant/assistant.service';
 
 /** One line of the conversation as the panel shows it. */
 export interface AssistantLine {
@@ -20,16 +20,19 @@ export class AssistantPanelFacade {
   readonly failure = signal<AssistantFailureKind | undefined>(undefined);
 
   private sessionId: string | undefined;
+  private scopeKey: string | undefined;
 
   /**
    * Sends the designer's message and shows the answer as it arrives: the assistant's line appears with the first
    * piece and grows with each one, then settles on the whole reply. Ignored while a turn is running or when the text
-   * is blank. A conversation the server no longer knows is started again on the next message.
+   * is blank. A conversation the server no longer knows is started again on the next message. A message about another
+   * scope (another lap, say) starts a new conversation: the one before is not continued.
    */
-  async send(text: string): Promise<void> {
+  async send(text: string, scope?: AssistantScope): Promise<void> {
     const message = text.trim();
     if (!message || this.busy()) return;
 
+    this.switchScope(scope);
     this.failure.set(undefined);
     this.busy.set(true);
     this.lines.update((lines) => [...lines, { role: 'designer', text: message }]);
@@ -38,7 +41,7 @@ export class AssistantPanelFacade {
       const turn = await this.assistant.turn(message, this.sessionId, (delta) => {
         this.lines.update((lines) => (answering ? withLastText(lines, lastText(lines) + delta) : [...lines, { role: 'assistant', text: delta }]));
         answering = true;
-      });
+      }, scope);
       this.sessionId = turn.sessionId;
       this.lines.update((lines) => (answering ? withLastText(lines, turn.reply) : [...lines, { role: 'assistant', text: turn.reply }]));
     } catch (error) {
@@ -48,6 +51,13 @@ export class AssistantPanelFacade {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  private switchScope(scope: AssistantScope | undefined): void {
+    const key = scope ? `${scope.topic}\u0000${scope.target ?? ''}` : undefined;
+    if (key === this.scopeKey) return;
+    this.scopeKey = key;
+    this.reset();
   }
 
   /** Forgets the conversation, so the next message opens a new one. */
